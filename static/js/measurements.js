@@ -1,0 +1,970 @@
+// Pomiary i postępy: waga, obwody, treningi i notatki.
+
+const WEIGHT_KEY = 'measurements_weight_v1';
+const CIRCUMFERENCE_KEY = 'measurements_circumference_v1';
+const TRAINING_KEY = 'measurements_training_v1';
+const NOTES_KEY = 'measurements_notes_v1';
+const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height }
+
+// Pomiary z dawnego planera. Tylko do odczytu, oryginał zostaje bez zmian.
+const LEGACY_WEIGHT_KEY = 'planner-weight-entries';
+const LEGACY_CIRCUMFERENCE_KEY = 'planner-circumference-entries';
+const LEGACY_IMPORTED_KEY = 'measurements_legacy_imported_v1';
+
+// Kolejność w formularzu, na kafelkach i na liście. Nazwy pól są dawne, żeby starsze pomiary pasowały.
+const CIRCUMFERENCE_LABELS = {
+  neck: 'Szyja', arms: 'Ramię', chest: 'Klatka piersiowa', waist: 'Talia',
+  belly: 'Pas', hips: 'Biodra', thighs: 'Udo', calf: 'Łydka'
+};
+// Okoliczności z formularza dietetyka, zaznaczane przy notatce.
+const NOTE_TAGS = { period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'impreza' };
+const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
+const CHART_RANGE_MONTHS = { month: 1, quarter: 3, year: 12 };
+
+// Data lokalna. toISOString() liczy w UTC, więc po północy dawałoby poprzedni dzień.
+const dayKey = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+const parseDay = key => new Date(key + 'T00:00:00');
+const isDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseDay(value).getTime());
+const byDate = list => [...list].sort((a, b) => a.date.localeCompare(b.date));
+const formatKg = value => String(Math.round(value * 10) / 10).replace('.', ',');
+// Różnica ze znakiem, np. „−0,8”. Pusty tekst = bez zmian.
+const formatDifference = value => {
+  const rounded = Math.round(value * 10) / 10;
+  return rounded === 0 ? '' : `${rounded > 0 ? '+' : '−'}${formatKg(Math.abs(rounded))}`;
+};
+const formatChange = (value, unit = 'kg') => {
+  const difference = formatDifference(value);
+  return difference ? `${difference} ${unit}` : 'bez zmian';
+};
+
+// Tydzień od poniedziałku do niedzieli, numer według ISO.
+const weekOf = key => {
+  const start = parseDay(key);
+  start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+  const end = new Date(start);
+  end.setDate(end.getDate() + 6);
+  const thursday = new Date(start);
+  thursday.setDate(thursday.getDate() + 3);
+  const firstDay = new Date(thursday.getFullYear(), 0, 1);
+  const week = Math.floor(Math.round((thursday - firstDay) / 86400000) / 7) + 1;
+  return { start: dayKey(start), end: dayKey(end), week, year: thursday.getFullYear() };
+};
+
+// Tylko znane pola i typy. Zwraca pola wpisu bez id i daty albo null.
+const MEASUREMENT_CLEANERS = (() => {
+  const text = value => typeof value === 'string' ? value : '';
+  return {
+    weights: item => {
+      const value = Number(item.value);
+      return value > 0 && Number.isFinite(value) ? { value, note: text(item.note) } : null;
+    },
+    circumferences: item => {
+      const fields = {};
+      Object.keys(CIRCUMFERENCE_LABELS).forEach(field => {
+        const value = Number(item[field]);
+        if (value > 0 && Number.isFinite(value)) fields[field] = value;
+      });
+      return Object.keys(fields).length ? fields : null;
+    },
+    trainings: item => text(item.description)
+      ? { type: text(item.type), description: item.description, intensity: text(item.intensity) }
+      : null,
+    notes: item => {
+      const tags = Object.keys(NOTE_TAGS).filter(tag => Array.isArray(item.tags) && item.tags.includes(tag));
+      return text(item.text) || tags.length ? { text: text(item.text), ...(tags.length ? { tags } : {}) } : null;
+    }
+  };
+})();
+// Identyfikator trafia do kodu strony, więc dopuszczamy tylko litery, cyfry i „_”.
+const MEASUREMENT_ID = /^[a-z]_\w+$/;
+
+function cleanProfile(profile) {
+  const { birthDate } = profile || {};
+  const height = Number(profile?.height);
+  const clean = {
+    ...(isDay(birthDate) && birthDate >= '1900-01-01' && birthDate <= dayKey(new Date()) ? { birthDate } : {}),
+    ...(height >= 50 && height <= 250 ? { height } : {})
+  };
+  return Object.keys(clean).length ? clean : null;
+}
+
+function readProfile() {
+  return cleanProfile(JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'));
+}
+
+function saveProfile(profile) {
+  if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+  else localStorage.removeItem(PROFILE_KEY);
+}
+
+// Pełne lata w podanym dniu, np. „41 lat”.
+function describeAge(birthDate, today = dayKey(new Date())) {
+  const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (today.slice(5) < birthDate.slice(5) ? 1 : 0);
+  const few = years % 10 >= 2 && years % 10 <= 4 && !(years % 100 >= 12 && years % 100 <= 14);
+  return `${years} ${years === 1 ? 'rok' : few ? 'lata' : 'lat'}`;
+}
+
+let app = {
+  weights: [],
+  circumferences: [],
+  trainings: [],
+  notes: [],
+  currentTab: 'weight',
+  editedId: null, // wpis otwarty w oknie do poprawy, null = nowy
+  editedNoteId: null,
+  messageTimer: null,
+  currentChartRange: 'quarter',
+
+  init() {
+    this.loadData();
+    this.importLegacyData();
+    this.fixIds();
+    this.refresh();
+    document.getElementById('import-file').addEventListener('change', (e) => this.handleImport(e));
+    window.addEventListener('resize', () => this.drawChart());
+    // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
+    window.addEventListener('storage', () => {
+      this.loadData();
+      this.refresh();
+    });
+    const chart = document.getElementById('weight-chart');
+    chart.addEventListener('pointermove', event => this.showChartPoint(event));
+    chart.addEventListener('pointerdown', event => this.showChartPoint(event));
+    chart.addEventListener('pointerleave', () => this.hideChartPoint());
+    document.getElementById('note-tags').innerHTML = Object.entries(NOTE_TAGS).map(([tag, label]) => `<label><input type="checkbox" value="${tag}" />${label}</label>`).join('');
+    this.setTodayDate();
+  },
+
+  refresh() {
+    this.render();
+    this.drawChart();
+    this.updateMetrics();
+  },
+
+  setTodayDate(kinds = ['weight', 'circumference', 'training', 'note']) {
+    const today = dayKey(new Date());
+    kinds.forEach(kind => {
+      const input = document.getElementById(`${kind}-date`);
+      input.value = today;
+      if (kind === 'weight' || kind === 'circumference') input.max = today; // pomiar nie może być z przyszłości
+    });
+  },
+
+  loadData() {
+    this.weights = JSON.parse(localStorage.getItem(WEIGHT_KEY) || '[]');
+    this.circumferences = JSON.parse(localStorage.getItem(CIRCUMFERENCE_KEY) || '[]');
+    this.trainings = JSON.parse(localStorage.getItem(TRAINING_KEY) || '[]');
+    this.notes = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]');
+  },
+
+  saveData() {
+    localStorage.setItem(WEIGHT_KEY, JSON.stringify(this.weights));
+    localStorage.setItem(CIRCUMFERENCE_KEY, JSON.stringify(this.circumferences));
+    localStorage.setItem(TRAINING_KEY, JSON.stringify(this.trainings));
+    localStorage.setItem(NOTES_KEY, JSON.stringify(this.notes));
+  },
+
+  // Jednorazowo dołącza wagę i obwody zapisane kiedyś w planerze.
+  importLegacyData() {
+    if (localStorage.getItem(LEGACY_IMPORTED_KEY)) return;
+    const read = key => {
+      try {
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(list) ? list : [];
+      } catch {
+        return [];
+      }
+    };
+    const entryDay = entry => {
+      const date = entry?.timestamp ? new Date(entry.timestamp) : null;
+      return date && !Number.isNaN(date.getTime()) ? dayKey(date) : entry?.date;
+    };
+    const added = this.mergeEntries({
+      weights: read(LEGACY_WEIGHT_KEY).map(entry => ({ date: entryDay(entry), value: Number(entry?.value), note: '' })),
+      circumferences: read(LEGACY_CIRCUMFERENCE_KEY).map(entry => ({
+        date: entryDay(entry),
+        waist: entry?.waist, hips: entry?.hips, chest: entry?.bust, arms: entry?.arm, thighs: entry?.thigh,
+        belly: entry?.belly, neck: entry?.neck, calf: entry?.calf
+      }))
+    });
+    if (added) {
+      this.saveData();
+      this.showMessage(`Dołączono pomiary z dawnego planera: ${added}`, 'success');
+    }
+    localStorage.setItem(LEGACY_IMPORTED_KEY, new Date().toISOString());
+  },
+
+  // Dodaje tylko brakujące wpisy, niczego nie usuwa ani nie zmienia. Zwraca liczbę dodanych.
+  mergeEntries(data) {
+    let added = 0;
+    Object.entries(MEASUREMENT_CLEANERS).forEach(([kind, clean]) => {
+      const list = this[kind];
+      const ids = new Set(list.map(item => item.id));
+      const contentKey = item => JSON.stringify([item.date, clean(item)]);
+      const contents = new Set(list.map(contentKey));
+      (Array.isArray(data[kind]) ? data[kind] : []).forEach(item => {
+        const fields = item && isDay(item.date) ? clean(item) : null;
+        if (!fields || ids.has(item.id) || contents.has(contentKey(item))) return;
+        const id = MEASUREMENT_ID.test(item.id) ? item.id : this.newId(kind[0]);
+        list.push({ id, date: item.date, ...fields });
+        ids.add(id);
+        contents.add(contentKey(item));
+        added++;
+      });
+    });
+    return added;
+  },
+
+  // Stare lub powtórzone identyfikatory zamienia na nowe, bo po nich rozpoznajemy wpisy przy synchronizacji.
+  fixIds() {
+    let changed = false;
+    Object.keys(MEASUREMENT_CLEANERS).forEach(kind => {
+      const seen = new Set();
+      this[kind].forEach(item => {
+        if (!MEASUREMENT_ID.test(item.id) || seen.has(item.id)) {
+          item.id = this.newId(kind[0]);
+          changed = true;
+        }
+        seen.add(item.id);
+      });
+    });
+    if (changed) this.saveData();
+  },
+
+  newId(prefix) {
+    this.idCounter = (this.idCounter || 0) + 1;
+    return `${prefix}_${Date.now()}_${this.idCounter}`;
+  },
+
+  getFilteredWeights() {
+    const sorted = byDate(this.weights);
+    const months = CHART_RANGE_MONTHS[this.currentChartRange];
+    if (!months) return sorted;
+    const start = new Date();
+    start.setMonth(start.getMonth() - months);
+    return sorted.filter(w => w.date >= dayKey(start));
+  },
+
+  drawChart() {
+    const chart = document.getElementById('weight-chart');
+    const preview = document.getElementById('chart-preview');
+    const data = this.getFilteredWeights();
+    this.hideChartPoint();
+    this.chartPoints = [];
+
+    if (data.length) {
+      const last = data[data.length - 1];
+      const change = data.length > 1 ? ` | Zmiana w tym okresie: ${formatChange(last.value - data[0].value)}` : '';
+      preview.textContent = `Ostatnia: ${formatKg(last.value)} kg${change}`;
+    } else {
+      preview.textContent = '';
+    }
+
+    const width = chart.clientWidth;
+    const height = chart.clientHeight;
+    if (!width || !height) return; // zakładka ukryta
+
+    if (!data.length) {
+      const text = this.weights.length ? 'Brak pomiarów w tym okresie. Wybierz dłuższy.' : 'Dodaj pierwszy pomiar, a pojawi się tu wykres.';
+      chart.innerHTML = `<svg width="${width}" height="${height}" role="img" aria-label="${text}"><text class="chart-empty" x="${width / 2}" y="${height / 2}" text-anchor="middle">${text}</text></svg>`;
+      return;
+    }
+
+    const left = 40;
+    const right = 50;
+    const top = 14;
+    const bottom = 24;
+    const values = data.map(d => d.value);
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    // Okrągła podziałka, najwyżej 5 odstępów.
+    const step = [0.5, 1, 2, 5, 10, 20, 50].find(s => Math.ceil(high / s) - Math.floor(low / s) <= 5) || 100;
+    let min = Math.floor(low / step) * step;
+    let max = Math.ceil(high / step) * step;
+    if (min === max) {
+      min -= step;
+      max += step;
+    }
+
+    // Oś pozioma to czas: przerwa między pomiarami jest widoczna jako przerwa.
+    const times = data.map(d => parseDay(d.date).getTime());
+    const firstTime = times[0];
+    const span = times[times.length - 1] - firstTime;
+    const plotWidth = width - left - right;
+    const x = time => span ? left + (time - firstTime) / span * plotWidth : left + plotWidth / 2;
+    const y = value => top + (max - value) / (max - min) * (height - top - bottom);
+    const points = data.map((d, i) => ({ x: x(times[i]), y: y(d.value), entry: d }));
+    this.chartPoints = points;
+
+    let grid = '';
+    for (let value = min; value <= max + step / 2; value += step) {
+      grid += `<line x1="${left}" x2="${width - right}" y1="${y(value)}" y2="${y(value)}" stroke="rgba(142,203,255,0.14)" /><text x="${left - 8}" y="${y(value) + 4}" text-anchor="end">${formatKg(value)}</text>`;
+    }
+
+    const days = Math.round(span / 86400000);
+    const labelCount = span ? Math.min(days, Math.max(1, Math.floor(plotWidth / 90)), 6) : 0;
+    const labelFormat = days > 330 ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' };
+    let labels = '';
+    for (let i = 0; i <= labelCount; i++) {
+      const time = labelCount ? firstTime + span * i / labelCount : firstTime;
+      labels += `<text x="${x(time)}" y="${height - 6}" text-anchor="middle">${new Date(time).toLocaleDateString('pl-PL', labelFormat)}</text>`;
+    }
+
+    const last = points[points.length - 1];
+    const dots = points.length <= 60 ? points : [last];
+    chart.innerHTML = `
+      <svg width="${width}" height="${height}" role="img" aria-label="Wykres wagi, pomiarów: ${data.length}. Wszystkie wartości są na liście poniżej.">
+        ${grid}${labels}
+        <polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#52e5d1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        ${dots.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#52e5d1" stroke="#070c16" stroke-width="2" />`).join('')}
+        <circle id="chart-marker" r="6" fill="#f4fbff" stroke="#070c16" stroke-width="2" visibility="hidden" />
+        <text class="chart-end-label" x="${last.x + 10}" y="${last.y + 4}">${formatKg(last.entry.value)}</text>
+      </svg>`;
+  },
+
+  // Pokazuje pomiar najbliższy kursorowi lub palcowi.
+  showChartPoint(event) {
+    if (!this.chartPoints?.length) return;
+    const chart = document.getElementById('weight-chart');
+    const pointerX = event.clientX - chart.getBoundingClientRect().left;
+    const point = this.chartPoints.reduce((best, p) => Math.abs(p.x - pointerX) <= Math.abs(best.x - pointerX) ? p : best);
+    const marker = document.getElementById('chart-marker');
+    marker.setAttribute('cx', point.x);
+    marker.setAttribute('cy', point.y);
+    marker.setAttribute('visibility', 'visible');
+    const tooltip = document.getElementById('chart-tooltip');
+    tooltip.textContent = `${this.formatDate(point.entry.date)}: ${formatKg(point.entry.value)} kg`;
+    tooltip.hidden = false;
+    const half = tooltip.offsetWidth / 2;
+    tooltip.style.left = `${chart.offsetLeft + Math.min(Math.max(point.x, half), chart.clientWidth - half)}px`;
+    tooltip.style.top = `${chart.offsetTop + point.y}px`;
+  },
+
+  hideChartPoint() {
+    document.getElementById('chart-tooltip').hidden = true;
+    document.getElementById('chart-marker')?.setAttribute('visibility', 'hidden');
+  },
+
+  updateChartRange(range) {
+    this.currentChartRange = range;
+    document.querySelectorAll('.chart-filter-btn').forEach(btn => {
+      btn.classList.remove('is-active');
+    });
+    document.querySelector(`.chart-filter-btn[data-weight-range="${range}"]`).classList.add('is-active');
+    this.drawChart();
+  },
+
+  render() {
+    this.renderProfile();
+    this.renderWeights();
+    this.renderCircumferences();
+    this.renderTrainings();
+    this.renderNotes();
+  },
+
+  // Pomiary z tygodnia, w którym leży podana data.
+  entriesInWeek(list, date) {
+    const week = weekOf(date);
+    return byDate(list).filter(item => item.date >= week.start && item.date <= week.end);
+  },
+
+  renderWeekStatus(elementId, list) {
+    const today = dayKey(new Date());
+    const last = this.entriesInWeek(list, today).pop();
+    const element = document.getElementById(elementId);
+    element.classList.toggle('is-done', Boolean(last));
+    element.textContent = last
+      ? `✓ Pomiar z tego tygodnia (tydzień ${weekOf(today).week}) jest zapisany: ${this.formatDate(last.date)}.`
+      : `W tym tygodniu (tydzień ${weekOf(today).week}) nie ma jeszcze pomiaru.`;
+  },
+
+  // Pomiar robi się raz w tygodniu. Kolejny jest możliwy, ale nigdy nie zastępuje poprzedniego.
+  confirmSameWeek(list, date, describe) {
+    const edited = list.find(item => item.id === this.editedId);
+    if (edited && weekOf(edited.date).start === weekOf(date).start) return true;
+    const existing = this.entriesInWeek(list.filter(item => item !== edited), date).pop();
+    return !existing || confirm(`W tygodniu ${weekOf(date).week} jest już pomiar: ${this.formatDate(existing.date)}${describe(existing)}.\n\nZapisać kolejny? Poprzedni zostanie w historii.`);
+  },
+
+  // Otwiera okno: pusty formularz albo wpis do poprawy.
+  openEntryDialog(kind, entry, titles) {
+    this.editedId = entry?.id || null;
+    document.getElementById(`${kind}-form`).reset();
+    this.setTodayDate([kind]);
+    document.getElementById(`${kind}-dialog-title`).textContent = entry ? titles[1] : titles[0];
+    document.querySelector(`#${kind}-form button[value="next"]`)?.classList.toggle('hidden', Boolean(entry));
+    Object.entries(entry || {}).forEach(([field, value]) => {
+      const input = document.getElementById(`${kind}-${field}`);
+      if (input) input.value = value ?? '';
+    });
+    const feedback = document.getElementById(`${kind}-dialog-feedback`);
+    if (feedback) feedback.textContent = '';
+    document.getElementById(`${kind}-dialog`).classList.add('open');
+  },
+
+  // Dopisuje nowy wpis albo zmienia poprawiany (pola spoza formularza zostają).
+  storeEntry(list, entry) {
+    const index = list.findIndex(item => item.id === this.editedId);
+    if (index >= 0) list[index] = { ...list[index], ...entry, id: this.editedId };
+    else list.push(entry);
+    this.editedId = null;
+  },
+
+  renderEntry(id, kind, content) {
+    return `
+      <div class="measurement-item">
+        <div class="measurement-info">${content}</div>
+        <div class="measurement-actions">
+          <button type="button" data-click="app.${kind === 'Note' ? 'editNote' : `show${kind}Dialog`}('${id}')">popraw</button>
+          <button type="button" data-click="app.delete${kind}('${id}')">usuń</button>
+        </div>
+      </div>
+    `;
+  },
+
+  formatWeekAndDate(date) {
+    return `Tydzień ${weekOf(date).week} · ${this.formatDate(date)}`;
+  },
+
+  renderWeights() {
+    this.renderWeekStatus('weight-week-status', this.weights);
+    const sorted = byDate(this.weights);
+    document.getElementById('weight-list').innerHTML = sorted.map((w, i) => this.renderEntry(w.id, 'Weight', `
+      <div class="measurement-date">${this.formatWeekAndDate(w.date)}</div>
+      <div class="measurement-value">${formatKg(w.value)} kg${i ? ` (${formatChange(w.value - sorted[i - 1].value)})` : ''}</div>
+      ${w.note ? `<div class="measurement-meta">${this.escapeHtml(w.note)}</div>` : ''}
+    `)).reverse().join('');
+  },
+
+  renderCircumferences() {
+    this.renderWeekStatus('circumference-week-status', this.circumferences);
+    const sorted = byDate(this.circumferences);
+    const previous = {}; // ostatnia znana wartość każdego obwodu, bo nie każdy pomiar ma wszystkie
+    document.getElementById('circumference-list').innerHTML = sorted.map(c => {
+      const values = Object.entries(CIRCUMFERENCE_LABELS).filter(([field]) => c[field]).map(([field, label]) => {
+        const difference = previous[field] ? formatDifference(c[field] - previous[field]) : '';
+        previous[field] = c[field];
+        return `${label}: ${formatKg(c[field])} cm${difference ? ` (${difference})` : ''}`;
+      });
+      return this.renderEntry(c.id, 'Circumference', `
+        <div class="measurement-date">${this.formatWeekAndDate(c.date)}</div>
+        <div class="measurement-value measurement-text">${values.join(' • ')}</div>
+      `);
+    }).reverse().join('');
+    this.renderCircumferenceMetrics(sorted);
+  },
+
+  // Kafelek dla każdego mierzonego obwodu: ostatnia wartość i zmiana od pierwszego pomiaru.
+  renderCircumferenceMetrics(sorted) {
+    document.getElementById('circumference-metrics').innerHTML = Object.entries(CIRCUMFERENCE_LABELS).map(([field, label]) => {
+      const entries = sorted.filter(c => c[field]);
+      if (!entries.length) return '';
+      const first = entries[0];
+      const last = entries[entries.length - 1];
+      return `
+        <div class="metric-tile">
+          <span class="metric-label">${label}</span>
+          <span class="metric-value">${formatKg(last[field])} cm</span>
+          <span class="metric-sub">${entries.length > 1 ? `${formatChange(last[field] - first[field], 'cm')} od pierwszego pomiaru` : 'pierwszy pomiar'}</span>
+        </div>
+      `;
+    }).join('');
+  },
+
+  renderTrainings() {
+    const list = document.getElementById('training-list');
+    const sorted = [...this.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    const typeIcons = { cardio: '🏃', strength: '💪', interval: '⏱️', flexibility: '🧘', sport: '⚽', other: '✨' };
+
+    list.innerHTML = sorted.map(t => this.renderEntry(t.id, 'Training', `
+      <div class="measurement-date">${this.formatDate(t.date)}</div>
+      <div class="measurement-value">${typeIcons[t.type] || '•'} ${this.escapeHtml(t.description)}</div>
+      ${INTENSITY_LABELS[t.intensity] ? `<div class="measurement-meta">intensywność ${INTENSITY_LABELS[t.intensity]}</div>` : ''}
+    `)).join('');
+  },
+
+  renderNotes() {
+    const list = document.getElementById('notes-list');
+    const sorted = [...this.notes].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    list.innerHTML = sorted.map(n => this.renderEntry(n.id, 'Note', `
+      <div class="measurement-date">${this.formatDate(n.date)}</div>
+      ${n.text ? `<div class="measurement-value measurement-text">${this.escapeHtml(n.text)}</div>` : ''}
+      ${n.tags?.length ? `<div class="measurement-meta">${n.tags.map(tag => NOTE_TAGS[tag]).filter(Boolean).join(', ')}</div>` : ''}
+    `)).join('');
+  },
+
+  switchTab(tab) {
+    this.currentTab = tab;
+    document.querySelectorAll('.tab-content').forEach(e => e.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(e => e.classList.remove('active'));
+    document.getElementById(tab + '-tab').classList.add('active');
+    document.querySelector(`[data-click="app.switchTab('${tab}')"]`).classList.add('active');
+    if (tab === 'weight') {
+      this.drawChart();
+    }
+  },
+
+  renderProfile() {
+    const profile = readProfile();
+    const parts = [
+      profile?.birthDate && `Wiek: ${describeAge(profile.birthDate)}`,
+      profile?.height && `Wzrost: ${formatKg(profile.height)} cm`
+    ].filter(Boolean);
+    document.getElementById('profile-info').textContent = parts.join(' · ') || 'Wiek i wzrost: nie podano';
+    document.getElementById('profile-edit').textContent = parts.length ? 'Zmień' : 'Dodaj';
+  },
+
+  showProfileDialog() {
+    const profile = readProfile();
+    const birth = document.getElementById('profile-birth');
+    birth.max = dayKey(new Date());
+    birth.value = profile?.birthDate || '';
+    document.getElementById('profile-height').value = profile?.height || '';
+    document.getElementById('profile-dialog').classList.add('open');
+  },
+
+  saveProfile(event) {
+    event.preventDefault();
+    saveProfile(cleanProfile({ birthDate: document.getElementById('profile-birth').value, height: document.getElementById('profile-height').value }));
+    this.renderProfile();
+    this.closeDialog('profile-dialog');
+    this.showMessage('Zapisano', 'success');
+  },
+
+  showWeightDialog(id) {
+    this.openEntryDialog('weight', this.weights.find(w => w.id === id), ['Nowy pomiar wagi', 'Popraw pomiar wagi']);
+  },
+
+  saveWeight(event) {
+    event.preventDefault();
+
+    const weight = {
+      id: this.newId('w'),
+      date: document.getElementById('weight-date').value,
+      value: parseFloat(document.getElementById('weight-value').value),
+      note: document.getElementById('weight-note').value
+    };
+
+    if (!this.confirmSameWeek(this.weights, weight.date, w => `, ${formatKg(w.value)} kg`)) return;
+    this.storeEntry(this.weights, weight);
+    if (!this.getFilteredWeights().some(w => w.date === weight.date)) this.updateChartRange('all');
+    this.saveData();
+    this.refresh();
+    this.finishMeasurement('weight', weight.date, 'Pomiar zapisany');
+  },
+
+  deleteWeight(id) {
+    if (confirm('Usunąć pomiar?')) {
+      this.weights = this.weights.filter(w => w.id !== id);
+      this.saveData();
+      this.refresh();
+    }
+  },
+
+  showCircumferenceDialog(id) {
+    this.openEntryDialog('circumference', this.circumferences.find(c => c.id === id), ['Pomiary obwodów', 'Popraw pomiar obwodów']);
+  },
+
+  saveCircumference(event) {
+    event.preventDefault();
+
+    const circ = {
+      id: this.newId('c'),
+      date: document.getElementById('circumference-date').value,
+      ...Object.fromEntries(Object.keys(CIRCUMFERENCE_LABELS).map(field => [field, parseFloat(document.getElementById(`circumference-${field}`).value) || null]))
+    };
+
+    const edited = this.circumferences.find(c => c.id === this.editedId);
+    if (!Object.keys(CIRCUMFERENCE_LABELS).some(field => ({ ...edited, ...circ })[field])) {
+      this.closeDialog('circumference-dialog');
+      this.showMessage('Nie zapisano: wszystkie pola były puste', 'error');
+      return;
+    }
+    if (!this.confirmSameWeek(this.circumferences, circ.date, () => '')) return;
+    this.storeEntry(this.circumferences, circ);
+    this.saveData();
+    this.render();
+    this.finishMeasurement('circumference', circ.date, 'Pomiary zapisane');
+  },
+
+  deleteCircumference(id) {
+    if (confirm('Usunąć pomiar?')) {
+      this.circumferences = this.circumferences.filter(c => c.id !== id);
+      this.saveData();
+      this.render();
+    }
+  },
+
+  showTrainingDialog(id) {
+    this.openEntryDialog('training', this.trainings.find(t => t.id === id), ['Dodaj trening', 'Popraw trening']);
+  },
+
+  saveTraining(event) {
+    event.preventDefault();
+
+    const training = {
+      id: this.newId('t'),
+      date: document.getElementById('training-date').value,
+      type: document.getElementById('training-type').value,
+      description: document.getElementById('training-description').value,
+      intensity: document.getElementById('training-intensity').value
+    };
+
+    this.storeEntry(this.trainings, training);
+    this.saveData();
+    this.render();
+    this.closeDialog('training-dialog');
+    this.showMessage('Trening zapisany', 'success');
+  },
+
+  deleteTraining(id) {
+    if (confirm('Usunąć trening?')) {
+      this.trainings = this.trainings.filter(t => t.id !== id);
+      this.saveData();
+      this.render();
+    }
+  },
+
+  noteTagInputs() {
+    return [...document.querySelectorAll('#note-tags input')];
+  },
+
+  editNote(id) {
+    const note = this.notes.find(n => n.id === id);
+    const text = document.getElementById('note-text');
+    if (!note || (text.value.trim() && !this.editedNoteId && !confirm('W polu jest niezapisana notatka. Porzucić ją?'))) return;
+    this.editedNoteId = id;
+    document.getElementById('note-date').value = note.date;
+    text.value = note.text;
+    this.noteTagInputs().forEach(input => { input.checked = Boolean(note.tags?.includes(input.value)); });
+    document.getElementById('note-save').textContent = 'Zapisz zmiany';
+    document.getElementById('note-cancel').classList.remove('hidden');
+    text.focus();
+  },
+
+  resetNoteForm() {
+    this.editedNoteId = null;
+    this.setTodayDate(['note']);
+    document.getElementById('note-text').value = '';
+    this.noteTagInputs().forEach(input => { input.checked = false; });
+    document.getElementById('note-save').textContent = 'Zapisz notatkę';
+    document.getElementById('note-cancel').classList.add('hidden');
+  },
+
+  saveNote() {
+    const date = document.getElementById('note-date').value;
+    const text = document.getElementById('note-text').value.trim();
+
+    const tags = this.noteTagInputs().filter(input => input.checked).map(input => input.value);
+
+    if (!text && !tags.length) {
+      this.showMessage('Wpisz notatkę albo coś zaznacz', 'error');
+      return;
+    }
+
+    const edited = this.notes.find(n => n.id === this.editedNoteId);
+    const existing = this.notes.find(n => n.date === date && n !== edited);
+    if (existing && !confirm(`Na dzień ${this.formatDate(date)} masz już notatkę:\n\n„${[existing.text, ...(existing.tags || []).map(tag => NOTE_TAGS[tag])].filter(Boolean).join(', ')}”\n\nZastąpić ją nową?`)) return;
+    if (edited) {
+      this.notes = this.notes.filter(n => n !== existing);
+      Object.assign(edited, { date, text, tags });
+    } else if (existing) {
+      Object.assign(existing, { text, tags });
+    } else {
+      this.notes.push({
+        id: this.newId('n'),
+        date,
+        text,
+        tags
+      });
+    }
+
+    this.saveData();
+    this.render();
+    this.resetNoteForm();
+    this.showMessage('Notatka zapisana', 'success');
+  },
+
+  deleteNote(id) {
+    if (confirm('Usunąć notatkę?')) {
+      this.notes = this.notes.filter(n => n.id !== id);
+      if (this.editedNoteId === id) this.resetNoteForm();
+      this.saveData();
+      this.render();
+    }
+  },
+
+  updateMetrics() {
+    if (this.weights.length === 0) {
+      document.getElementById('last-weight').textContent = '--';
+      document.getElementById('last-weight-date').textContent = '--';
+      document.getElementById('weight-change').textContent = '--';
+      document.getElementById('min-weight').textContent = '--';
+      document.getElementById('min-weight-date').textContent = '--';
+      document.getElementById('total-change').textContent = '--';
+      document.getElementById('measurement-count').textContent = '0';
+      document.getElementById('measurement-span').textContent = '--';
+      return;
+    }
+
+    const sorted = byDate(this.weights);
+    const last = sorted[sorted.length - 1];
+    const first = sorted[0];
+    const previous = sorted[sorted.length - 2];
+    const min = sorted.reduce((a, b) => a.value < b.value ? a : b);
+
+    document.getElementById('last-weight').textContent = `${formatKg(last.value)} kg`;
+    document.getElementById('last-weight-date').textContent = this.formatDate(last.date);
+
+    const changeEl = document.getElementById('weight-change');
+    changeEl.textContent = previous ? `${formatChange(last.value - previous.value)} od poprzedniego` : '';
+    changeEl.className = 'metric-change' + (previous && last.value > previous.value ? ' negative' : '');
+
+    document.getElementById('min-weight').textContent = `${formatKg(min.value)} kg`;
+    document.getElementById('min-weight-date').textContent = this.formatDate(min.date);
+
+    document.getElementById('total-change').textContent = previous ? formatChange(last.value - first.value) : '--';
+    document.getElementById('measurement-count').textContent = this.weights.length;
+    document.getElementById('measurement-span').textContent = `od ${this.formatDate(first.date)}`;
+  },
+
+  // Zwykły przycisk, a nie drugi submit: Enter w formularzu ma tylko zapisać i zamknąć okno.
+  submitAndContinue(formId) {
+    this.keepDialogOpen = true;
+    document.getElementById(formId).requestSubmit();
+    this.keepDialogOpen = false;
+  },
+
+  // Po „Zapisz i dodaj kolejny” okno zostaje otwarte z pustym formularzem, wygodne przy starszych pomiarach.
+  finishMeasurement(kind, date, message) {
+    if (this.keepDialogOpen) {
+      document.getElementById(`${kind}-form`).reset();
+      document.getElementById(`${kind}-dialog-feedback`).textContent = `✓ Zapisano: ${this.formatDate(date)}. Podaj kolejną datę.`;
+      document.getElementById(`${kind}-date`).focus();
+      return;
+    }
+    this.closeDialog(`${kind}-dialog`);
+    this.showMessage(message, 'success');
+  },
+
+  closeDialog(id) {
+    document.getElementById(id).classList.remove('open');
+  },
+
+  showMessage(text, type = 'info') {
+    const msg = document.getElementById('message');
+    msg.textContent = text;
+    msg.className = `message ${type}`;
+    msg.classList.remove('hidden');
+    clearTimeout(this.messageTimer);
+    this.messageTimer = setTimeout(() => msg.classList.add('hidden'), 5000);
+  },
+
+  escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  },
+
+  formatDate(dateStr) {
+    return parseDay(dateStr).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  },
+
+  exportData() {
+    const data = {
+      weights: this.weights,
+      circumferences: this.circumferences,
+      trainings: this.trainings,
+      notes: this.notes,
+      profile: readProfile(),
+      exportDate: new Date().toISOString()
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pomiary-backup-${dayKey(new Date())}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  },
+
+  showDietitianDialog() {
+    document.getElementById('dietitian-form').reset();
+    const start = document.getElementById('dietitian-start');
+    start.max = dayKey(new Date());
+    start.value = dietFirstDay(this.circumferences, this.weights);
+    document.getElementById('dietitian-dialog').classList.add('open');
+  },
+
+  // Tabela w układzie arkusza dietetyka. Imię, nazwisko i cel nie są nigdzie zapisywane.
+  dietitianSheet() {
+    const field = name => document.getElementById(`dietitian-${name}`).value.trim();
+    return buildDietitianSheet({
+      circumferences: this.circumferences,
+      weights: this.weights,
+      trainings: this.trainings,
+      notes: this.notes,
+      profile: readProfile(),
+      person: { firstName: field('first'), lastName: field('last'), goal: field('goal') },
+      start: field('start')
+    });
+  },
+
+  saveDietitianExcel(event) {
+    event.preventDefault();
+    const blob = new Blob([buildDietitianXlsx(this.dietitianSheet())], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `monitorowanie-postepow-${dayKey(new Date())}.xlsx`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    this.closeDialog('dietitian-dialog');
+    this.showMessage('Plik Excel przygotowany', 'success');
+  },
+
+  // PDF robi okno drukowania systemu, na stronie jest wtedy tylko tabela.
+  printDietitian() {
+    if (!document.getElementById('dietitian-form').reportValidity()) return;
+    const area = document.getElementById('dietitian-print');
+    area.innerHTML = dietitianTableHtml(this.dietitianSheet());
+    window.addEventListener('afterprint', () => { area.innerHTML = ''; }, { once: true });
+    this.closeDialog('dietitian-dialog');
+    window.print();
+  },
+
+  importData() {
+    document.getElementById('import-file').click();
+  },
+
+  handleImport(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (!['weights', 'circumferences', 'trainings', 'notes'].some(kind => Array.isArray(data?.[kind]))) {
+          this.showMessage('To nie jest kopia Pomiarów. Nic nie zmieniono.', 'error');
+          return;
+        }
+        const added = this.mergeEntries(data);
+        if (!readProfile()) saveProfile(cleanProfile(data.profile));
+        this.saveData();
+        this.refresh();
+        this.showMessage(added ? `Dodano brakujące wpisy z kopii: ${added}` : 'Wszystkie wpisy z tej kopii już tu są', 'success');
+      } catch (err) {
+        this.showMessage('Błąd importu: ' + err.message, 'error');
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = ''; // ten sam plik można wybrać ponownie
+  }
+};
+
+// ---------- Synchronizacja (sync.js) ----------
+
+const MEASUREMENTS_FILE = 'pomiary.json';
+const MEASUREMENT_KEYS = { weights: WEIGHT_KEY, circumferences: CIRCUMFERENCE_KEY, trainings: TRAINING_KEY, notes: NOTES_KEY };
+const MEASUREMENT_NAMES = { weights: 'Waga', circumferences: 'Obwody', trainings: 'Trening', notes: 'Notatka' };
+
+function cleanMeasurement(kind, item) {
+  const fields = item && MEASUREMENT_ID.test(item.id) && isDay(item.date) ? MEASUREMENT_CLEANERS[kind](item) : null;
+  return fields && { id: item.id, date: item.date, ...fields };
+}
+
+// Wiek i wzrost to w synchronizacji jeden wpis pod stałym kluczem.
+const PROFILE_ENTRY = 'profile/p_1';
+
+// { weights: [...], ... } -> { 'weights/w_1': wpis }
+function measurementsToMap(data) {
+  const map = {};
+  Object.keys(MEASUREMENT_KEYS).forEach(kind => (Array.isArray(data?.[kind]) ? data[kind] : []).forEach(item => {
+    const clean = cleanMeasurement(kind, item);
+    if (clean) map[`${kind}/${clean.id}`] = clean;
+  }));
+  const profile = cleanProfile(data?.profile);
+  if (profile) map[PROFILE_ENTRY] = profile;
+  return map;
+}
+
+function mapToMeasurements(map) {
+  const data = Object.fromEntries(Object.keys(MEASUREMENT_KEYS).map(kind => [kind, []]));
+  Object.keys(map).sort().filter(key => key !== PROFILE_ENTRY).forEach(key => data[key.split('/')[0]].push(map[key]));
+  return { ...data, profile: map[PROFILE_ENTRY] || null };
+}
+
+function readStoredMeasurements() {
+  return { ...Object.fromEntries(Object.entries(MEASUREMENT_KEYS).map(([kind, key]) => [kind, JSON.parse(localStorage.getItem(key) || '[]')])), profile: readProfile() };
+}
+
+const measurementsSync = {
+  kinds: {
+    [MEASUREMENTS_FILE]: {
+      pack: mapToMeasurements,
+      unpack: measurementsToMap,
+      hash: syncHash,
+      base: map => Object.fromEntries(Object.entries(map).map(([key, item]) => [key, syncHash(item)])),
+      isValid: isMap
+    }
+  },
+  read: () => ({ [MEASUREMENTS_FILE]: measurementsToMap(readStoredMeasurements()) }),
+  write(data) {
+    const stored = readStoredMeasurements();
+    const { profile, ...lists } = mapToMeasurements(data[MEASUREMENTS_FILE]);
+    saveProfile(profile);
+    Object.entries(lists).forEach(([kind, list]) => {
+      // Wpisy, których nie da się zsynchronizować, zostają na tym urządzeniu.
+      const localOnly = stored[kind].filter(item => !cleanMeasurement(kind, item));
+      localStorage.setItem(MEASUREMENT_KEYS[kind], JSON.stringify([...list, ...localOnly]));
+    });
+  },
+  reload() {
+    app.loadData();
+    app.refresh();
+  },
+  isBusy: () => Boolean(document.querySelector('.open') || app.editedNoteId),
+  watchedKeys: [...Object.values(MEASUREMENT_KEYS), PROFILE_KEY],
+  async merge(remote, state) {
+    const file = MEASUREMENTS_FILE;
+    let choice = null;
+    let base = state.files[file]?.base;
+    for (;;) {
+      const local = this.read();
+      base = await checkMassLoss(state, remote, file, local[file], base, 'Brakuje pomiarów', count => `Na tym urządzeniu nie ma ${count} pomiarów i notatek, które są na GitHubie.`, undefined, Object.keys(local[file]).filter(key => key !== PROFILE_ENTRY).length);
+      if (base === null) return null;
+      if (!remote[file]) return { local, merged: { ...local } };
+      const mine = { ...local[file] };
+      if (!base) {
+        // Pierwsze połączenie: ten sam wpis zapisany pod innym identyfikatorem nie ma się podwoić.
+        const content = (key, { id, ...fields }) => `${key.split('/')[0]}${stableJson(fields)}`;
+        const known = new Set(Object.entries(remote[file]).filter(([key]) => !mine[key]).map(([key, item]) => content(key, item)));
+        Object.entries(mine).forEach(([key, item]) => { if (!remote[file][key] && known.has(content(key, item))) delete mine[key]; });
+      }
+      const conflicts = [];
+      const merged = mergeEntryMaps(base, mine, remote[file], conflicts, choice, {
+        hash: syncHash,
+        label: (item, key) => key === PROFILE_ENTRY ? 'Wiek i wzrost' : `${MEASUREMENT_NAMES[key.split('/')[0]]}, ${app.formatDate(item.date)}`
+      });
+      if (!conflicts.length || choice) return { local, merged: { [file]: merged } };
+      choice = await askConflicts(conflicts);
+    }
+  }
+};
+
+// Polityka bezpieczeństwa strony blokuje skrypty w HTML, więc przyciski mają zapis data-click="app.metoda('argument')".
+function runAppAction(attribute, event) {
+  const element = event.target.closest?.(`[${attribute}]`);
+  const [, name, argument] = element?.getAttribute(attribute).match(/^app\.(\w+)\((?:'([\w-]*)'|event)?\)$/) || [];
+  if (name && typeof app[name] === 'function') app[name](attribute === 'data-submit' ? event : argument);
+}
+
+document.addEventListener('click', event => runAppAction('data-click', event));
+document.addEventListener('submit', event => runAppAction('data-submit', event));
+window.addEventListener('load', () => {
+  app.init();
+  setupSync(measurementsSync);
+});

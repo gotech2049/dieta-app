@@ -1,4 +1,5 @@
-// Synchronizacja przez prywatne repozytorium GitHub: przepisy, plan, lista zakupów i historia.
+// Synchronizacja przez prywatne repozytorium GitHub: przepisy, plan, lista zakupów, historia i pomiary.
+// Tutaj jest wspólny przebieg i część planera. Część pomiarów (measurementsSync) jest w measurements.js.
 // Dane wędrują tylko między tym urządzeniem a api.github.com (pilnuje tego też CSP stron).
 // Klucz dostępu leży w localStorage pod własną nazwą, więc nie trafia do kopii danych ani do repozytorium.
 // Scalanie jest trójstronne: „base” to stan z ostatniej synchronizacji, więc wiadomo, kto co zmienił.
@@ -11,8 +12,6 @@ const SYNC_API = 'https://api.github.com/repos/';
 const SYNC_RECIPES_FILE = 'przepisy.json';
 const SYNC_PLAN_FILE = 'plan.json';
 const SYNC_HISTORY_FILE = 'historia.json';
-// Kolejność wysyłania: najpierw przepisy, bo plan się do nich odwołuje.
-const SYNC_FILES = [SYNC_RECIPES_FILE, SYNC_PLAN_FILE, SYNC_HISTORY_FILE];
 const SYNC_MASS_LOSS = 10;
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -92,7 +91,8 @@ function recipesBase(map) {
   return Object.fromEntries(Object.entries(map).map(([key, recipe]) => [key, recipeHash(recipe)]));
 }
 
-function mergeRecipeMaps(base, local, remote, conflicts, choice) {
+// Trójstronne scalanie wpisów { klucz: wpis }. hash - treść wpisu, label - opis w pytaniu, isNewer - przy tej samej treści.
+function mergeEntryMaps(base, local, remote, conflicts, choice, { hash, label, isNewer = () => false }) {
   const merged = {};
   new Set([...Object.keys(local), ...Object.keys(remote)]).forEach(key => {
     const mine = local[key];
@@ -100,23 +100,31 @@ function mergeRecipeMaps(base, local, remote, conflicts, choice) {
     const known = base?.[key];
     let result;
     if (mine && theirs) {
-      const myHash = recipeHash(mine);
-      const theirHash = recipeHash(theirs);
-      if (myHash === theirHash) result = recipeTime(mine, 'updatedAt') > recipeTime(theirs, 'updatedAt') ? mine : theirs;
+      const myHash = hash(mine);
+      const theirHash = hash(theirs);
+      if (myHash === theirHash) result = isNewer(mine, theirs) ? mine : theirs;
       else if (myHash === known) result = theirs;
       else if (theirHash === known) result = mine;
       else {
-        conflicts.push(`Przepis „${mine.name}”`);
+        conflicts.push(label(mine, key));
         result = choice === 'remote' ? theirs : mine;
       }
     } else {
       // Brak po jednej stronie: usunięty (gdy druga strona go nie zmieniała) albo nowy.
       const only = mine || theirs;
-      result = known && recipeHash(only) === known ? null : only;
+      result = known && hash(only) === known ? null : only;
     }
     if (result) merged[key] = result;
   });
   return merged;
+}
+
+function mergeRecipeMaps(base, local, remote, conflicts, choice) {
+  return mergeEntryMaps(base, local, remote, conflicts, choice, {
+    hash: recipeHash,
+    label: recipe => `Przepis „${recipe.name}”`,
+    isNewer: (mine, theirs) => recipeTime(mine, 'updatedAt') > recipeTime(theirs, 'updatedAt')
+  });
 }
 
 // Plan: { weeks: { id: { savedAt, days: { dzień: { posiłek: { name, portion, eaten, swaps } } }, bought } }, substitutes }.
@@ -303,14 +311,15 @@ function writeLocalSync(data, local) {
   }
 }
 
-const SYNC_KINDS = {
+// Kolejność wysyłania: najpierw przepisy, bo plan się do nich odwołuje.
+const PLANNER_KINDS = {
   [SYNC_RECIPES_FILE]: { pack: map => Object.values(map).sort((a, b) => a.name.localeCompare(b.name, 'pl')), unpack: recipesToMap, hash: syncHash, base: recipesBase, isValid: Array.isArray },
   [SYNC_PLAN_FILE]: { pack: plan => plan, unpack: cleanSyncPlan, hash: plan => syncHash(planContent(plan)), base: plan => plan, isValid: isMap },
   [SYNC_HISTORY_FILE]: { pack: map => Object.values(map).sort((a, b) => a.weekId.localeCompare(b.weekId)), unpack: cleanSyncHistory, hash: syncHash, base: () => null, isValid: Array.isArray }
 };
 
 function packSyncFile(file, data) {
-  return `${JSON.stringify({ format: SYNC_FORMAT, version: SYNC_VERSION, data: SYNC_KINDS[file].pack(data) }, null, 1)}\n`;
+  return `${JSON.stringify({ format: SYNC_FORMAT, version: SYNC_VERSION, data: syncProfile.kinds[file].pack(data) }, null, 1)}\n`;
 }
 
 function unpackSyncFile(file, text) {
@@ -320,9 +329,9 @@ function unpackSyncFile(file, text) {
   } catch {
     throw new SyncError(`Plik ${file} na GitHubie jest uszkodzony. Dane na tym urządzeniu są bez zmian.`, { stop: true });
   }
-  if (content?.format !== SYNC_FORMAT || !SYNC_KINDS[file].isValid(content.data)) throw new SyncError(`Plik ${file} na GitHubie ma nieznaną zawartość. Dane na tym urządzeniu są bez zmian.`, { stop: true });
+  if (content?.format !== SYNC_FORMAT || !syncProfile.kinds[file].isValid(content.data)) throw new SyncError(`Plik ${file} na GitHubie ma nieznaną zawartość. Dane na tym urządzeniu są bez zmian.`, { stop: true });
   if (!(content.version <= SYNC_VERSION)) throw new SyncError('Dane zapisała nowsza wersja aplikacji. Odśwież stronę.', { stop: true });
-  return SYNC_KINDS[file].unpack(content.data);
+  return syncProfile.kinds[file].unpack(content.data);
 }
 
 // ---------- Połączenie z GitHubem ----------
@@ -392,7 +401,7 @@ async function listSyncFiles(config) {
   if (response.status === 404) return {};
   if (!response.ok) throw new SyncError(`GitHub odpowiedział błędem ${response.status}.`);
   const list = await response.json();
-  return Object.fromEntries((Array.isArray(list) ? list : []).filter(item => item.type === 'file' && SYNC_FILES.includes(item.name)).map(item => [item.name, item.sha]));
+  return Object.fromEntries((Array.isArray(list) ? list : []).filter(item => item.type === 'file' && item.name in syncProfile.kinds).map(item => [item.name, item.sha]));
 }
 
 async function downloadSyncFile(config, file, sha) {
@@ -462,14 +471,34 @@ function askSync(title, text, lines, answers) {
   });
 }
 
-// Nie odświeżamy planu pod palcem ani pod otwartym oknem (lista zakupów może być otwarta).
-function isPlannerBusy() {
-  if (document.querySelector('dialog[open]:not(#shopping-list-dialog)')) return true;
+// Nie odświeżamy strony pod palcem ani pod otwartym oknem.
+function isPageBusy() {
+  if (syncProfile.isBusy()) return true;
   const quiet = document.activeElement?.tagName === 'SELECT' ? 8000 : 2000;
   return Date.now() - syncLastInteraction < quiet;
 }
 
-async function mergeSync(remote, state) {
+// Znikło naraz dużo wpisów (np. przeglądarka zgubiła dane): nie usuwamy ich wszędzie bez pytania.
+// left - ile wpisów zostało. Zwraca „base” do scalania albo null, gdy wpisy mają wrócić z GitHuba.
+async function checkMassLoss(state, remote, file, local, base, title, describe, lines = () => [], left = Object.keys(local).length) {
+  const lost = Object.keys(base || {}).filter(key => !local[key]);
+  if (!lost.length || (lost.length < SYNC_MASS_LOSS && left)) return base;
+  const answer = await askSync(title, describe(lost.length), lines(lost), { restore: 'Przywróć je', delete: 'Usuń je wszędzie' });
+  const known = Object.fromEntries(Object.entries(base).filter(([key]) => !lost.includes(key)));
+  if (answer === 'restore') {
+    // Zapomniany stan pliku wymusza jego ponowne pobranie i dołożenie brakujących wpisów.
+    state.files[file] = { sha: '', hash: '', base: known };
+    return null;
+  }
+  if (remote[file]) lost.forEach(key => { delete remote[file][key]; });
+  return known;
+}
+
+function askConflicts(conflicts) {
+  return askSync('Zmiany na dwóch urządzeniach', 'To samo zmieniono tutaj i na innym urządzeniu. Którą wersję zostawić?', conflicts, { local: 'Z tego urządzenia', remote: 'Z drugiego urządzenia' });
+}
+
+async function mergePlannerSync(remote, state) {
   let choice = null;
   let recipeBase = state.files[SYNC_RECIPES_FILE]?.base;
   for (;;) {
@@ -479,19 +508,8 @@ async function mergeSync(remote, state) {
     const conflicts = [];
     const currentWeekId = getCurrentWeekMetadata().id;
 
-    // Znikło naraz dużo przepisów (np. przeglądarka zgubiła dane): nie usuwamy ich wszędzie bez pytania.
-    const lost = Object.keys(recipeBase || {}).filter(key => !local[SYNC_RECIPES_FILE][key]);
-    if (lost.length >= SYNC_MASS_LOSS || (lost.length && !Object.keys(local[SYNC_RECIPES_FILE]).length)) {
-      const answer = await askSync('Brakuje przepisów', `Na tym urządzeniu nie ma ${lost.length} przepisów, które są na GitHubie.`, lost, { restore: 'Przywróć je', delete: 'Usuń je wszędzie' });
-      if (answer === 'restore') {
-        // Zapomniany stan plików wymusza ich ponowne pobranie i dołożenie brakujących.
-        recipeBase = Object.fromEntries(Object.entries(recipeBase).filter(([key]) => !lost.includes(key)));
-        state.files[SYNC_RECIPES_FILE] = { sha: '', hash: '', base: recipeBase };
-        return null;
-      }
-      recipeBase = Object.fromEntries(Object.entries(recipeBase).filter(([key]) => !lost.includes(key)));
-      if (remote[SYNC_RECIPES_FILE]) lost.forEach(key => { delete remote[SYNC_RECIPES_FILE][key]; });
-    }
+    recipeBase = await checkMassLoss(state, remote, SYNC_RECIPES_FILE, local[SYNC_RECIPES_FILE], recipeBase, 'Brakuje przepisów', count => `Na tym urządzeniu nie ma ${count} przepisów, które są na GitHubie.`, lost => lost);
+    if (recipeBase === null) return null;
 
     if (remote[SYNC_RECIPES_FILE]) merged[SYNC_RECIPES_FILE] = mergeRecipeMaps(recipeBase, local[SYNC_RECIPES_FILE], remote[SYNC_RECIPES_FILE], conflicts, choice);
     const remotePlan = remote[SYNC_PLAN_FILE];
@@ -504,9 +522,23 @@ async function mergeSync(remote, state) {
     merged[SYNC_HISTORY_FILE] = mergeHistories(remote[SYNC_HISTORY_FILE], local[SYNC_HISTORY_FILE], past);
 
     if (!conflicts.length || choice) return { local, merged };
-    choice = await askSync('Zmiany na dwóch urządzeniach', 'To samo zmieniono tutaj i na innym urządzeniu. Którą wersję zostawić?', conflicts, { local: 'Z tego urządzenia', remote: 'Z drugiego urządzenia' });
+    choice = await askConflicts(conflicts);
   }
 }
+
+// Część planera. Nazwy z app.js są w funkcjach, bo na innych stronach tego pliku nie ma.
+const plannerSync = {
+  kinds: PLANNER_KINDS,
+  read: readLocalSync,
+  write: writeLocalSync,
+  merge: mergePlannerSync,
+  reload: () => reloadPlannerFromStorage(),
+  isBusy: () => Boolean(document.querySelector('dialog[open]:not(#shopping-list-dialog)')), // lista zakupów może być otwarta
+  get watchedKeys() {
+    return [STORAGE_KEY, WEEKLY_DRAFT_KEY, NEXT_DRAFT_KEY, SHOPPING_CHECKED_KEY, NEXT_SHOPPING_CHECKED_KEY, CUSTOM_SUBSTITUTES_KEY, WEEKLY_ARCHIVE_KEY];
+  }
+};
+let syncProfile = plannerSync;
 
 function saveSyncState(state) {
   localStorage.setItem(SYNC_STATE_KEY, JSON.stringify(state));
@@ -516,7 +548,7 @@ function saveSyncState(state) {
 function applySync(merged, local, state) {
   const before = Object.fromEntries(Object.keys(localStorage).map(key => [key, localStorage.getItem(key)]));
   try {
-    writeLocalSync(merged, local);
+    syncProfile.write(merged, local);
     saveSyncState(state);
   } catch {
     Object.keys(localStorage).forEach(key => localStorage.removeItem(key));
@@ -526,6 +558,8 @@ function applySync(merged, local, state) {
 }
 
 async function runSync(config) {
+  const { kinds } = syncProfile;
+  const files = Object.keys(kinds);
   if (!syncRepoVerified) {
     await verifySyncRepo(config);
     syncRepoVerified = true;
@@ -534,15 +568,15 @@ async function runSync(config) {
     const state = readSyncState();
     const listed = await listSyncFiles(config);
     const remote = {};
-    await Promise.all(SYNC_FILES.map(async file => {
+    await Promise.all(files.map(async file => {
       if (!listed[file]) delete state.files[file];
       else if (listed[file] !== state.files[file]?.sha) remote[file] = await downloadSyncFile(config, file, listed[file]);
     }));
-    while (Object.keys(remote).length && isPlannerBusy()) await new Promise(resolve => setTimeout(resolve, 1000));
+    while (Object.keys(remote).length && isPageBusy()) await new Promise(resolve => setTimeout(resolve, 1000));
 
-    const remoteHashes = Object.fromEntries(Object.entries(remote).map(([file, data]) => [file, SYNC_KINDS[file].hash(data)]));
-    const remoteBases = Object.fromEntries(Object.entries(remote).map(([file, data]) => [file, structuredClone(SYNC_KINDS[file].base(data))]));
-    const result = await mergeSync(remote, state);
+    const remoteHashes = Object.fromEntries(Object.entries(remote).map(([file, data]) => [file, kinds[file].hash(data)]));
+    const remoteBases = Object.fromEntries(Object.entries(remote).map(([file, data]) => [file, structuredClone(kinds[file].base(data))]));
+    const result = await syncProfile.merge(remote, state);
     if (!result) {
       saveSyncState(state);
       continue;
@@ -550,13 +584,13 @@ async function runSync(config) {
     if (!readSyncConfig()) return; // w międzyczasie odłączono urządzenie
     const { local, merged } = result;
     Object.keys(remote).forEach(file => { state.files[file] = { sha: listed[file], hash: remoteHashes[file], base: remoteBases[file] }; });
-    const changed = SYNC_FILES.some(file => SYNC_KINDS[file].hash(merged[file]) !== SYNC_KINDS[file].hash(local[file]));
+    const changed = files.some(file => kinds[file].hash(merged[file]) !== kinds[file].hash(local[file]));
     applySync(changed ? merged : local, local, state);
-    if (changed) reloadPlannerFromStorage();
+    if (changed) syncProfile.reload();
 
     let outdated = false;
-    for (const file of SYNC_FILES) {
-      const kind = SYNC_KINDS[file];
+    for (const file of files) {
+      const kind = kinds[file];
       const hash = kind.hash(merged[file]);
       if (hash === state.files[file]?.hash) continue;
       const sha = await uploadSyncFile(config, file, packSyncFile(file, merged[file]), listed[file]);
@@ -578,8 +612,8 @@ async function runSync(config) {
 
 function hasUnsentChanges() {
   const { files } = readSyncState();
-  const local = readLocalSync();
-  return SYNC_FILES.some(file => SYNC_KINDS[file].hash(local[file]) !== files[file]?.hash);
+  const local = syncProfile.read();
+  return Object.entries(syncProfile.kinds).some(([file, kind]) => kind.hash(local[file]) !== files[file]?.hash);
 }
 
 function showSyncStatus(text, warning = false) {
@@ -608,7 +642,9 @@ async function syncNow() {
   }
 }
 
-function setupSync() {
+// Włącza synchronizację na stronie: domyślnie planera albo podanej części.
+function setupSync(profile = syncProfile) {
+  syncProfile = profile;
   if (!readSyncConfig()) return; // na stronie zostaje „nie jest połączone”
   showSyncStatus('Synchronizuję…');
   const CHECK_MS = 5000;
@@ -623,8 +659,7 @@ function setupSync() {
     if (result instanceof SyncError) waitUntil = result.stop ? Infinity : Date.now() + PULL_MS;
     lastRun = Date.now();
   };
-  const watchedData = () => [STORAGE_KEY, WEEKLY_DRAFT_KEY, NEXT_DRAFT_KEY, SHOPPING_CHECKED_KEY, NEXT_SHOPPING_CHECKED_KEY, CUSTOM_SUBSTITUTES_KEY, WEEKLY_ARCHIVE_KEY]
-    .map(key => localStorage.getItem(key) || '').join('\n');
+  const watchedData = () => syncProfile.watchedKeys.map(key => localStorage.getItem(key) || '').join('\n');
   ['pointerdown', 'keydown', 'change'].forEach(type => document.addEventListener(type, () => { syncLastInteraction = Date.now(); }, true));
   setInterval(() => {
     if (document.hidden || syncRunning || Date.now() < waitUntil) return;
@@ -660,10 +695,10 @@ function setupSyncSettings() {
     form.hidden = Boolean(config);
     document.getElementById('sync-connected').hidden = !config;
     document.getElementById('sync-info').textContent = config
-      ? `Połączono z ${config.repo}. ${lastSync ? `Ostatnia synchronizacja: ${new Date(lastSync).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' })}.` : 'Otwórz „Przepisy i plan”, żeby zacząć.'}`
-      : 'Te same przepisy, plan i lista zakupów na komputerze, telefonie i iPadzie.';
+      ? `Połączono z ${config.repo}. ${lastSync ? `Ostatnia synchronizacja: ${new Date(lastSync).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' })}.` : 'Otwórz „Przepisy i plan” oraz „Pomiary”, żeby zacząć.'}`
+      : 'Te same przepisy, plan, lista zakupów i pomiary na komputerze, telefonie i iPadzie.';
     document.getElementById('privacy-note').textContent = config
-      ? 'Przepisy i plan są też w Twoim prywatnym repozytorium GitHub. Płyny i pomiary zostają na tym urządzeniu.'
+      ? 'Przepisy, plan i pomiary są też w Twoim prywatnym repozytorium GitHub. Płyny zostają na tym urządzeniu.'
       : 'Dane zostają w tej przeglądarce i nigdzie nie są wysyłane.';
   };
   form.addEventListener('submit', async event => {

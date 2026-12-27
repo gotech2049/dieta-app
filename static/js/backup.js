@@ -175,7 +175,7 @@ async function restoreEverything(file) {
   const kept = Object.fromEntries(Object.entries(current).filter(([key]) => !parts.has(backupPartOf(key))));
   const rows = describeData({ ...kept, ...data }).map((item, i) => `${item.label}: ${now[i].count} → ${item.count}`).join('\n');
   const date = new Date(exportedAt).toLocaleString('pl-PL', { dateStyle: 'long', timeStyle: 'short' });
-  const everywhere = readSyncConfig() && RECIPES_KEY in data ? '\n\nTo urządzenie jest połączone z GitHubem, więc przepisy i plan zmienią się też na pozostałych urządzeniach.' : '';
+  const everywhere = readSyncConfig() && Object.keys(data).some(key => !key.startsWith('hydration_')) ? '\n\nTo urządzenie jest połączone z GitHubem, więc przepisy, plan i pomiary z kopii zmienią się też na pozostałych urządzeniach.' : '';
   if (!confirm(`Wczytać kopię z ${date}? Zastąpi obecne dane.\n\nTeraz → po wczytaniu:\n${rows}${everywhere}\n\nNajpierw zamknij inne karty z Dietą. Obecne dane zostaną pobrane do osobnego pliku.`)) return;
 
   const safetyFile = Object.keys(current).length ? downloadAllData('dieta-przed-wczytaniem') : '';
