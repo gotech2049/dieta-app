@@ -415,6 +415,17 @@ textarea {
   resize: vertical;
 }
 
+.field-hint {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.input-group + .field-hint {
+  margin: 0 0 15px;
+}
+
 .note-tags {
   display: flex;
   flex-wrap: wrap;
@@ -590,6 +601,14 @@ textarea {
   border-radius: 12px;
 }
 
+.chart-series {
+  width: auto;
+  min-width: 210px;
+  max-width: 100%;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+}
+
 .weight-chart {
   flex: 1;
   min-height: 0;
@@ -678,14 +697,6 @@ input[type="date"] {
   border-left-color: #89f0ca;
   background: rgba(137, 240, 202, 0.08);
   color: #c9fff6;
-}
-
-.chart-title {
-  font-size: 0.74rem;
-  color: var(--muted);
-  margin-bottom: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
 }
 
 .chart-preview {
@@ -987,7 +998,7 @@ input[type="date"] {
           <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="index.html#synchronizacja">Połącz</a></span>
         </div>
         <div class="header-actions">
-          <button data-click="app.exportData()">⤓ Eksport</button>
+          <button data-saves-file data-click="app.exportData()">⤓ Eksport</button>
           <button data-click="app.showDietitianDialog()">⤓ Dla dietetyka</button>
           <button data-click="app.importData()">⤒ Import</button>
           <input type="file" id="import-file" accept=".json" hidden />
@@ -1049,7 +1060,8 @@ input[type="date"] {
           </div>
 
           <div class="weight-chart-wrap">
-            <div class="chart-title">Waga (kg)</div>
+            <label for="chart-series">Pokaż na wykresie</label>
+            <select id="chart-series" class="chart-series"></select>
             <div id="weight-chart" class="weight-chart"></div>
             <div id="chart-tooltip" class="chart-tooltip" hidden></div>
           </div>
@@ -1166,38 +1178,47 @@ input[type="date"] {
             <label for="circumference-date">Data pomiaru (może być wcześniejsza)</label>
             <input id="circumference-date" type="date" required />
           </div>
+          <p class="field-hint">Taśma poziomo, bez ściskania, zawsze po tej samej stronie ciała. Zmierz dwa razy i wpisz średnią.</p>
           <div class="circumference-grid">
             <div class="input-group">
               <label for="circumference-neck">Szyja</label>
-              <input id="circumference-neck" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" />
+              <input id="circumference-neck" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" aria-describedby="hint-neck" />
+              <p id="hint-neck" class="field-hint">w połowie wysokości szyi</p>
             </div>
             <div class="input-group">
               <label for="circumference-arms">Ramię</label>
-              <input id="circumference-arms" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" />
+              <input id="circumference-arms" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" aria-describedby="hint-arms" />
+              <p id="hint-arms" class="field-hint">w połowie między barkiem a łokciem</p>
             </div>
             <div class="input-group">
               <label for="circumference-chest">Klatka piersiowa</label>
-              <input id="circumference-chest" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" />
+              <input id="circumference-chest" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" aria-describedby="hint-chest" />
+              <p id="hint-chest" class="field-hint">na wysokości biustu</p>
             </div>
             <div class="input-group">
               <label for="circumference-waist">Talia</label>
-              <input id="circumference-waist" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" />
+              <input id="circumference-waist" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" aria-describedby="hint-waist" />
+              <p id="hint-waist" class="field-hint">w najwęższym miejscu</p>
             </div>
             <div class="input-group">
               <label for="circumference-belly">Pas</label>
-              <input id="circumference-belly" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" />
+              <input id="circumference-belly" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" aria-describedby="hint-belly" />
+              <p id="hint-belly" class="field-hint">na wysokości pępka</p>
             </div>
             <div class="input-group">
               <label for="circumference-hips">Biodra</label>
-              <input id="circumference-hips" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" />
+              <input id="circumference-hips" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" aria-describedby="hint-hips" />
+              <p id="hint-hips" class="field-hint">w najszerszym miejscu</p>
             </div>
             <div class="input-group">
               <label for="circumference-thighs">Udo</label>
-              <input id="circumference-thighs" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" />
+              <input id="circumference-thighs" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" aria-describedby="hint-thighs" />
+              <p id="hint-thighs" class="field-hint">wysoko, tuż pod pachwiną</p>
             </div>
             <div class="input-group">
               <label for="circumference-calf">Łydka</label>
-              <input id="circumference-calf" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" />
+              <input id="circumference-calf" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" aria-describedby="hint-calf" />
+              <p id="hint-calf" class="field-hint">w najgrubszym miejscu</p>
             </div>
           </div>
           <div class="dialog-actions">
@@ -1239,8 +1260,9 @@ input[type="date"] {
           </div>
           <div class="dialog-actions">
             <button type="button" data-click="app.closeDialog('dietitian-dialog')">Zamknij</button>
-            <button type="button" data-click="app.printDietitian()">Drukuj / PDF</button>
-            <button type="submit" class="primary">Pobierz Excel</button>
+            <button type="button" data-saves-file data-click="app.printDietitian()">Drukuj / PDF</button>
+            <button type="button" id="dietitian-email" data-click="app.emailDietitian()">Wyślij e-mailem</button>
+            <button type="submit" data-saves-file class="primary">Pobierz Excel</button>
           </div>
         </form>
       </div>
@@ -1288,6 +1310,7 @@ input[type="date"] {
 
     <div id="dietitian-print"></div>
 
+    <script src="static/js/files.js"></script>
     <script src="static/js/sync.js"></script>
     <script src="static/js/measurements.js"></script>
     <script src="static/js/dietitian-excel.js"></script>

@@ -285,7 +285,7 @@ function saveEditorDraft() {
   selectRecipeHubTab('base');
 }
 
-function downloadEditorDraft() {
+async function downloadEditorDraft() {
   const { issues, draft } = updateEditorVerification();
   // Duplikat nazwy nie przeszkadza w pobraniu pliku - pozostałe błędy dałyby niepoprawny JSON.
   const blocking = issues.find(issue => issue.level === 'error' && !(issue.field === 'name' && cleanImportLine(draft.name)));
@@ -295,14 +295,8 @@ function downloadEditorDraft() {
   }
   const recipe = draftToRecipe(draft);
   const blob = new Blob([`${JSON.stringify(cleanRecipe(recipe), null, 2)}\n`], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = recipeFileName(recipe);
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  showPlannerMessage(`Pobrano ${link.download} - plik wczytasz w zakładce „Dodaj z pliku”.`);
+  const saved = await saveFile(blob, recipeFileName(recipe));
+  showPlannerMessage(`${saved.text} Wczytasz go w zakładce „Dodaj z pliku”.`);
 }
 
 function cancelEditor() {

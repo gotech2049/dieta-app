@@ -347,8 +347,8 @@ button:focus-visible {
             <div class="app-title">Pomiary i postępy</div>
             <div class="app-description">Sprawdzaj, jak zmienia się waga i sylwetka</div>
             <ul class="app-features">
-              <li>✓ Waga z wykresem</li>
-              <li>✓ Obwody ciała</li>
+              <li>✓ Waga i obwody z wykresem</li>
+              <li>✓ Tabela dla dietetyka</li>
               <li>✓ Rejestr treningów</li>
               <li>✓ Notatki dzienne</li>
             </ul>
@@ -372,7 +372,7 @@ button:focus-visible {
         </a>
       </div>
 
-      <section class="backup">
+      <section class="backup" data-saves-file>
         <div class="backup-row">
           <div>
             <h2>Kopia danych</h2>
@@ -386,6 +386,20 @@ button:focus-visible {
           </div>
         </div>
         <p id="backup-message" aria-live="polite"></p>
+      </section>
+
+      <section class="backup" data-saves-file>
+        <div class="backup-row">
+          <div>
+            <h2>Folder na pliki</h2>
+            <p id="folder-info"></p>
+          </div>
+          <div class="backup-actions">
+            <button type="button" id="folder-choose" class="app-button backup-secondary" hidden>Wybierz folder</button>
+            <button type="button" id="folder-forget" class="app-button backup-secondary" hidden>Wróć do Pobranych</button>
+          </div>
+        </div>
+        <p id="folder-message" aria-live="polite"></p>
       </section>
 
       <section class="backup">
@@ -411,6 +425,7 @@ button:focus-visible {
         <p>📁 <a href="app-recipes.html">Przepisy</a> • <a href="app-measurements.html">Pomiary</a> • <a href="app-hydration.html">Płyny</a></p>
       </div>
     </div>
+    <script src="static/js/files.js"></script>
     <script src="static/js/backup.js"></script>
     <script src="static/js/sync.js"></script>
   </body>

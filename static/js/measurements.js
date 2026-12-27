@@ -104,6 +104,12 @@ function describeAge(birthDate, today = dayKey(new Date())) {
   return `${years} ${years === 1 ? 'rok' : few ? 'lata' : 'lat'}`;
 }
 
+function openMailDraft(subject, body) {
+  const link = document.createElement('a');
+  link.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
+  link.click();
+}
+
 let app = {
   weights: [],
   circumferences: [],
@@ -114,6 +120,7 @@ let app = {
   editedNoteId: null,
   messageTimer: null,
   currentChartRange: 'quarter',
+  chartSeries: 'weight', // albo pole obwodu, np. 'waist'
 
   init() {
     this.loadData();
@@ -121,6 +128,13 @@ let app = {
     this.fixIds();
     this.refresh();
     document.getElementById('import-file').addEventListener('change', (e) => this.handleImport(e));
+    const series = document.getElementById('chart-series');
+    series.innerHTML = Object.entries({ weight: 'Waga', ...CIRCUMFERENCE_LABELS }).map(([value, label]) => `<option value="${value}">${label} (${value === 'weight' ? 'kg' : 'cm'})</option>`).join('');
+    series.value = this.chartSeries;
+    series.addEventListener('change', () => {
+      this.chartSeries = series.value;
+      this.drawChart();
+    });
     window.addEventListener('resize', () => this.drawChart());
     // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
     window.addEventListener('storage', () => {
@@ -236,8 +250,15 @@ let app = {
     return `${prefix}_${Date.now()}_${this.idCounter}`;
   },
 
-  getFilteredWeights() {
-    const sorted = byDate(this.weights);
+  // Wartości wybranej serii wykresu: [{ date, value }].
+  chartEntries() {
+    return this.chartSeries === 'weight'
+      ? this.weights
+      : this.circumferences.filter(c => c[this.chartSeries]).map(c => ({ date: c.date, value: c[this.chartSeries] }));
+  },
+
+  getFilteredEntries(entries) {
+    const sorted = byDate(entries);
     const months = CHART_RANGE_MONTHS[this.currentChartRange];
     if (!months) return sorted;
     const start = new Date();
@@ -248,14 +269,18 @@ let app = {
   drawChart() {
     const chart = document.getElementById('weight-chart');
     const preview = document.getElementById('chart-preview');
-    const data = this.getFilteredWeights();
+    const entries = this.chartEntries();
+    const data = this.getFilteredEntries(entries);
+    const isWeight = this.chartSeries === 'weight';
+    const unit = isWeight ? 'kg' : 'cm';
+    const seriesName = isWeight ? 'Waga' : CIRCUMFERENCE_LABELS[this.chartSeries];
     this.hideChartPoint();
     this.chartPoints = [];
 
     if (data.length) {
       const last = data[data.length - 1];
-      const change = data.length > 1 ? ` | Zmiana w tym okresie: ${formatChange(last.value - data[0].value)}` : '';
-      preview.textContent = `Ostatnia: ${formatKg(last.value)} kg${change}`;
+      const change = data.length > 1 ? ` | Zmiana w tym okresie: ${formatChange(last.value - data[0].value, unit)}` : '';
+      preview.textContent = `${isWeight ? 'Ostatnia' : `${seriesName}, ostatni pomiar`}: ${formatKg(last.value)} ${unit}${change}`;
     } else {
       preview.textContent = '';
     }
@@ -265,7 +290,7 @@ let app = {
     if (!width || !height) return; // zakładka ukryta
 
     if (!data.length) {
-      const text = this.weights.length ? 'Brak pomiarów w tym okresie. Wybierz dłuższy.' : 'Dodaj pierwszy pomiar, a pojawi się tu wykres.';
+      const text = entries.length ? 'Brak pomiarów w tym okresie. Wybierz dłuższy.' : 'Dodaj pierwszy pomiar, a pojawi się tu wykres.';
       chart.innerHTML = `<svg width="${width}" height="${height}" role="img" aria-label="${text}"><text class="chart-empty" x="${width / 2}" y="${height / 2}" text-anchor="middle">${text}</text></svg>`;
       return;
     }
@@ -313,7 +338,7 @@ let app = {
     const last = points[points.length - 1];
     const dots = points.length <= 60 ? points : [last];
     chart.innerHTML = `
-      <svg width="${width}" height="${height}" role="img" aria-label="Wykres wagi, pomiarów: ${data.length}. Wszystkie wartości są na liście poniżej.">
+      <svg width="${width}" height="${height}" role="img" aria-label="Wykres: ${seriesName}, pomiarów: ${data.length}. Wszystkie wartości są na liście w zakładce ${isWeight ? 'Waga' : 'Obwody'}.">
         ${grid}${labels}
         <polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#52e5d1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
         ${dots.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#52e5d1" stroke="#070c16" stroke-width="2" />`).join('')}
@@ -333,7 +358,7 @@ let app = {
     marker.setAttribute('cy', point.y);
     marker.setAttribute('visibility', 'visible');
     const tooltip = document.getElementById('chart-tooltip');
-    tooltip.textContent = `${this.formatDate(point.entry.date)}: ${formatKg(point.entry.value)} kg`;
+    tooltip.textContent = `${this.formatDate(point.entry.date)}: ${formatKg(point.entry.value)} ${this.chartSeries === 'weight' ? 'kg' : 'cm'}`;
     tooltip.hidden = false;
     const half = tooltip.offsetWidth / 2;
     tooltip.style.left = `${chart.offsetLeft + Math.min(Math.max(point.x, half), chart.clientWidth - half)}px`;
@@ -549,7 +574,7 @@ let app = {
 
     if (!this.confirmSameWeek(this.weights, weight.date, w => `, ${formatKg(w.value)} kg`)) return;
     this.storeEntry(this.weights, weight);
-    if (!this.getFilteredWeights().some(w => w.date === weight.date)) this.updateChartRange('all');
+    if (!this.getFilteredEntries(this.weights).some(w => w.date === weight.date)) this.updateChartRange('all');
     this.saveData();
     this.refresh();
     this.finishMeasurement('weight', weight.date, 'Pomiar zapisany');
@@ -772,7 +797,7 @@ let app = {
     return parseDay(dateStr).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   },
 
-  exportData() {
+  async exportData() {
     const data = {
       weights: this.weights,
       circumferences: this.circumferences,
@@ -782,17 +807,13 @@ let app = {
       exportDate: new Date().toISOString()
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `pomiary-backup-${dayKey(new Date())}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    this.showMessage((await saveFile(blob, `pomiary-backup-${dayKey(new Date())}.json`)).text, 'success');
   },
 
   showDietitianDialog() {
     document.getElementById('dietitian-form').reset();
     const start = document.getElementById('dietitian-start');
+    document.getElementById('dietitian-email').classList.toggle('primary', isPhoneOrTablet(navigator));
     start.max = dayKey(new Date());
     start.value = dietFirstDay(this.circumferences, this.weights);
     document.getElementById('dietitian-dialog').classList.add('open');
@@ -812,17 +833,41 @@ let app = {
     });
   },
 
-  saveDietitianExcel(event) {
+  dietitianFile() {
+    return new File([buildDietitianXlsx(this.dietitianSheet())], `monitorowanie-postepow-${dayKey(new Date())}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  },
+
+  async saveDietitianExcel(event) {
     event.preventDefault();
-    const blob = new Blob([buildDietitianXlsx(this.dietitianSheet())], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `monitorowanie-postepow-${dayKey(new Date())}.xlsx`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    if (isPhoneOrTablet(navigator)) return this.emailDietitian(); // Enter w formularzu
+    const file = this.dietitianFile();
     this.closeDialog('dietitian-dialog');
-    this.showMessage('Plik Excel przygotowany', 'success');
+    this.showMessage((await saveFile(file, file.name)).text, 'success');
+  },
+
+  // Telefon i iPad: plik idzie prosto do wybranej aplikacji (np. Mail) i nie zapisuje się na urządzeniu.
+  // Komputer: strona nie może sama dodać załącznika, więc zapisuje plik i otwiera gotową wiadomość.
+  async emailDietitian() {
+    if (!document.getElementById('dietitian-form').reportValidity()) return;
+    const file = this.dietitianFile();
+    const name = ['first', 'last'].map(field => document.getElementById(`dietitian-${field}`).value.trim()).filter(Boolean).join(' ');
+    const title = `Pomiary${name ? ` – ${name}` : ''}`;
+    const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${name ? `\n\n${name}` : ''}`;
+    if (isPhoneOrTablet(navigator)) {
+      try {
+        await navigator.share({ files: [file], title, text });
+        this.closeDialog('dietitian-dialog');
+      } catch (error) {
+        if (error.name === 'AbortError') return; // zamknięte okno wyboru aplikacji
+        this.closeDialog('dietitian-dialog');
+        this.showMessage('Nie udało się otworzyć poczty. Wyślij pomiary z komputera.', 'error');
+      }
+      return;
+    }
+    this.closeDialog('dietitian-dialog');
+    const saved = await saveFile(file, file.name);
+    this.showMessage(`${saved.text} Dodaj go jako załącznik do otwartej wiadomości.`, 'success');
+    openMailDraft(title, text);
   },
 
   // PDF robi okno drukowania systemu, na stronie jest wtedy tylko tabela.

@@ -2,7 +2,7 @@
 <html lang="pl">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -481,7 +481,7 @@ select:focus {
           <h1>💧 Płyny</h1>
         </div>
         <div class="header-actions">
-          <button onclick="app.exportData()">⤓ Eksport</button>
+          <button data-saves-file onclick="app.exportData()">⤓ Eksport</button>
           <button onclick="app.importData()">⤒ Import</button>
           <input type="file" id="import-file" accept=".json" hidden />
         </div>
@@ -525,6 +525,7 @@ select:focus {
       </form>
     </dialog>
 
+    <script src="static/js/files.js"></script>
     <script>
       const HYDRATION_KEY = 'hydration_app_v1'; // { 'RRRR-MM-DD': { water: 1.5, coffee: 2, … } }
       // Odmiana: 1 kubek, 2 kubki, 5 kubków, 0,5 kubka.
@@ -738,18 +739,13 @@ select:focus {
           return d.toLocaleDateString('pl-PL', { weekday: 'short', month: 'short', day: 'numeric' });
         },
 
-        exportData() {
+        async exportData() {
           const data = {
             hydration: this.hydration,
             exportDate: new Date().toISOString()
           };
           const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `plyny-backup-${dayKey(new Date())}.json`;
-          a.click();
-          URL.revokeObjectURL(url);
+          this.showMessage((await saveFile(blob, `plyny-backup-${dayKey(new Date())}.json`)).text, 'success');
         },
 
         importData() {

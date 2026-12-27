@@ -138,27 +138,21 @@ function downloadAllData(name) {
   const now = new Date();
   const pad = value => String(value).padStart(2, '0');
   const backup = { format: FULL_BACKUP_FORMAT, version: FULL_BACKUP_VERSION, exportedAt: now.toISOString(), data: readAllData(localStorage) };
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([`${JSON.stringify(backup, null, 2)}\n`], { type: 'application/json' }));
-  link.download = `${name}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  return link.download;
+  const blob = new Blob([`${JSON.stringify(backup, null, 2)}\n`], { type: 'application/json' });
+  return saveFile(blob, `${name}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`);
 }
 
-function backupEverything() {
+async function backupEverything() {
   const data = readAllData(localStorage);
   if (!Object.keys(data).length) {
     showBackupMessage('Nie ma jeszcze czego kopiować.', true);
     return;
   }
-  const fileName = downloadAllData('dieta-kopia');
+  const saved = await downloadAllData('dieta-kopia');
   localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
   renderBackupStatus();
   const contents = describeData(data).filter(item => item.count).map(item => `${item.label}: ${item.count}`).join(' · ');
-  showBackupMessage(`Pobrano plik ${fileName}. ${contents}`);
+  showBackupMessage(`${saved.text} ${contents}`);
 }
 
 async function restoreEverything(file) {
@@ -176,9 +170,9 @@ async function restoreEverything(file) {
   const rows = describeData({ ...kept, ...data }).map((item, i) => `${item.label}: ${now[i].count} → ${item.count}`).join('\n');
   const date = new Date(exportedAt).toLocaleString('pl-PL', { dateStyle: 'long', timeStyle: 'short' });
   const everywhere = readSyncConfig() && Object.keys(data).some(key => !key.startsWith('hydration_')) ? '\n\nTo urządzenie jest połączone z GitHubem, więc przepisy, plan i pomiary z kopii zmienią się też na pozostałych urządzeniach.' : '';
-  if (!confirm(`Wczytać kopię z ${date}? Zastąpi obecne dane.\n\nTeraz → po wczytaniu:\n${rows}${everywhere}\n\nNajpierw zamknij inne karty z Dietą. Obecne dane zostaną pobrane do osobnego pliku.`)) return;
+  if (!confirm(`Wczytać kopię z ${date}? Zastąpi obecne dane.\n\nTeraz → po wczytaniu:\n${rows}${everywhere}\n\nNajpierw zamknij inne karty z Dietą. Obecne dane zostaną zapisane w osobnym pliku.`)) return;
 
-  const safetyFile = Object.keys(current).length ? downloadAllData('dieta-przed-wczytaniem') : '';
+  const safetyFile = Object.keys(current).length ? (await downloadAllData('dieta-przed-wczytaniem')).name : '';
   try {
     replaceAllData(localStorage, data);
   } catch {
