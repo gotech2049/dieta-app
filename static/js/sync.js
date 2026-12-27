@@ -594,7 +594,6 @@ async function syncNow() {
   const config = readSyncConfig();
   if (!config || syncRunning) return false;
   syncRunning = true;
-  if (!readSyncState().lastSync) showSyncStatus('Synchronizuję…'); // potem działa w tle
   try {
     const run = () => runSync(config);
     await (navigator.locks ? navigator.locks.request('dieta-sync', run) : run());
@@ -610,7 +609,8 @@ async function syncNow() {
 }
 
 function setupSync() {
-  if (!readSyncConfig()) return;
+  if (!readSyncConfig()) return; // na stronie zostaje „nie jest połączone”
+  showSyncStatus('Synchronizuję…');
   const CHECK_MS = 5000;
   const PULL_MS = 60000;
   let waitUntil = 0;

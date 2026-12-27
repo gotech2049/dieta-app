@@ -171,6 +171,10 @@ body {
   font-size: 0.72rem;
 }
 
+.autosave-status a {
+  color: inherit;
+}
+
 .autosave-status.is-warning {
   color: #ffe0a3;
 }
@@ -1941,7 +1945,7 @@ button:hover {
         <div class="toolbar-status">
           <a href="index.html" class="home-link">← Dieta</a>
           <h1>Planer żywieniowy</h1>
-          <span id="sync-status" class="autosave-status" role="status">Zapisuje się samo w tej przeglądarce. Pamiętaj o kopii.</span>
+          <span id="sync-status" class="autosave-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="index.html#synchronizacja">Połącz</a></span>
         </div>
         <div class="toolbar-actions">
           <button type="button" id="refresh-week-btn" class="toggle-btn" title="Usuń wszystkie posiłki z pokazanego tygodnia">↻ Wyczyść tydzień</button>
