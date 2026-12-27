@@ -873,16 +873,14 @@ button:hover {
   font-size: 1rem;
 }
 
-.day-header,
-.meal-entry-header {
+.day-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.day-header strong,
-.meal-entry-header span {
+.day-header strong {
   margin-bottom: 0;
 }
 
@@ -899,8 +897,9 @@ button:hover {
   gap: 8px;
 }
 
-/* Nazwa dnia jest przyciskiem, który zwija i rozwija dzień. */
-.hide-day-btn {
+/* Nazwa dnia i posiłku jest przyciskiem, który zwija i rozwija. */
+.hide-day-btn,
+.hide-meal-btn {
   width: auto;
   min-width: 0;
   padding: 4px 0;
@@ -912,20 +911,23 @@ button:hover {
   text-align: left;
 }
 
-.hide-day-btn:hover {
+.hide-day-btn:hover,
+.hide-meal-btn:hover {
   transform: none;
   box-shadow: none;
   color: #7ef9c6;
 }
 
-.hide-day-btn::before {
+.hide-day-btn::before,
+.hide-meal-btn::before {
   content: "▸";
   display: inline-block;
   width: 1.1em;
   color: #7ef9c6;
 }
 
-.hide-day-btn[aria-expanded="true"]::before {
+.hide-day-btn[aria-expanded="true"]::before,
+.hide-meal-btn[aria-expanded="true"]::before {
   content: "▾";
 }
 
@@ -1174,7 +1176,40 @@ button:hover {
 }
 
 .hide-meal-btn {
-  width: auto;
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  min-height: 32px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hide-meal-btn::before {
+  flex: none;
+}
+
+.meal-chosen {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  margin-left: 12px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 400;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meal-entry.is-hidden .meal-chosen {
+  display: block;
+}
+
+.meal-entry.is-hidden {
+  padding-block: 4px;
 }
 
 .meal-entry .meal-selector-stack {
@@ -1184,15 +1219,6 @@ button:hover {
 .meal-entry.is-hidden .meal-selector-stack,
 .day-box.is-hidden .meal-entry {
   display: none;
-}
-
-.meal-entry-header span {
-  color: var(--muted);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.68rem;
-  text-shadow: 0 0 6px rgba(0, 245, 212, 0.18);
 }
 
 .meal-selector-stack {

@@ -1346,6 +1346,7 @@ function renderDayCalories(selectedByDay, portions = readPortions()) {
 let lastSelectedByDay = {};
 
 function buildPlanAndShoppingList() {
+  renderChosenMeals();
   const recipes = readRecipes();
   const byName = recipesByName(recipes);
   const portions = readPortions();
@@ -1505,6 +1506,19 @@ function setDayHidden(dayBox, isHidden) {
   button.title = isHidden ? 'Rozwiń dzień' : 'Zwiń dzień';
 }
 
+function setMealHidden(button, isHidden) {
+  button.closest('.meal-entry').classList.toggle('is-hidden', isHidden);
+  button.setAttribute('aria-expanded', String(!isHidden));
+  button.title = isHidden ? 'Rozwiń posiłek' : 'Zwiń posiłek';
+}
+
+// Zwinięty posiłek pokazuje obok nazwy wybrane danie.
+function renderChosenMeals() {
+  document.querySelectorAll('.meal-entry').forEach(entry => {
+    entry.querySelector('.meal-chosen').textContent = entry.querySelector('select[data-meal]').value || 'nie wybrano';
+  });
+}
+
 function getActivePlannerDay() {
   return document.querySelector('.day-box.is-active-day')?.dataset.day
     || DAYS[(new Date().getDay() + 6) % 7];
@@ -1547,6 +1561,7 @@ function renderMealSelectors(recipes) {
   planOutput.querySelectorAll('select[data-day][data-meal]').forEach(select => {
     previousSelections[`${select.dataset.day}|${select.dataset.meal}`] = select.value;
   });
+  const hiddenMeals = new Set([...planOutput.querySelectorAll('.meal-entry.is-hidden .hide-meal-btn')].map(button => `${button.dataset.day}|${button.dataset.meal}`));
   planOutput.innerHTML = DAYS.map(day => {
     const date = getPlannerDayDate(day);
     const formattedDate = date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -1563,10 +1578,7 @@ function renderMealSelectors(recipes) {
       const selectedValue = previousSelection ? ` data-selected="${escapeHtml(previousSelection)}"` : '';
       return `
         <div class="meal-entry">
-          <div class="meal-entry-header">
-            <span>${label}</span>
-            <button type="button" class="collapse-btn hide-meal-btn" data-day="${day}" data-meal="${meal}" title="Zwiń posiłek" aria-label="Zwiń posiłek ${label}">Zwiń posiłek</button>
-          </div>
+          <button type="button" class="hide-meal-btn" data-day="${day}" data-meal="${meal}" title="Zwiń posiłek" aria-expanded="true">${label}<span class="meal-chosen"></span></button>
           <div class="meal-selector-stack">
             <div class="meal-selection-row">
               <select data-day="${day}" data-meal="${meal}"${selectedValue}>
@@ -1676,11 +1688,9 @@ function renderMealSelectors(recipes) {
 
   document.querySelectorAll('.hide-meal-btn').forEach(button => {
     button.addEventListener('click', () => {
-      const mealEntry = button.closest('.meal-entry');
-      const isHidden = mealEntry.classList.toggle('is-hidden');
-      button.textContent = isHidden ? 'Rozwiń posiłek' : 'Zwiń posiłek';
-      button.title = isHidden ? 'Rozwiń posiłek' : 'Zwiń posiłek';
+      setMealHidden(button, !button.closest('.meal-entry').classList.contains('is-hidden'));
     });
+    if (hiddenMeals.has(`${button.dataset.day}|${button.dataset.meal}`)) setMealHidden(button, true);
   });
 
   document.querySelectorAll('.hide-day-btn').forEach(button => {
