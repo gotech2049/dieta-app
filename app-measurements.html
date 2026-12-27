@@ -49,7 +49,7 @@ html, body {
   background:
     linear-gradient(135deg, var(--bg) 0%, var(--bg-strong) 100%);
   color: var(--text);
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: -apple-system, "Segoe UI", Arial, sans-serif;
 }
 
 body {
@@ -816,6 +816,26 @@ input[type="date"] {
 
   .dialog h3 {
     font-size: 0.75rem;
+  }
+}
+
+/* Czcionka na telefonie: wszystko większe, a najmniejsze napisy mają co najmniej 12 px. */
+@media (max-width: 600px) {
+  html {
+    font-size: 112.5%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .metric-label,
+  .metric-sub,
+  .chart-filter-btn,
+  .measurement-meta,
+  .tab-btn {
+    font-size: 0.68rem;
+  }
+
+  button {
+    font-size: 0.68rem;
   }
 }
 

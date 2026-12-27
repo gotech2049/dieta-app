@@ -29,7 +29,7 @@ html, body {
   min-height: 100%;
   background: linear-gradient(135deg, var(--bg) 0%, var(--bg-strong) 100%);
   color: var(--text);
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: -apple-system, "Segoe UI", Arial, sans-serif;
 }
 
 body {
@@ -1668,6 +1668,17 @@ button:hover {
   font-size: 0.76rem;
 }
 
+/* Na telefonie szukanie ma cały wiersz - obok list wyboru ściskało się do zera. */
+@media (max-width: 600px) {
+  .hub-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .hub-filters input {
+    grid-column: 1 / -1;
+  }
+}
+
 .hub-summary {
   margin: 0 0 8px;
 }
@@ -1927,6 +1938,77 @@ button:hover {
 
   .day-box.is-hidden .day-actions {
     display: none;
+  }
+}
+
+/* Posiłek na telefonie: pełna nazwa dania w nagłówku, wybór dania w całym wierszu, pod nim porcje, ✓ i zamiana. */
+@media (max-width: 600px) {
+  .meal-chosen {
+    display: block;
+    overflow: visible;
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  .meal-entry:not(.is-hidden) .meal-chosen {
+    color: var(--text);
+  }
+
+  .meal-selection-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .meal-selection-row > select {
+    flex: 1 1 100%;
+  }
+
+  .meal-mini-actions {
+    flex: 1;
+    gap: 8px;
+  }
+
+  .meal-mini-actions .meal-portion-select,
+  .meal-mini-actions .meal-eaten-toggle,
+  .meal-mini-actions .meal-replace-btn {
+    flex: 1;
+    width: auto;
+    height: 42px;
+  }
+}
+
+/* Czcionka na telefonie: wszystko większe, a najmniejsze napisy mają co najmniej 12 px. */
+@media (max-width: 600px) {
+  html {
+    font-size: 112.5%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .collapse-btn,
+  .day-date,
+  .weekly-plan-period,
+  .day-action-btn,
+  .recipe-badge,
+  .metric-label,
+  .macro-fields label,
+  .toolbar-actions .toggle-btn,
+  .day-macros,
+  .day-calories,
+  .meal-replacement-option small,
+  .recipe-item small {
+    font-size: 0.68rem;
+  }
+
+  .macro-fields label {
+    letter-spacing: 0;
+  }
+
+  .weekly-plan-period {
+    display: inline-block;
+  }
+
+  #pdf-import-title {
+    font-size: 1rem;
   }
 }
 
