@@ -1,0 +1,2237 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Skrypty, połączenia i workery tylko z plików aplikacji - wklejony lub odczytany tekst nie uruchomi obcego kodu ani nie wyśle danych na zewnątrz. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Dieta" />
+    <link rel="apple-touch-icon" href="static/icon-180.png" />
+    <meta name="theme-color" content="#090d18" />
+    <link rel="icon" href="static/icon.svg" type="image/svg+xml" />
+    <title>Planer żywieniowy</title>
+    <style>
+:root {
+  --bg: #090d18;
+  --bg-strong: #101827;
+  --accent: #52e5d1;
+  --text: #edf7ff;
+  --muted: #c3d5eb;
+  --shadow: 0 18px 40px rgba(12, 15, 26, 0.56);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: linear-gradient(135deg, var(--bg) 0%, var(--bg-strong) 100%);
+  color: var(--text);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+body {
+  padding: 28px 20px 52px;
+  background-image:
+    radial-gradient(circle at top left, rgba(82, 229, 209, 0.06), transparent 18%),
+    radial-gradient(circle at bottom right, rgba(255, 110, 219, 0.06), transparent 18%),
+    linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px, 24px 24px;
+  background-position: 0 0, 0 0, 0 0, 0 0;
+}
+
+.container {
+  max-width: 1220px;
+  margin: 0 auto;
+}
+
+.top {
+  display: grid;
+  grid-template-columns: 1.16fr 0.94fr;
+  gap: 28px;
+  align-items: start;
+  justify-content: center;
+}
+
+.card {
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.88), rgba(10, 15, 25, 0.94));
+  backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(142, 203, 255, 0.22);
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+  padding: 28px;
+  position: relative;
+  overflow: hidden;
+  border-left: 2px solid rgba(82, 229, 209, 0.7);
+}
+
+.card::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 110, 219, 0.7);
+  box-shadow: 0 0 10px rgba(255, 110, 219, 0.5);
+}
+
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 0%, rgba(0, 245, 212, 0.08) 25%, transparent 50%, rgba(255, 79, 216, 0.08) 75%, transparent 100%);
+  transform: translateX(-100%);
+  animation: scan 9s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes scan {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.collapse-btn {
+  width: auto;
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid rgba(142, 203, 255, 0.28);
+  border-radius: 6px;
+  background: rgba(13, 17, 26, 0.94);
+  color: var(--muted);
+  box-shadow: none;
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.collapse-btn:hover {
+  box-shadow: none;
+  border-color: rgba(142, 203, 255, 0.62);
+  color: var(--text);
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+  padding: 8px 10px;
+  border: 1px solid rgba(123, 223, 242, 0.22);
+  border-radius: 16px;
+  background: rgba(10, 15, 25, 0.55);
+  box-shadow: 0 0 18px rgba(0, 245, 212, 0.06);
+  position: relative;
+}
+
+.toolbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(0, 245, 212, 0.12), transparent 25%, transparent 75%, rgba(255, 79, 216, 0.12));
+  pointer-events: none;
+}
+
+.toolbar-status {
+  flex: 1 1 200px;
+  position: relative;
+  color: var(--muted);
+}
+
+.toolbar-status h1 {
+  margin: 2px 0 0;
+  color: var(--text);
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.home-link {
+  color: #7ef9c6;
+  font-size: 0.76rem;
+  text-decoration: none;
+}
+
+.home-link:hover {
+  text-decoration: underline;
+}
+
+.autosave-status {
+  display: block;
+  margin-top: 4px;
+  color: #7ef9c6;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-size: 0.72rem;
+}
+
+.autosave-status.is-warning {
+  color: #ffe0a3;
+}
+
+.planner-message {
+  min-height: 1.4em;
+  margin: -8px 0 14px;
+  color: #ffe0a3;
+  font-size: 0.76rem;
+}
+
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.metrics-title {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 500;
+}
+
+.metric-tile {
+  background: linear-gradient(180deg, rgba(20, 29, 44, 0.9), rgba(11, 16, 28, 0.94));
+  border: 1px solid rgba(142, 203, 255, 0.18);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  position: relative;
+  overflow: hidden;
+}
+
+.metric-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(82, 229, 209, 0.8), rgba(255, 110, 219, 0.8));
+}
+
+.metric-label {
+  display: block;
+  color: var(--muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  font-weight: 400;
+}
+
+.metric-value {
+  font-size: 1rem;
+  font-weight: 500;
+  color: #f4fbff;
+  text-shadow: 0 0 12px rgba(0, 245, 212, 0.18);
+}
+
+.toggle-btn {
+  position: relative;
+  background: linear-gradient(135deg, rgba(9, 13, 24, 0.95), rgba(24, 12, 32, 0.95));
+  color: #ffd9f4;
+  border: 1px solid rgba(255, 110, 219, 0.55);
+  border-radius: 10px;
+  width: auto;
+  min-width: 160px;
+  padding: 8px 14px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(255, 110, 219, 0.5);
+  box-shadow: 0 0 12px rgba(255, 110, 219, 0.2), inset 0 -2px 0 rgba(255, 110, 219, 0.35);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.72rem;
+}
+
+.toggle-btn:hover {
+  transform: translateY(-1px);
+  border-color: #ff6edb;
+  box-shadow: 0 0 22px rgba(255, 110, 219, 0.45), inset 0 -2px 0 #ff6edb;
+}
+
+.toggle-btn:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+#generate-week-btn {
+  color: #d8fff2;
+  border-color: rgba(82, 229, 209, 0.6);
+  background: linear-gradient(135deg, rgba(9, 13, 24, 0.95), rgba(10, 30, 32, 0.95));
+  text-shadow: 0 0 10px rgba(82, 229, 209, 0.55);
+  box-shadow: 0 0 12px rgba(82, 229, 209, 0.22), inset 0 -2px 0 rgba(82, 229, 209, 0.4);
+}
+
+#generate-week-btn:hover {
+  border-color: #52e5d1;
+  box-shadow: 0 0 24px rgba(82, 229, 209, 0.45), inset 0 -2px 0 #52e5d1;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 14px;
+}
+
+#refresh-week-btn {
+  color: #dbe9ff;
+  border-color: rgba(90, 184, 255, 0.6);
+  background: linear-gradient(135deg, rgba(9, 13, 24, 0.95), rgba(12, 22, 40, 0.95));
+  text-shadow: 0 0 10px rgba(90, 184, 255, 0.55);
+  box-shadow: 0 0 12px rgba(90, 184, 255, 0.22), inset 0 -2px 0 rgba(90, 184, 255, 0.4);
+}
+
+#refresh-week-btn:hover {
+  border-color: #5ab8ff;
+  box-shadow: 0 0 24px rgba(90, 184, 255, 0.45), inset 0 -2px 0 #5ab8ff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .toggle-btn,
+  #generate-week-btn,
+  #refresh-week-btn {
+    border-width: 2px;
+  }
+
+  :focus {
+    outline: 3px solid currentColor !important;
+    outline-offset: 2px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .top {
+    grid-template-columns: 1fr;
+  }
+
+  .toolbar-actions {
+    gap: 10px;
+  }
+
+  .toggle-btn {
+    min-width: 120px;
+    padding: 7px 12px;
+    font-size: 0.68rem;
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    padding: 16px 12px 40px;
+  }
+
+  .container {
+    max-width: 100%;
+  }
+
+  .toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .toolbar-status {
+    flex: none;
+  }
+
+  .toolbar-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .metrics-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .metric-tile:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .toggle-btn {
+    min-width: 100px;
+    padding: 6px 10px;
+    font-size: 0.64rem;
+  }
+}
+
+@media (max-width: 480px) {
+  body {
+    padding: 12px 8px 32px;
+  }
+
+  .metrics-row {
+    grid-template-columns: 1fr;
+  }
+
+  .toolbar-actions {
+    flex-direction: column;
+  }
+
+  .toggle-btn {
+    width: 100%;
+    min-width: auto;
+  }
+}
+
+@media (max-width: 900px) {
+  .top {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .macro-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .copy-day-targets {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Pozostałe style z oryginalnego pliku CSS */
+.recipe-dialog,
+.shopping-list-dialog {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(560px, calc(100vh - 32px));
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(18, 42, 43, 1), rgba(5, 15, 20, 1));
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(126, 249, 198, 0.72);
+  border-radius: 12px;
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.68), 0 0 28px rgba(126, 249, 198, 0.2), inset 3px 0 0 rgba(126, 249, 198, 0.72);
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  z-index: 100;
+}
+
+.recipe-dialog::backdrop,
+.shopping-list-dialog::backdrop {
+  background: rgba(3, 7, 15, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.show-recipe-tab {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  z-index: 19;
+  width: auto;
+  min-width: 0;
+  padding: 12px 8px;
+  border: 1px solid rgba(126, 249, 198, 0.62);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: linear-gradient(180deg, rgba(22, 53, 51, 0.98), rgba(9, 25, 29, 0.98));
+  color: #d9fffa;
+  box-shadow: 0 0 18px rgba(126, 249, 198, 0.18), inset 2px 0 0 rgba(82, 229, 209, 0.55);
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  writing-mode: vertical-rl;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.show-recipe-tab[hidden] {
+  display: none;
+}
+
+.show-recipe-tab:hover {
+  transform: translateY(-50%);
+}
+
+.show-shopping-list-tab {
+  top: 50%;
+  right: auto;
+  left: 0;
+  font-size: 0.76rem;
+  padding: 10px 6px;
+  border-right: 1px solid rgba(126, 249, 198, 0.62);
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+  writing-mode: vertical-lr;
+  box-shadow: 0 0 18px rgba(126, 249, 198, 0.18), inset -2px 0 0 rgba(82, 229, 209, 0.55);
+}
+
+.shopping-list-dialog {
+  width: min(440px, calc(100vw - 24px));
+  max-height: min(760px, calc(100vh - 32px));
+}
+
+.shopping-list-dialog .drawer-header h3 {
+  font-size: 0.7rem;
+}
+
+.shopping-list-dialog .close-btn {
+  min-width: 32px;
+  padding: 6px 8px;
+  font-size: 0.72rem;
+}
+
+.drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid rgba(90, 184, 255, 0.24);
+  background: linear-gradient(90deg, rgba(126, 249, 198, 0.16), rgba(82, 229, 209, 0.08));
+}
+
+.drawer-header h3 {
+  margin: 0;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: #cce8ff;
+}
+
+.close-btn {
+  width: auto;
+  min-width: 36px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(126, 249, 198, 0.14);
+  color: var(--text);
+  border: 1px solid rgba(126, 249, 198, 0.48);
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.recipe-list {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px 14px;
+  max-height: calc(100vh - 140px);
+  overflow-y: auto;
+}
+
+.recipe-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(22, 53, 51, 0.98), rgba(9, 25, 29, 0.98));
+  border: 1px solid rgba(126, 249, 198, 0.26);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.recipe-item:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 16px rgba(82, 229, 209, 0.12);
+  border-color: rgba(82, 229, 209, 0.48);
+}
+
+.recipe-item strong {
+  font-size: 0.82rem;
+  color: #d9fffa;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.recipe-item small {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 400;
+}
+
+.recipe-ingredients {
+  color: var(--text);
+  font-size: 0.74rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+h2, h3, h4 {
+  margin-top: 0;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+
+h2 {
+  font-size: clamp(1.12rem, 0.9rem + 0.5vw, 1.5rem);
+  margin-bottom: 18px;
+  color: var(--text);
+  text-shadow: 0 0 10px rgba(0, 245, 212, 0.4);
+  position: relative;
+  display: inline-block;
+}
+
+h2::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 2px;
+  margin-top: 10px;
+  background: linear-gradient(90deg, rgba(0, 245, 212, 0.8), rgba(255, 79, 216, 0.8));
+  box-shadow: 0 0 14px rgba(0, 245, 212, 0.5);
+}
+
+.weekly-plan-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.weekly-plan-heading h2 {
+  margin: 0;
+}
+
+.weekly-history-btn {
+  width: auto;
+  min-width: 0;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(9, 13, 24, 0.95), rgba(10, 30, 32, 0.95));
+  border: 1px solid rgba(137, 240, 202, 0.6);
+  color: #b7f5dd;
+  box-shadow: 0 0 12px rgba(137, 240, 202, 0.22), inset 0 -2px 0 rgba(137, 240, 202, 0.4);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(137, 240, 202, 0.5);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.weekly-history-btn:hover {
+  border-color: #89f0ca;
+  box-shadow: 0 0 22px rgba(137, 240, 202, 0.45), inset 0 -2px 0 #89f0ca;
+}
+
+.weekly-history-dialog {
+  width: min(620px, calc(100vw - 24px));
+}
+
+.weekly-history-content-wrap {
+  max-height: min(520px, calc(100vh - 110px));
+  overflow-y: auto;
+  padding: 14px 16px 18px;
+}
+
+.weekly-history-content-wrap > select {
+  width: 100%;
+  margin-bottom: 12px;
+  font-size: 0.76rem;
+}
+
+.archived-day {
+  margin-bottom: 8px;
+  border: 1px solid rgba(123, 223, 242, 0.2);
+  border-radius: 8px;
+  background: rgba(9, 18, 29, 0.7);
+  overflow: hidden;
+}
+
+.archived-day summary {
+  padding: 9px 11px;
+  color: #d9fffa;
+  cursor: pointer;
+  font-size: 0.78rem;
+}
+
+.archived-day-details {
+  display: grid;
+  gap: 8px;
+  padding: 10px 11px 12px;
+  border-top: 1px solid rgba(123, 223, 242, 0.16);
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.field {
+  margin-bottom: 14px;
+}
+
+label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+input, select, textarea, button {
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid rgba(123, 223, 242, 0.2);
+  border-radius: 14px;
+  font: inherit;
+  background: rgba(10, 15, 25, 0.96);
+  color: var(--text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: rgba(0, 245, 212, 0.7);
+  box-shadow: 0 0 0 4px rgba(0, 245, 212, 0.12), 0 0 14px rgba(0, 245, 212, 0.14);
+}
+
+textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+button {
+  background: linear-gradient(135deg, #89f0ca 0%, #52e5d1 52%, #5ab8ff 100%);
+  color: #05111d;
+  border: none;
+  font-weight: 800;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 18px rgba(82, 229, 209, 0.25);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 22px rgba(90, 184, 255, 0.28);
+  filter: brightness(1.05);
+}
+
+/* Drobny napis przy składniku, celowo inny niż przycisk ⇄ przy daniu. */
+.ingredient-action {
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 5px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  box-shadow: none;
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ingredient-action.undo {
+  color: #7ef9c6;
+}
+
+#daily-recipe-list li {
+  line-height: 1.75;
+}
+
+.ingredient-action:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.meal-swap-note {
+  margin: 0;
+  color: #ffe0a3;
+  font-size: 0.7rem;
+}
+
+.ingredient-swap-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ingredient-swap-other {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.ingredient-swap-other summary {
+  cursor: pointer;
+}
+
+.ingredient-swap-other form {
+  margin-top: 10px;
+}
+
+.ingredient-swap-other input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+
+.ingredient-swap-other form p {
+  margin: 10px 0 6px;
+  font-size: 0.72rem;
+}
+
+.ingredient-swap-values {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.week-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border: 1px solid rgba(123, 223, 242, 0.22);
+  border-radius: 12px;
+  background: rgba(8, 14, 24, 0.62);
+}
+
+.week-switch button {
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  box-shadow: none;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.week-switch button:hover {
+  transform: none;
+  color: var(--text);
+}
+
+.week-switch button[aria-pressed="true"] {
+  background: rgba(82, 229, 209, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(82, 229, 209, 0.62);
+  color: #d9fffa;
+  font-weight: 600;
+}
+
+.plan-grid.is-next-week .meal-eaten-toggle {
+  display: none;
+}
+
+.plan-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.day-box {
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.96), rgba(11, 16, 28, 0.96));
+  border: 1px solid rgba(123, 223, 242, 0.18);
+  border-radius: 18px;
+  padding: 14px 16px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 0 18px rgba(0, 245, 212, 0.06), 0 0 0 1px rgba(255, 79, 216, 0.04);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.day-box:hover {
+  border-color: rgba(255, 79, 216, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 0 24px rgba(255, 79, 216, 0.08);
+}
+
+.day-box.is-active-day {
+  border-color: rgba(82, 229, 209, 0.62);
+  box-shadow: inset 3px 0 0 rgba(82, 229, 209, 0.72), 0 0 24px rgba(82, 229, 209, 0.1);
+}
+
+.day-box strong {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 1rem;
+}
+
+.day-header,
+.meal-entry-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.day-header strong,
+.meal-entry-header span {
+  margin-bottom: 0;
+}
+
+.day-header {
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.day-header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Nazwa dnia jest przyciskiem, który zwija i rozwija dzień. */
+.hide-day-btn {
+  width: auto;
+  min-width: 0;
+  padding: 4px 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  box-shadow: none;
+  font: inherit;
+  text-align: left;
+}
+
+.hide-day-btn:hover {
+  transform: none;
+  box-shadow: none;
+  color: #7ef9c6;
+}
+
+.hide-day-btn::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.1em;
+  color: #7ef9c6;
+}
+
+.hide-day-btn[aria-expanded="true"]::before {
+  content: "▾";
+}
+
+.day-box.is-hidden {
+  padding: 6px 16px;
+}
+
+.day-box.is-hidden .day-macros {
+  display: none;
+}
+
+.day-date {
+  color: var(--muted);
+  font-size: 0.6rem;
+  font-weight: 400;
+}
+
+.weekly-plan-period {
+  color: var(--muted);
+  font-size: 0.6rem;
+  font-weight: 400;
+}
+
+.day-calories {
+  margin-left: auto;
+  color: #89f0ca;
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 8px rgba(82, 229, 209, 0.3);
+}
+
+.day-calories.is-deficit {
+  color: #ffd28a;
+  text-shadow: 0 0 8px rgba(255, 210, 138, 0.3);
+}
+
+.day-calories.is-balanced {
+  color: #b7f5dd;
+}
+
+.water-dialog {
+  width: min(360px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid rgba(82, 229, 209, 0.52);
+  border-radius: 12px;
+  background: #101827;
+  color: var(--text);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 24px rgba(82, 229, 209, 0.16);
+}
+
+.water-dialog::backdrop {
+  background: rgba(3, 7, 15, 0.7);
+  backdrop-filter: blur(3px);
+}
+
+.water-dialog-content {
+  padding: 20px;
+}
+
+.water-dialog h3 {
+  margin-bottom: 8px;
+}
+
+.water-dialog p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.recipe-preview-details {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.recipe-preview-details strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.recipe-preview-details ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.recipe-description {
+  white-space: pre-line;
+}
+
+.water-dialog-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.water-dialog-actions button {
+  width: auto;
+  flex: 0 1 auto;
+  padding: 7px 9px;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.recipe-delete-btn {
+  background: rgba(255, 183, 77, 0.14) !important;
+  border: 1px solid rgba(255, 183, 77, 0.46) !important;
+  color: #ffe0a3 !important;
+  box-shadow: none !important;
+}
+
+.water-cancel-btn {
+  background: rgba(13, 17, 26, 0.94) !important;
+  border: 1px solid rgba(142, 203, 255, 0.28) !important;
+  color: var(--muted) !important;
+  box-shadow: none !important;
+}
+
+.water-feedback {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  color: #89f0ca;
+  font-size: 0.76rem;
+}
+
+.water-feedback.is-warning {
+  color: #ffb74d;
+}
+
+.right-column {
+  display: grid;
+  gap: 18px;
+}
+
+.right-column > .card {
+  width: 100%;
+  margin: 0;
+}
+
+.data-recipe-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.daily-recipe-card {
+  order: 2;
+  padding: 28px;
+}
+
+.archived-day-note {
+  margin-top: 4px;
+  color: #ffe9c2;
+}
+
+.daily-recipe-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.daily-recipe-header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.daily-recipe-header select {
+  width: auto;
+  min-width: 130px;
+  padding: 8px 10px;
+  font-size: 0.72rem;
+}
+
+.daily-recipe-date {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.daily-recipe-list {
+  display: grid;
+  gap: 8px;
+}
+
+.daily-recipe-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.daily-recipe-item {
+  border: 1px solid rgba(123, 223, 242, 0.22);
+  border-radius: 8px;
+  background: rgba(9, 18, 29, 0.72);
+  overflow: hidden;
+}
+
+.daily-recipe-item summary {
+  padding: 10px 12px;
+  color: #d9fffa;
+  cursor: pointer;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
+.daily-recipe-item[open] summary {
+  border-bottom: 1px solid rgba(123, 223, 242, 0.18);
+  background: rgba(82, 229, 209, 0.08);
+}
+
+.daily-recipe-details {
+  display: grid;
+  gap: 9px;
+  padding: 11px 12px 13px;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.daily-recipe-details p,
+.daily-recipe-details ul {
+  margin: 0;
+}
+
+.daily-recipe-details ul {
+  padding-left: 18px;
+}
+
+.daily-recipe-details strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.meal-entry {
+  display: block;
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid rgba(123, 223, 242, 0.18);
+  border-radius: 10px;
+  background: rgba(8, 14, 24, 0.62);
+}
+
+.hide-meal-btn {
+  width: auto;
+}
+
+.meal-entry .meal-selector-stack {
+  margin-top: 8px;
+}
+
+.meal-entry.is-hidden .meal-selector-stack,
+.day-box.is-hidden .meal-entry {
+  display: none;
+}
+
+.meal-entry-header span {
+  color: var(--muted);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.68rem;
+  text-shadow: 0 0 6px rgba(0, 245, 212, 0.18);
+}
+
+.meal-selector-stack {
+  display: grid;
+  gap: 8px;
+}
+
+.meal-selection-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.meal-selection-row select {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+
+.meal-mini-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.meal-eaten-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  border: 1px solid rgba(82, 229, 209, 0.38);
+  border-radius: 10px;
+  background: rgba(13, 17, 26, 0.9);
+  color: rgba(195, 213, 235, 0.4);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.meal-eaten-toggle::after {
+  content: "✓";
+}
+
+.meal-eaten-toggle:hover {
+  border-color: #89f0ca;
+}
+
+/* Pole wyboru jest niewidoczne, ale nadal działa klawiatura i czytnik ekranu. */
+.meal-eaten-toggle input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.meal-eaten-toggle:has(input:focus-visible) {
+  outline: 2px solid #89f0ca;
+  outline-offset: 2px;
+}
+
+.meal-eaten-toggle:has(input:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.meal-entry.is-eaten {
+  border-color: rgba(137, 240, 202, 0.6);
+  background: rgba(10, 30, 32, 0.72);
+}
+
+.meal-entry.is-eaten .meal-eaten-toggle {
+  background: #89f0ca;
+  border-color: #89f0ca;
+  color: #08111f;
+  font-weight: 700;
+}
+
+.meal-replace-btn {
+  width: 34px;
+  min-width: 34px;
+  padding: 6px 6px;
+  border-radius: 10px;
+  line-height: 1;
+  background: rgba(13, 17, 26, 0.9);
+  color: #89f0ca;
+  border: 1px solid rgba(82, 229, 209, 0.38);
+  font-size: 1rem;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.meal-replacement-list {
+  display: grid;
+  gap: 7px;
+  max-height: min(360px, 55vh);
+  overflow-y: auto;
+  margin-top: 12px;
+}
+
+.meal-replacement-option {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 11px;
+  text-align: left;
+  border-radius: 8px;
+  background: rgba(13, 17, 26, 0.9);
+  border: 1px solid rgba(142, 203, 255, 0.22);
+  box-shadow: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.meal-replacement-option.is-recommended {
+  border-color: rgba(82, 229, 209, 0.52);
+  background: rgba(82, 229, 209, 0.1);
+}
+
+.meal-replacement-option strong {
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.meal-replacement-option small {
+  color: var(--muted);
+  font-size: 0.66rem;
+}
+
+.meal-replacement-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.shopping-list-drawer-content {
+  max-height: min(694px, calc(100vh - 98px));
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+}
+
+.shopping-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.shopping-list li {
+  margin-bottom: 6px;
+}
+
+.shopping-list-controls {
+  margin-bottom: 10px;
+}
+
+.shopping-list-controls select {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.7rem;
+}
+
+.shopping-list-summary {
+  min-height: 1.4em;
+  margin: 0 0 10px;
+  color: #89f0ca;
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+
+.shopping-list-dialog .shopping-list {
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.shopping-list-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.shopping-list-actions button {
+  width: auto;
+  min-width: 92px;
+  padding: 8px 14px;
+  font-size: 0.72rem;
+}
+
+.shopping-list-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  filter: grayscale(0.7);
+  box-shadow: none;
+}
+
+.shopping-print-preview {
+  width: 100%;
+  min-height: 240px;
+  max-height: 50vh;
+  resize: vertical;
+  white-space: pre-wrap;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.day-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.day-action-btn {
+  width: auto;
+  min-width: 0;
+  padding: 4px 7px;
+  border: 1px solid rgba(255, 110, 219, 0.45);
+  border-radius: 6px;
+  background: rgba(255, 110, 219, 0.1);
+  color: #ffc4f0;
+  box-shadow: none;
+  font-size: 0.6rem;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.day-macros {
+  order: 10;
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.64rem;
+  letter-spacing: 0.04em;
+}
+
+.meal-portion-select {
+  width: auto;
+  min-width: 58px;
+  padding: 6px 6px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.macro-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.macro-fields label {
+  margin: 0;
+  font-size: 0.62rem;
+}
+
+.macro-fields input {
+  margin-top: 4px;
+}
+
+.recipe-macros {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.shopping-list .shopping-category {
+  list-style: none;
+  margin: 12px 0 6px -18px;
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shopping-list .shopping-category:first-child {
+  margin-top: 0;
+}
+
+.shopping-item {
+  list-style: none;
+  margin-left: -18px;
+}
+
+.shopping-item label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.86rem;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.shopping-item input {
+  width: auto;
+  margin-top: 3px;
+}
+
+.shopping-item.is-checked span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.copy-day-targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.copy-day-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--text);
+  font-size: 0.82rem;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.copy-day-option input {
+  width: auto;
+}
+
+.pdf-import-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pdf-import-head .recipe-badge {
+  margin-left: 0;
+}
+
+.recipe-editor p.pdf-import-source {
+  margin: 0 0 10px;
+  font-size: 0.68rem;
+  word-break: break-all;
+}
+
+.recipe-editor input,
+.recipe-editor select,
+.recipe-editor textarea {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+
+.recipe-editor input[aria-invalid] {
+  border-color: rgba(255, 138, 138, 0.8);
+}
+
+.recipe-hub {
+  width: min(720px, calc(100vw - 24px));
+  max-height: calc(100vh - 32px);
+}
+
+.recipe-hub[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.hub-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid rgba(126, 249, 198, 0.2);
+  flex-wrap: wrap;
+}
+
+.hub-tabs [role="tab"] {
+  width: auto;
+  padding: 7px 12px;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid rgba(126, 249, 198, 0.28);
+  border-bottom: 0;
+  background: rgba(9, 25, 29, 0.9);
+  color: var(--muted);
+  box-shadow: none;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.hub-tabs [role="tab"][aria-selected="true"] {
+  background: rgba(126, 249, 198, 0.16);
+  color: #d9fffa;
+  border-color: rgba(126, 249, 198, 0.62);
+}
+
+.hub-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 14px 14px;
+}
+
+.hub-panel[hidden],
+.recipe-plan-row[hidden],
+.meal-replacement-option[hidden] {
+  display: none;
+}
+
+.recipe-hub .recipe-list {
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+}
+
+.hub-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.hub-filters input,
+.hub-filters select,
+.meal-replace-search {
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+}
+
+.hub-summary {
+  margin: 0 0 8px;
+}
+
+.hub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.hub-actions .collapse-btn {
+  width: auto;
+}
+
+.hub-help {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
+
+.recipe-plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(126, 249, 198, 0.2);
+}
+
+.recipe-plan-row .field-label {
+  width: 100%;
+  margin: 0;
+}
+
+.recipe-plan-row select {
+  flex: 1 1 120px;
+  padding: 7px 10px;
+  font-size: 0.76rem;
+}
+
+.recipe-plan-row .collapse-btn,
+.daily-recipe-open {
+  width: auto;
+}
+
+.daily-recipe-open {
+  margin-top: 10px;
+}
+
+.meal-replace-search {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.pdf-portions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pdf-portions input {
+  width: 90px;
+}
+
+.recipe-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.6rem;
+  background: rgba(255, 183, 77, 0.16);
+  border: 1px solid rgba(255, 183, 77, 0.46);
+  color: #ffe0a3;
+}
+
+.recipe-badge[hidden] {
+  display: none;
+}
+
+.pdf-ingredients {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pdf-ingredient {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 22px 30px;
+  gap: 6px;
+  align-items: center;
+  padding: 4px;
+  border-left: 3px solid rgba(137, 240, 202, 0.7);
+  border-radius: 6px;
+}
+
+.pdf-ingredient[data-level="warning"] {
+  border-left-color: #ffb74d;
+  background: rgba(255, 183, 77, 0.06);
+}
+
+.pdf-ingredient[data-level="error"] {
+  border-left-color: #ff8a8a;
+  background: rgba(255, 138, 138, 0.08);
+}
+
+.pdf-ingredient-state {
+  text-align: center;
+  font-size: 0.8rem;
+}
+
+.pdf-ingredient[data-level="ok"] .pdf-ingredient-state { color: #89f0ca; }
+.pdf-ingredient[data-level="warning"] .pdf-ingredient-state { color: #ffb74d; }
+.pdf-ingredient[data-level="error"] .pdf-ingredient-state { color: #ff8a8a; }
+
+.pdf-ingredient-remove {
+  width: 30px;
+  padding: 6px 0;
+  border-radius: 6px;
+  background: rgba(13, 17, 26, 0.94);
+  border: 1px solid rgba(142, 203, 255, 0.28);
+  color: var(--muted);
+  box-shadow: none;
+  font-weight: 400;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.pdf-import-issues {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 4px;
+  border: 1px solid rgba(142, 203, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(5, 10, 20, 0.6);
+  font-size: 0.72rem;
+}
+
+.pdf-import-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Miejsce na boczne zakładki, żeby nie zasłaniały treści. */
+@media (min-width: 769px) {
+  body {
+    padding-right: 46px;
+    padding-left: 46px;
+  }
+}
+
+/* Telefon: Lista zakupów i Przepisy na dolnym pasku. */
+@media (max-width: 768px) {
+  body {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .show-recipe-tab,
+  .show-shopping-list-tab {
+    top: auto;
+    bottom: 0;
+    width: 50%;
+    padding: 15px 8px calc(15px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid rgba(126, 249, 198, 0.62);
+    border-radius: 0;
+    background: #0d2224;
+    box-shadow: 0 -6px 18px rgba(3, 7, 15, 0.6);
+    font-size: 0.86rem;
+    writing-mode: horizontal-tb;
+    transform: none;
+  }
+
+  .show-recipe-tab:hover {
+    transform: none;
+  }
+
+  .show-shopping-list-tab {
+    border-right: 1px solid rgba(126, 249, 198, 0.3);
+  }
+
+  .toolbar-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .toolbar-actions .toggle-btn {
+    width: 100%;
+    min-width: 0;
+    padding: 9px 6px;
+  }
+
+  .weekly-history-btn {
+    flex-shrink: 0;
+  }
+
+  .card {
+    padding: 20px 14px;
+    border-radius: 18px;
+  }
+
+  .day-box {
+    padding: 12px;
+  }
+
+  .day-box.is-hidden {
+    padding: 8px 12px;
+  }
+
+  .day-box.is-hidden .day-actions {
+    display: none;
+  }
+}
+
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="toolbar">
+        <div class="toolbar-status">
+          <a href="index.html" class="home-link">← Dieta</a>
+          <h1>Planer żywieniowy</h1>
+          <span id="sync-status" class="autosave-status" role="status">Zapisuje się samo w tej przeglądarce. Pamiętaj o kopii.</span>
+        </div>
+        <div class="toolbar-actions">
+          <button type="button" id="refresh-week-btn" class="toggle-btn" title="Usuń wszystkie posiłki z pokazanego tygodnia">↻ Wyczyść tydzień</button>
+          <button type="button" id="generate-week-btn" class="toggle-btn" title="Wylosuj posiłki z bazy przepisów na cały tydzień">🎲 Losuj tydzień</button>
+          <button type="button" id="copy-previous-week-btn" class="toggle-btn" title="Skopiuj plan i porcje z tygodnia przed pokazanym">⧉ Poprzedni tydzień</button>
+          <button type="button" id="export-plan-btn" class="toggle-btn" title="Pobierz plan tygodnia i historię (bez bazy przepisów)">⤓ Eksport planu</button>
+          <button type="button" id="import-plan-btn" class="toggle-btn" title="Zastąp plan tygodnia i historię danymi z pliku">⤒ Import planu</button>
+          <input type="file" id="import-plan-input" accept="application/json,.json" hidden />
+        </div>
+      </div>
+
+      <section class="metrics-row" aria-label="Podsumowanie tygodnia">
+        <h2 id="week-summary-title" class="metrics-title">Podsumowanie tygodnia</h2>
+        <div class="metric-tile">
+          <span id="week-meals-label" class="metric-label">Posiłki ✓</span>
+          <span class="metric-value" id="week-meals">0 z 0</span>
+        </div>
+        <div class="metric-tile">
+          <span id="week-calories-label" class="metric-label">Kalorie ✓</span>
+          <span class="metric-value" id="week-calories">0 z 0 kcal</span>
+        </div>
+        <div class="metric-tile" title="Średnia z planu, z dni, które mają posiłki">
+          <span class="metric-label">Plan: średnio na dzień</span>
+          <span class="metric-value" id="week-average">–</span>
+        </div>
+      </section>
+
+      <p id="planner-message" class="planner-message" aria-live="polite"></p>
+
+      <dialog id="copy-day-dialog" class="water-dialog" aria-labelledby="copy-day-title">
+        <div class="water-dialog-content">
+          <h3 id="copy-day-title">Kopiuj dzień</h3>
+          <p id="copy-day-label"></p>
+          <div id="copy-day-targets" class="copy-day-targets" role="group" aria-label="Dni docelowe"></div>
+          <p id="copy-day-feedback" class="water-feedback" aria-live="polite"></p>
+          <div class="water-dialog-actions">
+            <button type="button" id="copy-day-cancel-btn" class="water-cancel-btn">Anuluj</button>
+            <button type="button" id="copy-day-confirm-btn">Kopiuj</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog id="weekly-history-dialog" class="recipe-dialog weekly-history-dialog" aria-labelledby="weekly-history-title">
+        <div class="drawer-header">
+          <h3 id="weekly-history-title">Historia tygodni</h3>
+          <button type="button" id="close-weekly-history-dialog" class="close-btn" aria-label="Zamknij historię tygodni">✕</button>
+        </div>
+        <div class="weekly-history-content-wrap">
+          <select id="weekly-history-select" aria-label="Wybierz zapisany tydzień"></select>
+          <div id="weekly-history-content"></div>
+        </div>
+      </dialog>
+
+      <dialog id="recipe-dialog" class="recipe-dialog recipe-hub" aria-labelledby="recipe-dialog-title">
+        <div class="drawer-header">
+          <h3 id="recipe-dialog-title">📖 Przepisy</h3>
+          <button type="button" id="close-recipe-dialog" class="close-btn" aria-label="Zamknij przepisy">✕</button>
+        </div>
+        <div class="hub-tabs" role="tablist" aria-label="Sekcje przepisów">
+          <button type="button" role="tab" id="hub-tab-base" data-hub-tab="base" aria-controls="hub-panel-base" aria-selected="true">Baza</button>
+          <button type="button" role="tab" id="hub-tab-editor" data-hub-tab="editor" aria-controls="hub-panel-editor" aria-selected="false">Nowy / edycja</button>
+          <button type="button" role="tab" id="hub-tab-import" data-hub-tab="import" aria-controls="hub-panel-import" aria-selected="false">Dodaj z pliku</button>
+        </div>
+
+        <section id="hub-panel-base" class="hub-panel" role="tabpanel" aria-labelledby="hub-tab-base">
+          <div class="hub-filters">
+            <input type="search" id="recipe-search" placeholder="Szukaj: nazwa lub składnik" aria-label="Szukaj przepisu po nazwie lub składniku" autocomplete="off" />
+            <select id="recipe-type-filter" aria-label="Filtruj po typie posiłku">
+              <option value="">Wszystkie typy</option>
+              <option value="śniadanie">Śniadanie</option>
+              <option value="lunch">II śniadanie</option>
+              <option value="obiad">Obiad</option>
+              <option value="kolacja">Kolacja</option>
+              <option value="deser">Deser</option>
+              <option value="napój">Napój / koktajl</option>
+            </select>
+            <select id="recipe-sort" aria-label="Sortowanie przepisów">
+              <option value="newest">Najnowsze</option>
+              <option value="name">A–Z</option>
+              <option value="kcal-asc">Kalorie rosnąco</option>
+              <option value="kcal-desc">Kalorie malejąco</option>
+            </select>
+          </div>
+          <div class="hub-actions">
+            <button type="button" id="export-recipes-btn" class="collapse-btn" title="Pobierz całą bazę przepisów jako plik JSON">⤓ Eksport bazy</button>
+            <button type="button" id="import-recipes-btn" class="collapse-btn" title="Zastąp całą bazę przepisów bazą z pliku">⤒ Import bazy</button>
+            <input type="file" id="import-recipes-input" accept="application/json,.json" hidden />
+          </div>
+          <p id="recipe-base-message" class="data-recipe-status hub-summary" aria-live="polite"></p>
+          <p id="recipe-list-summary" class="data-recipe-status hub-summary" aria-live="polite"></p>
+          <ul id="saved-recipe-list" class="recipe-list"></ul>
+        </section>
+
+        <section id="hub-panel-editor" class="hub-panel" role="tabpanel" aria-labelledby="hub-tab-editor" hidden>
+          <form id="pdf-import-form" class="recipe-editor" novalidate>
+            <div class="pdf-import-head">
+              <h3 id="pdf-import-title">Nowy przepis</h3>
+              <span id="pdf-import-counter" class="recipe-badge" hidden></span>
+            </div>
+            <p id="pdf-import-source" class="pdf-import-source" hidden></p>
+            <ul id="pdf-import-issues" class="pdf-import-issues" aria-live="polite"></ul>
+
+            <div class="field">
+              <label for="pdf-name">Nazwa przepisu</label>
+              <input id="pdf-name" name="name" autocomplete="off" />
+            </div>
+
+            <div class="pdf-import-grid">
+              <div class="field">
+                <label for="pdf-type">Typ</label>
+                <select id="pdf-type" name="type">
+                  <option value="śniadanie">Śniadanie</option>
+                  <option value="lunch">II śniadanie</option>
+                  <option value="obiad">Obiad</option>
+                  <option value="kolacja">Kolacja</option>
+                  <option value="deser">Deser</option>
+                  <option value="napój">Napój / koktajl</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="pdf-calories">Kalorie (na porcję)</label>
+                <input id="pdf-calories" name="calories" type="number" min="0" />
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Makroskładniki na porcję (opcjonalnie, g)</span>
+              <div class="macro-fields">
+                <label>Białko <input id="pdf-protein" name="protein" type="number" min="0" step="0.1" placeholder="0" /></label>
+                <label>Tłuszcze <input id="pdf-fat" name="fat" type="number" min="0" step="0.1" placeholder="0" /></label>
+                <label>Węglowodany <input id="pdf-carbs" name="carbs" type="number" min="0" step="0.1" placeholder="0" /></label>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="pdf-portions">Liczba porcji</label>
+              <div class="pdf-portions">
+                <input id="pdf-portions" name="portions" type="number" min="1" step="1" />
+                <button type="button" id="pdf-scale-btn" class="collapse-btn" title="Podziel ilości, kalorie i makro przez liczbę porcji">Przelicz na 1 porcję</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Składniki (nazwa i ilość w g, kg, ml, l lub szt.)</span>
+              <ul id="pdf-ingredients" class="pdf-ingredients"></ul>
+              <button type="button" id="pdf-add-ingredient-btn" class="collapse-btn">+ Dodaj składnik</button>
+              <p class="editor-hint">Możesz wkleić całą listę (np. „mąka - 250 g" w każdej linii) do pola nazwy składnika. Enter w polu ilości dodaje kolejny składnik.</p>
+              <datalist id="ingredient-suggestions"></datalist>
+            </div>
+
+            <div class="field">
+              <label for="pdf-description">Opis</label>
+              <textarea id="pdf-description" name="description" placeholder="Sposób przygotowania"></textarea>
+            </div>
+
+            <div class="field">
+              <label for="pdf-replacements">Zamienniki</label>
+              <textarea id="pdf-replacements" name="replacements" placeholder="np.&#10;mleko - soja, migdały"></textarea>
+            </div>
+
+            <details class="pdf-source-text" hidden>
+              <summary>Odczytany tekst z pliku (do porównania)</summary>
+              <pre id="pdf-source-text"></pre>
+            </details>
+
+            <div class="water-dialog-actions pdf-import-actions">
+              <button type="button" id="pdf-import-cancel-btn" class="water-cancel-btn" title="Przerwij import pozostałych przepisów">Zakończ</button>
+              <button type="button" id="pdf-skip-btn" class="water-cancel-btn">Pomiń</button>
+              <button type="button" id="pdf-download-btn" class="water-cancel-btn" title="Pobierz przepis jako plik JSON">Pobierz JSON</button>
+              <button type="submit" id="pdf-save-btn">Zapisz przepis</button>
+            </div>
+          </form>
+        </section>
+
+        <section id="hub-panel-import" class="hub-panel" role="tabpanel" aria-labelledby="hub-tab-import" hidden>
+          <p id="pdf-import-status" class="data-recipe-status hub-summary" aria-live="polite">Dodaj przepisy z pliku PDF lub JSON - przed zapisem każdy przepis zobaczysz w edytorze.</p>
+          <div class="hub-actions">
+            <button type="button" id="pdf-import-btn" class="collapse-btn" title="Odczytaj przepisy z pliku PDF (także skanu) i dodaj je do bazy">📄 Import z PDF</button>
+            <button type="button" id="pdf-scan-btn" class="collapse-btn" title="Odczytaj nowe pliki PDF z folderu app/data/pdf">📁 Skanuj folder PDF</button>
+            <button type="button" id="json-import-btn" class="collapse-btn" title="Dodaj przepisy z plików JSON (np. pobranych przyciskiem „Pobierz JSON”)">🧾 Dodaj przepis z JSON</button>
+          </div>
+          <input type="file" id="pdf-import-input" accept="application/pdf,.pdf" multiple hidden />
+          <input type="file" id="pdf-scan-input" webkitdirectory multiple hidden />
+          <input type="file" id="json-import-input" accept="application/json,.json" multiple hidden />
+          <ul class="hub-help">
+            <li><strong>PDF</strong> - jadłospisy i przepisy, także skany (OCR po polsku, lokalnie).</li>
+            <li><strong>Folder PDF</strong> - odczytuje tylko nowe pliki z <code>app/data/pdf</code>.</li>
+            <li><strong>JSON</strong> - przepisy pobrane przyciskiem „Pobierz JSON”, np. z innego komputera.</li>
+          </ul>
+        </section>
+      </dialog>
+
+      <dialog id="pdf-scan-dialog" class="water-dialog" aria-labelledby="pdf-scan-title">
+        <form id="pdf-scan-form" class="water-dialog-content">
+          <h3 id="pdf-scan-title">Skanować folder PDF?</h3>
+          <p id="pdf-scan-text"></p>
+          <label class="pdf-scan-all"><input type="checkbox" id="pdf-scan-all" /> Odczytaj ponownie wszystkie pliki (także już odczytane)</label>
+          <div class="water-dialog-actions">
+            <button type="button" id="pdf-scan-cancel-btn" class="water-cancel-btn">Anuluj</button>
+            <button type="submit">Skanuj</button>
+          </div>
+        </form>
+      </dialog>
+
+      <button type="button" id="show-recipe-tab" class="show-recipe-tab">📖 Przepisy</button>
+
+      <dialog id="shopping-list-dialog" class="shopping-list-dialog" aria-labelledby="shopping-list-title">
+        <div class="drawer-header">
+          <h3 id="shopping-list-title">Lista zakupów</h3>
+          <button type="button" id="close-shopping-list-dialog" class="close-btn" aria-label="Zamknij listę zakupów">✕</button>
+        </div>
+        <div class="shopping-list-drawer-content">
+          <div class="shopping-list-controls">
+            <select id="shopping-list-scope" aria-label="Zakres listy zakupów">
+              <option value="week">Cały tydzień</option>
+              <option value="Poniedziałek">Poniedziałek</option>
+              <option value="Wtorek">Wtorek</option>
+              <option value="Środa">Środa</option>
+              <option value="Czwartek">Czwartek</option>
+              <option value="Piątek">Piątek</option>
+              <option value="Sobota">Sobota</option>
+              <option value="Niedziela">Niedziela</option>
+            </select>
+          </div>
+          <p id="shopping-list-summary" class="shopping-list-summary" aria-live="polite"></p>
+          <ul id="shopping-list" class="shopping-list">
+            <li class="muted">Wybierz przepisy, aby wygenerować listę.</li>
+          </ul>
+          <div class="shopping-list-actions">
+            <button type="button" id="print-shopping-list-btn" disabled>Drukuj</button>
+          </div>
+        </div>
+      </dialog>
+      <button type="button" id="show-shopping-list-tab" class="show-recipe-tab show-shopping-list-tab">🛒 Lista zakupów</button>
+
+      <dialog id="shopping-print-dialog" class="water-dialog" aria-labelledby="shopping-print-title">
+        <div class="water-dialog-content">
+          <h3 id="shopping-print-title">Podgląd listy zakupów</h3>
+          <textarea id="shopping-print-preview" class="shopping-print-preview" aria-label="Edytowalny podgląd listy zakupów przed wydrukiem"></textarea>
+          <div class="water-dialog-actions">
+            <button type="button" id="confirm-print-shopping-list-btn">Drukuj</button>
+            <button type="button" id="close-shopping-print-dialog" class="water-cancel-btn">Zamknij</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog id="recipe-preview-dialog" class="water-dialog" aria-labelledby="recipe-preview-title">
+        <div class="water-dialog-content">
+          <h3 id="recipe-preview-title">Podgląd przepisu</h3>
+          <div id="recipe-preview-details" class="recipe-preview-details"></div>
+          <div class="recipe-plan-row" id="recipe-plan-row">
+            <span id="recipe-plan-label" class="field-label">Dodaj do planu</span>
+            <select id="recipe-plan-day" aria-label="Dzień planu">
+              <option value="Poniedziałek">Poniedziałek</option>
+              <option value="Wtorek">Wtorek</option>
+              <option value="Środa">Środa</option>
+              <option value="Czwartek">Czwartek</option>
+              <option value="Piątek">Piątek</option>
+              <option value="Sobota">Sobota</option>
+              <option value="Niedziela">Niedziela</option>
+            </select>
+            <select id="recipe-plan-meal" aria-label="Posiłek w planie">
+              <option value="śniadanie">Śniadanie</option>
+              <option value="lunch">II śniadanie</option>
+              <option value="obiad">Obiad</option>
+              <option value="kolacja">Kolacja</option>
+            </select>
+            <button type="button" id="recipe-plan-add-btn" class="collapse-btn">Dodaj</button>
+          </div>
+          <div class="water-dialog-actions">
+            <button type="button" id="recipe-preview-edit-btn">Edytuj</button>
+            <button type="button" id="recipe-preview-delete-btn" class="recipe-delete-btn">Usuń</button>
+            <button type="button" id="recipe-preview-close-btn" class="water-cancel-btn">Zamknij</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog id="meal-replace-dialog" class="water-dialog" aria-labelledby="meal-replace-title">
+        <div class="water-dialog-content">
+          <h3 id="meal-replace-title">Zamień danie</h3>
+          <p id="meal-replace-current"></p>
+          <input type="search" id="meal-replace-search" class="meal-replace-search" placeholder="Szukaj: nazwa lub składnik" aria-label="Szukaj przepisu do zamiany" autocomplete="off" />
+          <div id="meal-replacement-list" class="meal-replacement-list"></div>
+          <div class="water-dialog-actions">
+            <button type="button" id="close-meal-replace-dialog" class="water-cancel-btn">Zamknij</button>
+          </div>
+        </div>
+      </dialog>
+
+      <dialog id="ingredient-swap-dialog" class="water-dialog" aria-labelledby="ingredient-swap-title">
+        <div class="water-dialog-content">
+          <h3 id="ingredient-swap-title">Zamień składnik</h3>
+          <p>Ilość zostaje ta sama. Zmiana dotyczy tylko tego dania w tym dniu.</p>
+          <div id="ingredient-swap-list" class="meal-replacement-list"></div>
+          <details id="ingredient-swap-other" class="ingredient-swap-other">
+            <summary>Inny produkt</summary>
+            <form id="ingredient-swap-form">
+              <label>Nazwa <input name="name" autocomplete="off" /></label>
+              <p>Wartości na 100 g z opakowania (opcjonalnie):</p>
+              <div class="ingredient-swap-values">
+                <label>kcal <input name="calories" type="number" min="0" step="any" /></label>
+                <label>białko <input name="protein" type="number" min="0" step="any" /></label>
+                <label>tłuszcz <input name="fat" type="number" min="0" step="any" /></label>
+                <label>węgl. <input name="carbs" type="number" min="0" step="any" /></label>
+              </div>
+              <p id="ingredient-swap-feedback" class="water-feedback" aria-live="polite"></p>
+              <button type="submit">Zamień</button>
+            </form>
+          </details>
+          <div class="water-dialog-actions">
+            <button type="button" id="close-ingredient-swap-dialog" class="water-cancel-btn">Zamknij</button>
+          </div>
+        </div>
+      </dialog>
+
+      <div class="top">
+        <div class="card">
+          <div class="weekly-plan-heading">
+            <h2 id="weekly-plan-title">Plan tygodniowy <span id="weekly-plan-period" class="weekly-plan-period"></span></h2>
+            <button type="button" id="show-weekly-history-btn" class="weekly-history-btn" title="Pokaż zapisane tygodnie">Historia</button>
+          </div>
+          <div class="week-switch" role="group" aria-label="Tydzień w planie">
+            <button type="button" data-week="current" aria-pressed="true">Ten tydzień</button>
+            <button type="button" data-week="next" aria-pressed="false">Następny tydzień</button>
+          </div>
+          <div id="plan-output" class="plan-grid"></div>
+        </div>
+
+        <div class="right-column">
+          <section class="card daily-recipe-card" aria-labelledby="daily-recipe-title">
+            <div class="daily-recipe-header">
+              <h2 id="daily-recipe-title">Przepisy dnia</h2>
+              <select id="daily-recipe-day" aria-label="Wybierz dzień dla opisów przepisów">
+                <option value="Poniedziałek">Poniedziałek</option>
+                <option value="Wtorek">Wtorek</option>
+                <option value="Środa">Środa</option>
+                <option value="Czwartek">Czwartek</option>
+                <option value="Piątek">Piątek</option>
+                <option value="Sobota">Sobota</option>
+                <option value="Niedziela">Niedziela</option>
+              </select>
+            </div>
+            <p id="daily-recipe-date" class="daily-recipe-date"></p>
+            <div id="daily-recipe-list" class="daily-recipe-list" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script src="data/recipes-index.js" charset="utf-8"></script>
+    <script src="static/js/core.js"></script>
+    <script src="static/js/substitutes.js"></script>
+    <script src="static/js/recipe-import.js"></script>
+    <script src="static/js/sync.js"></script>
+    <script src="static/js/app.js"></script>
+    <script src="static/js/recipe-editor.js"></script>
+    <script src="static/js/pdf-import.js"></script>
+  </body>
+</html>

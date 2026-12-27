@@ -1,0 +1,2182 @@
+const STORAGE_KEY = 'planner_premium_recipes_v1';
+const WEEKLY_DRAFT_KEY = 'planner_premium_weekly_draft_v1';
+const WEEKLY_ARCHIVE_KEY = 'planner_premium_weekly_archive_v1';
+const ACTIVE_WEEK_KEY = 'planner_premium_active_week_v1';
+// Plan przygotowany na następny tydzień. W poniedziałek staje się bieżącym (promoteNextWeek).
+const NEXT_DRAFT_KEY = 'planner_premium_next_draft_v1';
+const NEXT_PORTIONS_KEY = 'planner_premium_next_portions_v1';
+const NEXT_SHOPPING_CHECKED_KEY = 'planner_premium_next_shopping_checked_v1';
+const NEXT_SWAPS_KEY = 'planner_premium_next_swaps_v1';
+const NEXT_WEEK_KEYS = [NEXT_DRAFT_KEY, NEXT_PORTIONS_KEY, NEXT_SHOPPING_CHECKED_KEY, NEXT_SWAPS_KEY];
+// Zamienione składniki: { dzień: { posiłek: { klucz składnika: { name, nutrition } } } }.
+const SWAPS_KEY = 'planner_premium_swaps_v1';
+// Zamienniki dopisane przez użytkownika: { klucz składnika: [{ name, nutrition }] }.
+const CUSTOM_SUBSTITUTES_KEY = 'planner_premium_custom_substitutes_v1';
+const MEAL_EATEN_KEY = 'planner_premium_meal_eaten_v1';
+const PORTIONS_KEY = 'planner_premium_portions_v1';
+const SHOPPING_CHECKED_KEY = 'planner_premium_shopping_checked_v1';
+const MEAL_LABELS = { 'śniadanie': 'Śniadanie', lunch: 'II śniadanie', obiad: 'Obiad', kolacja: 'Kolacja' };
+let weeklyPlanReady = false;
+// Tydzień pokazywany w planie: 'current' albo 'next'.
+let plannerWeek = 'current';
+
+function readRecipes() {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (!saved) return [];
+  try {
+    const parsed = JSON.parse(saved);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecipes(recipes) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(recipes));
+}
+
+const RECIPES_DIR = 'data';
+const DATA_INDEX_FILE = 'recipes-index.js';
+const DELETED_RECIPES_KEY = 'planner_premium_deleted_recipes_v1';
+// Data importu, który zastąpił całą bazę: przepisy z recipes-index.js nie nowsze niż import są pomijane.
+const RECIPES_REPLACED_KEY = 'planner_premium_recipes_replaced_v1';
+const RECIPE_FILE_FIELDS = ['name', 'type', 'calories', 'protein', 'fat', 'carbs', 'description', 'ingredients', 'replacements', 'createdAt', 'updatedAt'];
+function formatRecipeDate(value) {
+  const time = Date.parse(value || '');
+  if (!Number.isFinite(time)) return 'brak daty';
+  return new Date(time).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+function cleanRecipe(recipe) {
+  const clean = {};
+  RECIPE_FILE_FIELDS.forEach(field => {
+    if (recipe?.[field] !== undefined) clean[field] = recipe[field];
+  });
+  return clean;
+}
+
+// Nazwy usuniętych przepisów z datą usunięcia - chronią przed ponownym wczytaniem starej kopii z pliku/indeksu.
+function readDeletedRecipes() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(DELETED_RECIPES_KEY) || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function markRecipeDeleted(name) {
+  const deleted = readDeletedRecipes();
+  deleted[normalizeRecipeName(name)] = new Date().toISOString();
+  localStorage.setItem(DELETED_RECIPES_KEY, JSON.stringify(deleted));
+}
+
+function unmarkRecipeDeleted(name) {
+  const deleted = readDeletedRecipes();
+  delete deleted[normalizeRecipeName(name)];
+  localStorage.setItem(DELETED_RECIPES_KEY, JSON.stringify(deleted));
+}
+
+function isRecipeDeleted(recipe, deleted = readDeletedRecipes()) {
+  const deletedAt = Date.parse(deleted[normalizeRecipeName(recipe?.name)] || '');
+  if (!Number.isFinite(deletedAt)) return false;
+  return Math.max(recipeTime(recipe, 'updatedAt'), recipeTime(recipe, 'createdAt')) <= deletedAt;
+}
+
+function mergeRecipeSources(fileRecipes, localRecipes, filesAreComplete) {
+  const deleted = readDeletedRecipes();
+  const byName = new Map();
+  const fileNames = new Set();
+
+  fileRecipes.forEach(recipe => {
+    if (!recipe?.name || isRecipeDeleted(recipe, deleted)) return;
+    const key = normalizeRecipeName(recipe.name);
+    fileNames.add(key);
+    if (!byName.has(key)) byName.set(key, { ...recipe });
+  });
+
+  localRecipes.forEach(recipe => {
+    if (!recipe?.name || isRecipeDeleted(recipe, deleted)) return;
+    const key = normalizeRecipeName(recipe.name);
+    const fromFile = byName.get(key);
+    if (!fromFile) {
+      const localOnly = { ...recipe };
+      if (filesAreComplete) delete localOnly.fileName;
+      byName.set(key, localOnly);
+      return;
+    }
+    // Lokalna wersja wygrywa tylko, jeśli jest nowsza niż plik (np. edycja bez dostępu do folderu).
+    if (recipeTime(recipe, 'updatedAt') > recipeTime(fromFile, 'updatedAt')) {
+      byName.set(key, {
+        ...recipe,
+        fileName: fromFile.fileName,
+        createdAt: fromFile.createdAt || recipe.createdAt
+      });
+    }
+  });
+
+  const now = new Date().toISOString();
+  return [...byName.values()]
+    // fileName to pozostałość po osobnych plikach przepisów (teraz jest jeden recipes-index.js).
+    .map(({ fileName, ...recipe }) => ({ ...recipe, createdAt: recipe.createdAt || now }))
+    .sort((a, b) => recipeTime(b, 'createdAt') - recipeTime(a, 'createdAt'));
+}
+
+function readIndexedRecipes() {
+  return Array.isArray(window.PLANNER_DATA_RECIPES) ? window.PLANNER_DATA_RECIPES : null;
+}
+
+function loadRecipesFromIndex() {
+  const indexed = readIndexedRecipes();
+  const replacedAt = Date.parse(localStorage.getItem(RECIPES_REPLACED_KEY) || '') || 0;
+  const fileRecipes = (indexed || []).filter(recipe => !replacedAt
+    || Math.max(recipeTime(recipe, 'updatedAt'), recipeTime(recipe, 'createdAt')) > replacedAt);
+  const merged = mergeRecipeSources(fileRecipes, readRecipes(), Boolean(indexed));
+  saveRecipes(merged);
+  return merged;
+}
+
+// Skrypt indeksu bywa wczytany z pamięci podręcznej (service worker, przeglądarka) w starej wersji -
+// przed odtworzeniem planu pobieramy go jeszcze raz prosto z serwera, żeby nie zgubić wyborów z nowych przepisów.
+async function fetchFreshIndex() {
+  if (!/^https?:$/.test(location.protocol)) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3000);
+  try {
+    const response = await fetch(`${RECIPES_DIR}/${DATA_INDEX_FILE}`, { cache: 'no-store', signal: controller.signal });
+    return response.ok ? parseRecipeIndexScript(await response.text()) : null;
+  } catch {
+    return null; // Brak połączenia - zostaje wersja z pamięci podręcznej.
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Zapisuje przepis w bazie przeglądarki: nowy na początku listy, edytowany w miejscu oryginału
+// (z zachowaniem daty dodania; przy zmianie nazwy stara nazwa trafia na listę usuniętych).
+function storeRecipe(recipe, original = null) {
+  const all = readRecipes();
+  if (original) {
+    recipe.createdAt = original.createdAt || recipe.createdAt;
+    if (!sameRecipeName(original, recipe)) {
+      markRecipeDeleted(original.name);
+      renameRecipeInPlans(original.name, recipe.name);
+    }
+  }
+  unmarkRecipeDeleted(recipe.name);
+  saveRecipes(original
+    ? all.map(item => (sameRecipeName(item, original) ? recipe : item))
+    : [recipe, ...all]);
+  refreshRecipeViews();
+  return recipe;
+}
+
+// Po zmianie nazwy danie zostaje w planie: w tygodniu na ekranie i w szkicu drugiego tygodnia.
+function renameRecipeInPlans(oldName, newName) {
+  document.querySelectorAll('select[data-day][data-meal]').forEach(select => {
+    if (!select.value || !sameRecipeName(select.value, oldName)) return;
+    select.add(new Option(newName, newName));
+    select.value = newName;
+  });
+  const otherKey = isNextWeek() ? WEEKLY_DRAFT_KEY : NEXT_DRAFT_KEY;
+  const other = readWeeklyDraft(otherKey);
+  if (!other) return;
+  Object.values(other.meals || {}).forEach(day => Object.values(day || {}).forEach(meal => {
+    if (meal?.name && sameRecipeName(meal, oldName)) meal.name = newName;
+  }));
+  localStorage.setItem(otherKey, JSON.stringify(other));
+}
+
+async function deleteRecipe(name) {
+  if (!confirm(`Usunąć przepis „${name}”? Zniknie z bazy przepisów.`)) return false;
+
+  saveRecipes(readRecipes().filter(recipe => !sameRecipeName(recipe, name)));
+  markRecipeDeleted(name);
+  refreshRecipeViews();
+  showPlannerMessage('Przepis został usunięty.');
+  return true;
+}
+
+// Jedno miejsce odświeżania wszystkich widoków przepisów: plan, centrum przepisów, podpowiedzi składników.
+function refreshRecipeViews() {
+  renderMealSelectors(readRecipes());
+  renderRecipeDrawer();
+  renderIngredientSuggestions();
+}
+
+let recipeRows = [];
+
+// Przepisy z bazy; saved = przepis jest też w recipes-index.js, a nie tylko w przeglądarce.
+function collectRecipeRows() {
+  const indexed = readIndexedRecipes();
+  const inFile = new Set((indexed || []).map(recipe => normalizeRecipeName(recipe.name)));
+  // Przy synchronizacji (i na stronie bez pliku z przepisami) to oznaczenie nic nie mówi.
+  const everywhere = !indexed || Boolean(readSyncConfig());
+  return readRecipes().map(recipe => ({ recipe, saved: everywhere || inFile.has(normalizeRecipeName(recipe.name)) }));
+}
+function recipeMatchesSearch(recipe, query) {
+  const needle = foldPolish(query).trim();
+  if (!needle) return true;
+  return [recipe.name, ...(recipe.ingredients || []).map(item => item.name)].some(text => foldPolish(text).includes(needle));
+}
+
+const RECIPE_SORTS = {
+  newest: (a, b) => recipeTime(b.recipe, 'createdAt') - recipeTime(a.recipe, 'createdAt'),
+  name: (a, b) => String(a.recipe.name).localeCompare(String(b.recipe.name), 'pl'),
+  'kcal-asc': (a, b) => (Number(a.recipe.calories) || 0) - (Number(b.recipe.calories) || 0),
+  'kcal-desc': (a, b) => (Number(b.recipe.calories) || 0) - (Number(a.recipe.calories) || 0)
+};
+
+// Zakładka „Baza”: wyszukiwanie, filtr typu, sortowanie i informacja, gdzie zapisany jest przepis.
+function renderRecipeDrawer() {
+  const list = document.getElementById('saved-recipe-list');
+  if (!list) return;
+  const allRows = collectRecipeRows();
+  const query = document.getElementById('recipe-search')?.value || '';
+  const type = document.getElementById('recipe-type-filter')?.value || '';
+  const sort = RECIPE_SORTS[document.getElementById('recipe-sort')?.value] || RECIPE_SORTS.newest;
+  recipeRows = allRows
+    .filter(row => (!type || row.recipe.type === type) && recipeMatchesSearch(row.recipe, query))
+    .sort((a, b) => sort(a, b) || String(a.recipe.name).localeCompare(String(b.recipe.name), 'pl'));
+
+  const summary = document.getElementById('recipe-list-summary');
+  if (summary) {
+    const filtered = recipeRows.length !== allRows.length ? `Pokazano ${recipeRows.length} z ${allRows.length} przepisów.` : `Przepisów w bazie: ${allRows.length}.`;
+    summary.textContent = filtered;
+  }
+
+  if (!allRows.length) {
+    list.innerHTML = '<li class="recipe-list-empty">Brak przepisów. Dodaj pierwszy w zakładce „Nowy / edycja” albo wczytaj w zakładce „Dodaj z pliku”.</li>';
+  } else if (!recipeRows.length) {
+    list.innerHTML = '<li class="recipe-list-empty">Brak przepisów pasujących do wyszukiwania.</li>';
+  } else {
+    list.innerHTML = recipeRows.map((row, index) => {
+      const { recipe } = row;
+      const ingredients = Array.isArray(recipe.ingredients) ? recipe.ingredients : [];
+      const previewIngredients = ingredients.slice(0, 3).map(item => item.name).join(', ');
+      const extraCount = Math.max(0, ingredients.length - 3);
+      return `
+        <li class="recipe-list-row">
+          <button type="button" class="recipe-item" data-row="${index}">
+            <strong>${escapeHtml(recipe.name)}${row.saved ? '' : '<span class="recipe-badge">tylko w przeglądarce</span>'}</strong>
+            <small>${escapeHtml(recipeTypeLabel(recipe.type))} • ${Number(recipe.calories) || 0} kcal${hasMacros(recipe) ? ` • ${escapeHtml(formatMacros(recipe))}` : ''}</small>
+            <div class="recipe-ingredients">
+              <span>${previewIngredients ? `${escapeHtml(previewIngredients)}${extraCount ? `, +${extraCount}` : ''}` : 'Brak składników'}</span>
+            </div>
+            <small>Dodano: ${escapeHtml(formatRecipeDate(recipe.createdAt))}</small>
+          </button>
+        </li>
+      `;
+    }).join('');
+  }
+}
+
+
+function openRecipePreview(recipe, { saved = false } = {}) {
+  const { description, measures } = splitHouseholdMeasures(recipe.description);
+  const ingredients = (recipe.ingredients || []).map(item => `<li>${escapeHtml(formatIngredientLine(item, 1, measures))}</li>`).join('') || '<li>Brak składników</li>';
+  const replacements = (recipe.replacements || []).map(item => `<li>${escapeHtml(item.ingredient)}: ${escapeHtml((item.options || []).join(', ') || 'brak')}</li>`).join('');
+  const macros = hasMacros(recipe) ? `<div>Makro na porcję: ${escapeHtml(formatMacros(recipe))}</div>` : '';
+  document.getElementById('recipe-preview-title').textContent = recipe.name;
+  document.getElementById('recipe-preview-details').innerHTML = `
+    <div><strong>${escapeHtml(recipeTypeLabel(recipe.type))} | ${Number(recipe.calories) || 0} kcal</strong></div>
+    ${macros}
+    <div>Dodano: ${escapeHtml(formatRecipeDate(recipe.createdAt))}${saved ? '' : ' • tylko w przeglądarce'}</div>
+    <div class="recipe-description">${escapeHtml(recipe.description || 'Brak opisu.')}</div>
+    <div><strong>Składniki</strong><ul>${ingredients}</ul></div>
+    ${replacements ? `<div><strong>Zamienniki</strong><ul>${replacements}</ul></div>` : ''}
+  `;
+  const dialog = document.getElementById('recipe-preview-dialog');
+  dialog.dataset.recipeName = recipe.name;
+  document.getElementById('recipe-plan-day').value = getActivePlannerDay() || DAYS[(new Date().getDay() + 6) % 7];
+  // Deser i napój nie mają własnego posiłku w planie - domyślnie II śniadanie.
+  document.getElementById('recipe-plan-meal').value = MEAL_TYPES.includes(recipe.type) ? recipe.type : 'lunch';
+  dialog.showModal();
+}
+
+// Wstawia przepis do wybranego posiłku w planie tygodnia (jak wybór z listy w planie).
+function addRecipeToPlan(name, day, meal) {
+  const target = document.querySelector(`select[data-day="${day}"][data-meal="${meal}"]`);
+  const option = target && [...target.options].find(item => sameRecipeName(item.value, name));
+  if (!option) {
+    showPlannerMessage(`Nie można dodać „${name}” do planu - odśwież stronę i spróbuj ponownie.`);
+    return false;
+  }
+  target.value = option.value;
+  target.dispatchEvent(new Event('change', { bubbles: true }));
+  showPlannerMessage(`${MEAL_LABELS[meal]} w dniu ${day}: dodano „${option.value}”.`);
+  return true;
+}
+
+const RECIPE_HUB_TABS = ['base', 'editor', 'import'];
+
+function selectRecipeHubTab(tab) {
+  const active = RECIPE_HUB_TABS.includes(tab) ? tab : 'base';
+  RECIPE_HUB_TABS.forEach(name => {
+    const button = document.getElementById(`hub-tab-${name}`);
+    button.setAttribute('aria-selected', String(name === active));
+    button.tabIndex = name === active ? 0 : -1;
+    document.getElementById(`hub-panel-${name}`).hidden = name !== active;
+  });
+}
+
+// Otwiera centrum przepisów na wybranej zakładce (z dowolnego miejsca aplikacji).
+function openRecipesHub(tab = 'base') {
+  const dialog = document.getElementById('recipe-dialog');
+  const shoppingDialog = document.getElementById('shopping-list-dialog');
+  if (shoppingDialog?.open) shoppingDialog.close();
+  if (!dialog.open) dialog.showModal();
+  document.getElementById('show-recipe-tab').hidden = true;
+  document.getElementById('show-shopping-list-tab').hidden = true;
+  selectRecipeHubTab(tab);
+}
+
+function showPlannerMessage(text) {
+  document.getElementById('planner-message').textContent = text;
+}
+
+
+function isNextWeek() {
+  return plannerWeek === 'next';
+}
+
+// W następnym tygodniu nie ma czego odhaczać.
+function readMealEaten() {
+  if (isNextWeek()) return {};
+  try {
+    const eaten = JSON.parse(localStorage.getItem(MEAL_EATEN_KEY) || '{}');
+    return eaten && typeof eaten === 'object' && !Array.isArray(eaten) ? eaten : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveMealEaten(eaten) {
+  if (isNextWeek()) return;
+  localStorage.setItem(MEAL_EATEN_KEY, JSON.stringify(eaten));
+}
+
+function readJsonObject(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function readPortions() {
+  return readJsonObject(isNextWeek() ? NEXT_PORTIONS_KEY : PORTIONS_KEY);
+}
+
+function savePortions(portions) {
+  localStorage.setItem(isNextWeek() ? NEXT_PORTIONS_KEY : PORTIONS_KEY, JSON.stringify(portions));
+}
+
+function setPortion(day, meal, value) {
+  const portions = readPortions();
+  const portion = normalizePortion(value);
+  if (!portions[day]) portions[day] = {};
+  if (portion === 1) {
+    delete portions[day][meal];
+    if (!Object.keys(portions[day]).length) delete portions[day];
+  } else {
+    portions[day][meal] = portion;
+  }
+  savePortions(portions);
+}
+
+function readSwaps() {
+  return readJsonObject(isNextWeek() ? NEXT_SWAPS_KEY : SWAPS_KEY);
+}
+
+function saveSwaps(swaps) {
+  localStorage.setItem(isNextWeek() ? NEXT_SWAPS_KEY : SWAPS_KEY, JSON.stringify(swaps));
+}
+
+// Zamiany składników jednego posiłku. Nowe danie zaczyna bez zamian.
+function setMealSwaps(day, meal, mealSwaps = {}) {
+  const swaps = readSwaps();
+  if (Object.keys(mealSwaps).length) {
+    swaps[day] = { ...swaps[day], [meal]: mealSwaps };
+  } else if (swaps[day]) {
+    delete swaps[day][meal];
+    if (!Object.keys(swaps[day]).length) delete swaps[day];
+  } else {
+    return;
+  }
+  saveSwaps(swaps);
+}
+
+function readShoppingChecked() {
+  const stored = readJsonObject(isNextWeek() ? NEXT_SHOPPING_CHECKED_KEY : SHOPPING_CHECKED_KEY);
+  if (stored.weekId !== getPlannerWeekMetadata().id || !stored.items || typeof stored.items !== 'object') return {};
+  // Zaznaczenia sprzed łączenia nazw mają dawne klucze.
+  return Object.fromEntries(Object.entries(stored.items).map(([key, mark]) => [shoppingKey(key), mark]));
+}
+
+function setShoppingChecked(key, isChecked) {
+  const items = readShoppingChecked();
+  const item = lastShoppingList.items.find(entry => entry.key === key);
+  if (isChecked) items[key] = item ? Object.fromEntries(item.totals) : true;
+  else delete items[key];
+  localStorage.setItem(isNextWeek() ? NEXT_SHOPPING_CHECKED_KEY : SHOPPING_CHECKED_KEY, JSON.stringify({ weekId: getPlannerWeekMetadata().id, items }));
+}
+
+function setMealEaten(day, meal, isEaten) {
+  const eaten = readMealEaten();
+  if (!eaten[day]) eaten[day] = {};
+  if (isEaten) {
+    eaten[day][meal] = true;
+  } else {
+    delete eaten[day][meal];
+    if (!Object.keys(eaten[day]).length) delete eaten[day];
+  }
+  saveMealEaten(eaten);
+}
+
+function readWeightEntries() {
+  try {
+    const entries = JSON.parse(localStorage.getItem('planner-weight-entries') || '[]');
+    return Array.isArray(entries) ? entries : [];
+  } catch {
+    return [];
+  }
+}
+
+function readCircumferenceEntries() {
+  try {
+    const entries = JSON.parse(localStorage.getItem('planner-circumference-entries') || '[]');
+    return Array.isArray(entries) ? entries : [];
+  } catch {
+    return [];
+  }
+}
+
+// Notatki dnia (treningi, miesiączka, stres, sen, inne) w postaci { 'RRRR-MM-DD': notatka }.
+function readDayNotes() {
+  try {
+    const notes = JSON.parse(localStorage.getItem('planner-day-notes') || '{}');
+    return notes && typeof notes === 'object' && !Array.isArray(notes) ? notes : {};
+  } catch {
+    return {};
+  }
+}
+
+function getCurrentWeekMonday() {
+  const today = new Date();
+  const offset = today.getDay() === 0 ? -6 : 1 - today.getDay();
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+}
+
+// Poniedziałek tygodnia pokazywanego w planie.
+function getPlannerWeekMonday() {
+  const monday = getCurrentWeekMonday();
+  if (isNextWeek()) monday.setDate(monday.getDate() + 7);
+  return monday;
+}
+
+function getPlannerDayDate(day) {
+  const date = getPlannerWeekMonday();
+  date.setDate(date.getDate() + DAYS.indexOf(day));
+  return date;
+}
+
+function getPlannerWeekMetadata() {
+  return getCurrentWeekMetadata(getPlannerWeekMonday());
+}
+
+function getCurrentWeekMetadata(monday = getCurrentWeekMonday()) {
+  const sunday = new Date(monday);
+  sunday.setDate(sunday.getDate() + 6);
+  const weekInfo = getIsoWeek(monday);
+  return {
+    id: `${weekInfo.year}-W${String(weekInfo.week).padStart(2, '0')}`,
+    week: weekInfo.week,
+    year: weekInfo.year,
+    startDate: getLocalDateKey(monday),
+    endDate: getLocalDateKey(sunday)
+  };
+}
+
+function readWeeklyDraft(key = WEEKLY_DRAFT_KEY) {
+  try {
+    const draft = JSON.parse(localStorage.getItem(key) || 'null');
+    return draft && typeof draft === 'object' ? draft : null;
+  } catch {
+    return null;
+  }
+}
+
+function readWeeklyArchives() {
+  try {
+    const archives = JSON.parse(localStorage.getItem(WEEKLY_ARCHIVE_KEY) || '[]');
+    return Array.isArray(archives) ? archives : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveWeeklyArchives(archives) {
+  localStorage.setItem(WEEKLY_ARCHIVE_KEY, JSON.stringify(archives));
+}
+
+function archiveWeek(draft) {
+  const archives = readWeeklyArchives().filter(item => item.weekId !== draft.weekId);
+  // Pomiary pobierane na nowo, bo szkic mógł zostać zapisany przed ostatnim pomiarem.
+  archives.push({
+    ...draft,
+    ...getWeekMeasurements(draft.startDate, draft.endDate),
+    archivedAt: new Date().toISOString()
+  });
+  archives.sort((first, second) => second.startDate.localeCompare(first.startDate));
+  saveWeeklyArchives(archives);
+}
+
+// Przygotowany plan staje się bieżącym, gdy zacznie się jego tydzień. Jeśli ten tydzień minął bez otwierania aplikacji, plan trafia do Historii.
+function promoteNextWeek(currentWeek) {
+  const next = readWeeklyDraft(NEXT_DRAFT_KEY);
+  if (!next?.weekId || next.startDate > currentWeek.startDate) return;
+  if (next.weekId !== currentWeek.id) {
+    if (weekRecipeNames(next).length) archiveWeek(next);
+  } else {
+    const draft = readWeeklyDraft();
+    if (draft?.weekId !== currentWeek.id || !weekRecipeNames(draft).length) {
+      localStorage.setItem(WEEKLY_DRAFT_KEY, JSON.stringify({ ...next, eaten: {} }));
+      const checked = localStorage.getItem(NEXT_SHOPPING_CHECKED_KEY);
+      if (checked) localStorage.setItem(SHOPPING_CHECKED_KEY, checked);
+    }
+  }
+  NEXT_WEEK_KEYS.forEach(key => localStorage.removeItem(key));
+}
+
+function prepareCurrentWeek() {
+  const currentWeek = getCurrentWeekMetadata();
+  const activeWeekId = localStorage.getItem(ACTIVE_WEEK_KEY);
+  const draft = readWeeklyDraft();
+
+  if (activeWeekId && activeWeekId !== currentWeek.id) {
+    if (draft?.weekId === activeWeekId) archiveWeek(draft);
+    localStorage.removeItem(WEEKLY_DRAFT_KEY);
+    saveMealEaten({});
+    savePortions({});
+    saveSwaps({});
+  }
+
+  localStorage.setItem(ACTIVE_WEEK_KEY, currentWeek.id);
+  promoteNextWeek(currentWeek);
+  const currentDraft = readWeeklyDraft();
+  if (currentDraft?.weekId === currentWeek.id) {
+    saveMealEaten(currentDraft.eaten || {});
+    savePortions(currentDraft.portions || {});
+    saveSwaps(currentDraft.swaps || {});
+    return currentDraft;
+  }
+  if (weeklyPlanReady) {
+    saveCurrentWeeklyPlan();
+  }
+  return null;
+}
+
+function getWeekMeasurements(startDate, endDate) {
+  const weekStart = new Date(`${startDate}T00:00:00`);
+  const weekEnd = new Date(`${endDate}T23:59:59.999`);
+  const inWeek = entry => {
+    const date = getWeightEntryDate(entry);
+    return date >= weekStart && date <= weekEnd;
+  };
+  const dayNotes = Object.fromEntries(Object.entries(readDayNotes())
+    .filter(([dateKey]) => dateKey >= startDate && dateKey <= endDate));
+  return {
+    weightEntries: readWeightEntries().filter(inWeek),
+    circumferenceEntries: readCircumferenceEntries().filter(inWeek),
+    dayNotes
+  };
+}
+
+function formatArchivedDate(dateKey) {
+  return new Date(`${dateKey}T00:00:00`).toLocaleDateString('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+}
+
+function renderArchivedWeek(archive) {
+  const content = document.getElementById('weekly-history-content');
+  content.replaceChildren();
+  if (!archive) {
+    const empty = document.createElement('p');
+    empty.className = 'weekly-history-summary';
+    empty.textContent = 'Brak zapisanych tygodni. Pierwszy wpis pojawi się po rozpoczęciu kolejnego tygodnia.';
+    content.appendChild(empty);
+    return;
+  }
+
+  const summary = document.createElement('p');
+  summary.className = 'weekly-history-summary';
+  summary.textContent = `Tydzień ${archive.week}, ${archive.year} | ${formatArchivedDate(archive.startDate)}–${formatArchivedDate(archive.endDate)}`;
+  content.appendChild(summary);
+
+  const mealLabels = MEAL_LABELS;
+  DAYS.forEach((day, dayIndex) => {
+    const date = new Date(`${archive.startDate}T00:00:00`);
+    date.setDate(date.getDate() + dayIndex);
+    const dayMeals = archive.meals?.[day] || {};
+    const dayEaten = archive.eaten?.[day] || {};
+    const eatenCount = Object.keys(dayMeals).filter(meal => dayEaten[meal]).length;
+    const details = document.createElement('details');
+    details.className = 'archived-day';
+    const daySummary = document.createElement('summary');
+    daySummary.textContent = `${day} | ${date.toLocaleDateString('pl-PL')} | Posiłki: ${eatenCount} z ${Object.keys(dayMeals).length} ✓`;
+    details.appendChild(daySummary);
+
+    const dayContent = document.createElement('div');
+    dayContent.className = 'archived-day-details';
+    const dayNote = describeDayNote(archive.dayNotes?.[getLocalDateKey(date)]);
+    if (dayNote) {
+      const noteOutput = document.createElement('div');
+      noteOutput.className = 'archived-day-note';
+      noteOutput.textContent = dayNote;
+      dayContent.appendChild(noteOutput);
+    }
+
+    MEAL_TYPES.forEach(meal => {
+      const recipe = applySwaps(dayMeals[meal], archive.swaps?.[day]?.[meal]);
+      if (!recipe) return;
+      const mealOutput = document.createElement('p');
+      mealOutput.className = 'archived-meal';
+      const label = document.createElement('strong');
+      label.textContent = `${mealLabels[meal]}: `;
+      mealOutput.appendChild(label);
+      const portion = getPortion(archive.portions, day, meal);
+      const calories = Number(recipe.calories);
+      mealOutput.append(`${recipe.name}${portion !== 1 ? ` ×${formatPortion(portion)}` : ''}${Number.isFinite(calories) ? ` | ${Math.round(calories * portion)} kcal` : ''}${dayEaten[meal] ? ' | ✓' : ''}${recipe.swapped ? ` | zmieniony składnik: ${recipe.swapped.join(', ')}` : ''}`);
+      if (recipe.description) mealOutput.append(document.createElement('br'), recipe.description);
+      dayContent.appendChild(mealOutput);
+    });
+
+    if (!Object.keys(dayMeals).length) {
+      const empty = document.createElement('p');
+      empty.className = 'archived-meal';
+      empty.textContent = 'Brak zapisanych posiłków.';
+      dayContent.appendChild(empty);
+    }
+    details.appendChild(dayContent);
+    content.appendChild(details);
+  });
+
+  // Pomiary są teraz w osobnej aplikacji - pokazujemy je tylko w starych tygodniach, które je zawierają.
+  const appendMeasurements = (title, lines) => {
+    if (!lines.length) return;
+    const heading = document.createElement('strong');
+    heading.textContent = title;
+    const list = document.createElement('ul');
+    list.className = 'archived-weight-list';
+    lines.forEach(line => {
+      const item = document.createElement('li');
+      item.textContent = line;
+      list.appendChild(item);
+    });
+    content.append(heading, list);
+  };
+
+  const weightLines = (archive.weightEntries || [])
+    .map(entry => `${getWeightEntryDate(entry).toLocaleString('pl-PL')} | ${Number(entry.value).toFixed(1)} kg`);
+  // Ubytek liczony z pełnej historii pomiarów, bo archiwum ma tylko wpisy z tego tygodnia.
+  const lossSummary = summarizeWeightLoss(readWeightEntries());
+  const weekLoss = lossSummary?.weeks.find(week => week.startDate === archive.startDate);
+  if (weekLoss) {
+    weightLines.push(`Ubytek w tygodniu: ${formatWeightLoss(weekLoss.loss)} | od wpisu początkowego: ${formatWeightLoss(roundChange(lossSummary.start.value - weekLoss.value))}`);
+  }
+  appendMeasurements('Pomiary wagi', weightLines);
+  appendMeasurements('Pomiary obwodów', (archive.circumferenceEntries || []).map(entry => {
+    const values = CIRCUMFERENCE_FIELDS
+      .filter(({ field }) => measurementValue(entry, field) !== null)
+      .map(({ field, label }) => `${label}: ${measurementValue(entry, field).toFixed(1)} cm`);
+    return `${getWeightEntryDate(entry).toLocaleString('pl-PL')} | ${values.join(' | ')}`;
+  }));
+}
+
+function renderWeeklyHistory() {
+  const archives = readWeeklyArchives();
+  const select = document.getElementById('weekly-history-select');
+  select.replaceChildren();
+  if (!archives.length) {
+    const option = document.createElement('option');
+    option.textContent = 'Brak zapisanych tygodni';
+    select.appendChild(option);
+    select.disabled = true;
+    renderArchivedWeek(null);
+    return;
+  }
+
+  select.disabled = false;
+  archives.forEach(archive => {
+    const option = document.createElement('option');
+    option.value = archive.weekId;
+    option.textContent = `Tydzień ${archive.week}, ${archive.year} | ${formatArchivedDate(archive.startDate)}–${formatArchivedDate(archive.endDate)}`;
+    select.appendChild(option);
+  });
+  renderArchivedWeek(archives[0]);
+}
+
+function checkForWeekRollover() {
+  const currentWeek = getCurrentWeekMetadata();
+  if (localStorage.getItem(ACTIVE_WEEK_KEY) === currentWeek.id) return;
+
+  weeklyPlanReady = false;
+  plannerWeek = 'current';
+  const draft = prepareCurrentWeek();
+  showWeekPlan(draft);
+  renderRecipeDrawer();
+  showPlannerMessage(`Rozpoczął się nowy tydzień. Poprzedni plan zapisano w Historii.${weekRecipeNames(draft).length ? ' Wczytano przygotowany plan.' : ''}`);
+}
+
+// Pokazuje dane zapisane w przeglądarce poza tą stroną (synchronizacja, druga karta). Tydzień i rozwinięte dni zostają.
+function reloadPlannerFromStorage() {
+  const shownWeek = plannerWeek;
+  const activeDay = getActivePlannerDay();
+  const openDays = new Set([...document.querySelectorAll('.day-box:not(.is-hidden)')].map(dayBox => dayBox.dataset.day));
+  weeklyPlanReady = false;
+  plannerWeek = 'current';
+  let draft = prepareCurrentWeek();
+  if (shownWeek === 'next') {
+    plannerWeek = 'next';
+    const saved = readWeeklyDraft(NEXT_DRAFT_KEY);
+    draft = saved?.weekId === getPlannerWeekMetadata().id ? saved : null;
+    savePortions(draft?.portions || {});
+    saveSwaps(draft?.swaps || {});
+  }
+  showWeekPlan(draft);
+  document.querySelectorAll('.day-box').forEach(dayBox => setDayHidden(dayBox, !openDays.has(dayBox.dataset.day)));
+  setActivePlannerDay(activeDay);
+  renderDailyRecipeDetails(lastSelectedByDay);
+  renderRecipeDrawer();
+  renderIngredientSuggestions();
+}
+
+// Rysuje od nowa plan z podanego szkicu (null = pusty tydzień).
+function showWeekPlan(draft) {
+  document.getElementById('plan-output').replaceChildren();
+  renderMealSelectors(readRecipes());
+  restoreWeeklyPlanSelections(draft);
+  showOnlyCurrentDay();
+  weeklyPlanReady = true;
+  buildPlanAndShoppingList();
+}
+
+function switchPlannerWeek(week) {
+  checkForWeekRollover();
+  if (week === plannerWeek) return;
+  saveCurrentWeeklyPlan();
+  weeklyPlanReady = false;
+  plannerWeek = week;
+  const saved = readWeeklyDraft(isNextWeek() ? NEXT_DRAFT_KEY : WEEKLY_DRAFT_KEY);
+  const draft = saved?.weekId === getPlannerWeekMetadata().id ? saved : null;
+  savePortions(draft?.portions || {});
+  saveSwaps(draft?.swaps || {});
+  showPlannerMessage('');
+  showWeekPlan(draft);
+}
+
+// Napisy zależne od tygodnia pokazywanego w planie.
+function renderWeekLabels() {
+  const next = isNextWeek();
+  const week = getPlannerWeekMetadata();
+  const shortDate = key => new Date(`${key}T00:00:00`).toLocaleDateString('pl-PL', { day: 'numeric', month: '2-digit' });
+  const setText = (id, text) => { document.getElementById(id).textContent = text; };
+  setText('weekly-plan-period', `| Tydzień ${week.week}, ${week.year}`);
+  setText('shopping-list-title', `Lista zakupów · ${shortDate(week.startDate)}–${shortDate(week.endDate)}`);
+  setText('week-summary-title', next ? 'Podsumowanie następnego tygodnia' : 'Podsumowanie tygodnia');
+  setText('week-meals-label', next ? 'Posiłki w planie' : 'Posiłki ✓');
+  setText('week-calories-label', next ? 'Kalorie w planie' : 'Kalorie ✓');
+  setText('recipe-plan-label', next ? 'Dodaj do planu następnego tygodnia' : 'Dodaj do planu');
+  document.getElementById('plan-output').classList.toggle('is-next-week', next);
+  document.querySelectorAll('.week-switch button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.week === plannerWeek));
+  });
+}
+
+function renderIngredientSuggestions() {
+  const datalist = document.getElementById('ingredient-suggestions');
+  if (!datalist) return;
+  const names = new Map();
+  readRecipes().forEach(recipe => {
+    (recipe.ingredients || []).forEach(item => {
+      const name = canonicalIngredientName(item.name);
+      if (name && !names.has(ingredientKey(name))) names.set(ingredientKey(name), name);
+    });
+  });
+  datalist.replaceChildren(...[...names.values()]
+    .sort((first, second) => first.localeCompare(second, 'pl'))
+    .map(name => {
+      const option = document.createElement('option');
+      option.value = name;
+      return option;
+    }));
+}
+
+let lastShoppingList = { groups: [], items: [] };
+
+function generateShoppingList(selectedByDay, portions = readPortions()) {
+  const scope = document.getElementById('shopping-list-scope').value;
+  const selectedDays = scope === 'week' ? DAYS : [scope];
+  const { items } = buildShoppingItems(selectedByDay, selectedDays, portions);
+  const checked = readShoppingChecked();
+  lastShoppingList = { groups: groupShoppingItems(items), items };
+  const shoppingList = document.getElementById('shopping-list');
+  shoppingList.replaceChildren();
+
+  if (!items.length) {
+    const emptyItem = document.createElement('li');
+    emptyItem.className = 'muted';
+    emptyItem.textContent = scope === 'week'
+      ? 'Wybierz przepisy w planie, aby wygenerować listę.'
+      : `Brak wybranych przepisów dla dnia: ${scope}.`;
+    shoppingList.appendChild(emptyItem);
+  } else {
+    lastShoppingList.groups.forEach(group => {
+      const heading = document.createElement('li');
+      heading.className = 'shopping-category';
+      heading.textContent = group.category;
+      shoppingList.appendChild(heading);
+      group.items.forEach(item => {
+        const listItem = document.createElement('li');
+        listItem.className = 'shopping-item';
+        const label = document.createElement('label');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = 'shopping-item-checkbox';
+        checkbox.dataset.key = item.key;
+        checkbox.checked = isShoppingItemBought(item, checked[item.key]);
+        const text = document.createElement('span');
+        text.textContent = formatShoppingItem(item) + describeBoughtAmount(item, checked[item.key]);
+        label.append(checkbox, text);
+        listItem.appendChild(label);
+        listItem.classList.toggle('is-checked', checkbox.checked);
+        shoppingList.appendChild(listItem);
+      });
+    });
+  }
+
+  const printButton = document.getElementById('print-shopping-list-btn');
+  printButton.disabled = items.length === 0;
+  printButton.title = items.length ? 'Pokaż podgląd przed wydrukiem' : 'Brak przepisów do wydrukowania';
+  renderShoppingSummary();
+}
+
+function renderShoppingSummary() {
+  const { items } = lastShoppingList;
+  const checked = readShoppingChecked();
+  const boughtCount = items.filter(item => isShoppingItemBought(item, checked[item.key])).length;
+  const invalidAmountCount = items.reduce((total, item) => total + item.invalidAmountCount, 0);
+  document.getElementById('shopping-list-summary').textContent = items.length
+    ? `Kupione: ${boughtCount} z ${items.length}.${invalidAmountCount ? ` Składniki bez poprawnej miary: ${invalidAmountCount}.` : ''}`
+    : '';
+}
+
+function getShoppingListText() {
+  const scopeSelect = document.getElementById('shopping-list-scope');
+  const range = scopeSelect.options[scopeSelect.selectedIndex].textContent;
+  const checked = readShoppingChecked();
+  const monday = getPlannerWeekMonday();
+  const sunday = new Date(monday);
+  sunday.setDate(sunday.getDate() + 6);
+  const formatDate = date => date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const lines = [];
+  lastShoppingList.groups.forEach(group => {
+    lines.push('', group.category.toLocaleUpperCase('pl-PL'));
+    group.items.forEach(item => lines.push(`${isShoppingItemBought(item, checked[item.key]) ? '[x]' : '[ ]'} ${formatShoppingItem(item)}${describeBoughtAmount(item, checked[item.key])}`));
+  });
+
+  return [
+    'LISTA ZAKUPÓW',
+    `Zakres: ${range}`,
+    `Tydzień: ${formatDate(monday)} - ${formatDate(sunday)}`,
+    ...lines
+  ].join('\n');
+}
+
+function printShoppingList() {
+  const text = document.getElementById('shopping-print-preview').value;
+  const printFrame = document.createElement('iframe');
+  printFrame.title = 'Wydruk listy zakupów';
+  printFrame.style.position = 'fixed';
+  printFrame.style.width = '1px';
+  printFrame.style.height = '1px';
+  printFrame.style.right = '0';
+  printFrame.style.bottom = '0';
+  printFrame.style.border = '0';
+  document.body.appendChild(printFrame);
+
+  const printDocument = printFrame.contentDocument;
+  printDocument.open();
+  printDocument.write('<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Lista zakupów</title></head><body></body></html>');
+  printDocument.close();
+
+  const style = printDocument.createElement('style');
+  style.textContent = '@page { margin: 18mm; } body { color: #111; font-family: Arial, sans-serif; } pre { margin: 0; white-space: pre-wrap; font: 12pt/1.5 Arial, sans-serif; }';
+  const content = printDocument.createElement('pre');
+  content.textContent = text;
+  printDocument.head.appendChild(style);
+  printDocument.body.appendChild(content);
+
+  const cleanup = () => printFrame.remove();
+  printFrame.contentWindow.addEventListener('afterprint', cleanup, { once: true });
+  printFrame.contentWindow.focus();
+  printFrame.contentWindow.print();
+  setTimeout(cleanup, 60000);
+}
+
+// readRecipes() zwraca świeżo sparsowaną kopię, więc nie trzeba jej dodatkowo klonować.
+// Przy powtórzonej nazwie wygrywa pierwszy przepis (jak w find).
+function recipesByName(recipes) {
+  const byName = new Map();
+  recipes.forEach(recipe => {
+    if (!byName.has(recipe.name)) byName.set(recipe.name, recipe);
+  });
+  return byName;
+}
+
+function createCurrentWeekSnapshot(recipes = readRecipes()) {
+  const week = getPlannerWeekMetadata();
+  const byName = recipesByName(recipes);
+  const meals = {};
+  document.querySelectorAll('select[data-day][data-meal]').forEach(select => {
+    if (!select.value) return;
+    const recipe = byName.get(select.value);
+    if (!meals[select.dataset.day]) meals[select.dataset.day] = {};
+    meals[select.dataset.day][select.dataset.meal] = recipe || { name: select.value };
+  });
+
+  const { weightEntries, circumferenceEntries, dayNotes } = getWeekMeasurements(week.startDate, week.endDate);
+
+  return {
+    weekId: week.id,
+    week: week.week,
+    year: week.year,
+    startDate: week.startDate,
+    endDate: week.endDate,
+    savedAt: new Date().toISOString(),
+    meals,
+    portions: readPortions(),
+    swaps: readSwaps(),
+    eaten: readMealEaten(),
+    weightEntries,
+    circumferenceEntries,
+    dayNotes
+  };
+}
+
+function weekPlanContent({ meals, portions, swaps, eaten }) {
+  return JSON.stringify(DAYS.map(day => MEAL_TYPES.map(meal => [meals?.[day]?.[meal]?.name, portions?.[day]?.[meal], swaps?.[day]?.[meal], eaten?.[day]?.[meal]])));
+}
+
+function saveCurrentWeeklyPlan(recipes) {
+  // Tuż po północy z niedzieli na poniedziałek plan na ekranie jest jeszcze ze starego tygodnia - najpierw checkForWeekRollover.
+  if (!weeklyPlanReady || localStorage.getItem(ACTIVE_WEEK_KEY) !== getCurrentWeekMetadata().id) return;
+  const key = isNextWeek() ? NEXT_DRAFT_KEY : WEEKLY_DRAFT_KEY;
+  const snapshot = createCurrentWeekSnapshot(recipes);
+  const previous = readWeeklyDraft(key);
+  // savedAt = ostatnia prawdziwa zmiana planu, a nie samo otwarcie strony. Po niej synchronizacja poznaje nowszą wersję.
+  if (previous?.savedAt && previous.weekId === snapshot.weekId && weekPlanContent(previous) === weekPlanContent(snapshot)) snapshot.savedAt = previous.savedAt;
+  localStorage.setItem(key, JSON.stringify(snapshot));
+}
+
+function restoreWeeklyPlanSelections(draft) {
+  if (!draft?.meals) return;
+  DAYS.forEach(day => {
+    MEAL_TYPES.forEach(meal => {
+      const recipeName = draft.meals[day]?.[meal]?.name;
+      const select = document.querySelector(`select[data-day="${day}"][data-meal="${meal}"]`);
+      if (select && recipeName && Array.from(select.options).some(option => option.value === recipeName)) {
+        select.value = recipeName;
+      }
+    });
+  });
+}
+
+function openMealReplacementDialog(day, meal) {
+  const target = document.querySelector(`select[data-day="${day}"][data-meal="${meal}"]`);
+  const dialog = document.getElementById('meal-replace-dialog');
+  const list = document.getElementById('meal-replacement-list');
+  const currentName = target?.value || '';
+  const mealLabels = MEAL_LABELS;
+  const recipes = readRecipes()
+    .filter(recipe => recipe.name !== currentName)
+    .map(recipe => ({
+      recipe,
+      recommended: recipe.type === meal || (meal === 'lunch' && recipe.type === 'śniadanie')
+    }))
+    .sort((first, second) => Number(second.recommended) - Number(first.recommended) || first.recipe.name.localeCompare(second.recipe.name, 'pl'));
+
+  document.getElementById('meal-replace-current').textContent = currentName
+    ? `${mealLabels[meal]}: ${currentName}`
+    : `${mealLabels[meal]}: wybierz przepis`;
+  document.getElementById('meal-replace-search').value = '';
+  list.replaceChildren();
+
+  if (!recipes.length) {
+    const empty = document.createElement('p');
+    empty.className = 'meal-replacement-empty';
+    empty.textContent = 'Brak innych przepisów do wyboru.';
+    list.appendChild(empty);
+  } else {
+    recipes.forEach(({ recipe, recommended }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `meal-replacement-option${recommended ? ' is-recommended' : ''}`;
+      const name = document.createElement('strong');
+      name.textContent = recipe.name;
+      const meta = document.createElement('small');
+      meta.textContent = `${recipeTypeLabel(recipe.type)} | ${Number(recipe.calories) || 0} kcal${recommended ? ' | pasuje do posiłku' : ''}`;
+      button.append(name, meta);
+      button.dataset.search = foldPolish([recipe.name, ...(recipe.ingredients || []).map(item => item.name)].join(' '));
+      button.addEventListener('click', () => {
+        if (target) {
+          target.value = recipe.name;
+          target.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        dialog.close();
+        showPlannerMessage(`${mealLabels[meal]} w dniu ${day}: wybrano „${recipe.name}”.`);
+      });
+      list.appendChild(button);
+    });
+  }
+
+  dialog.showModal();
+  document.getElementById('meal-replace-search').focus();
+}
+
+// Filtruje listę „Zamień danie” po nazwie przepisu i składnikach.
+function filterMealReplacements() {
+  const needle = foldPolish(document.getElementById('meal-replace-search').value).trim();
+  const buttons = [...document.querySelectorAll('#meal-replacement-list .meal-replacement-option')];
+  buttons.forEach(button => { button.hidden = Boolean(needle) && !button.dataset.search.includes(needle); });
+  let empty = document.getElementById('meal-replacement-no-match');
+  const nothing = buttons.length > 0 && buttons.every(button => button.hidden);
+  if (nothing && !empty) {
+    empty = document.createElement('p');
+    empty.id = 'meal-replacement-no-match';
+    empty.className = 'meal-replacement-empty';
+    empty.textContent = 'Brak przepisów pasujących do wyszukiwania.';
+    document.getElementById('meal-replacement-list').appendChild(empty);
+  } else if (!nothing && empty) {
+    empty.remove();
+  }
+}
+
+function renderDailyRecipeDetails(selectedByDay, portions = readPortions()) {
+  const daySelect = document.getElementById('daily-recipe-day');
+  const list = document.getElementById('daily-recipe-list');
+  if (!daySelect || !list) return;
+
+  const day = daySelect.value;
+  const date = getPlannerDayDate(day);
+  document.getElementById('daily-recipe-date').textContent = date.toLocaleDateString('pl-PL', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+
+  const dailyRecipes = MEAL_TYPES
+    .map(meal => ({ meal, recipe: selectedByDay[day]?.[meal] }))
+    .filter(item => item.recipe);
+
+  // Po zamianie składnika otwarte dania mają zostać otwarte.
+  const openRecipes = new Set([...list.querySelectorAll('details[open]')].map(details => details.dataset.recipe));
+  list.replaceChildren();
+  if (!dailyRecipes.length) {
+    const empty = document.createElement('p');
+    empty.className = 'daily-recipe-empty';
+    empty.textContent = `Brak wybranych przepisów dla dnia: ${day}.`;
+    list.appendChild(empty);
+    return;
+  }
+
+  dailyRecipes.forEach(({ meal, recipe }) => {
+    const factor = getPortion(portions, day, meal);
+    const nutrition = recipeNutrition(recipe, factor);
+    const details = document.createElement('details');
+    details.className = 'daily-recipe-item';
+    details.dataset.recipe = `${date.getTime()}|${meal}|${recipe.name}`;
+    details.open = openRecipes.has(details.dataset.recipe);
+    const about = recipe.approximate ? 'ok. ' : '';
+    const summary = document.createElement('summary');
+    summary.textContent = `${MEAL_LABELS[meal]} | ${recipe.name}${factor !== 1 ? ` ×${formatPortion(factor)}` : ''} | ${about}${Math.round(nutrition.calories)} kcal`;
+    details.appendChild(summary);
+
+    const content = document.createElement('div');
+    content.className = 'daily-recipe-details';
+    if (hasMacros(recipe)) {
+      const macros = document.createElement('p');
+      macros.className = 'recipe-macros';
+      macros.textContent = `Makro: ${about}${formatMacros(nutrition)}`;
+      content.appendChild(macros);
+    }
+    const { description: preparation, measures } = splitHouseholdMeasures(recipe.description);
+    const description = document.createElement('p');
+    description.className = 'recipe-description';
+    description.textContent = preparation || 'Brak opisu przepisu.';
+    content.appendChild(description);
+
+    const ingredientsTitle = document.createElement('strong');
+    ingredientsTitle.textContent = factor !== 1 ? `Składniki (×${formatPortion(factor)})` : 'Składniki';
+    content.appendChild(ingredientsTitle);
+    const ingredients = document.createElement('ul');
+    (recipe.ingredients || []).forEach(item => {
+      const listItem = document.createElement('li');
+      const line = document.createElement(item.swappedFrom ? 'strong' : 'span');
+      line.textContent = formatIngredientLine(item, factor, measures);
+      listItem.appendChild(line);
+      appendSwapAction(listItem, { day, meal, recipe, item });
+      ingredients.appendChild(listItem);
+    });
+    if (!ingredients.children.length) {
+      const listItem = document.createElement('li');
+      listItem.textContent = 'Brak składników.';
+      ingredients.appendChild(listItem);
+    }
+    content.appendChild(ingredients);
+
+    if (recipe.unknownNutrition) {
+      const note = document.createElement('p');
+      note.textContent = 'Nie znam wartości zamiennika, więc jego kalorie i makro są takie jak w oryginale.';
+      content.appendChild(note);
+    }
+
+    const openButton = document.createElement('button');
+    openButton.type = 'button';
+    openButton.className = 'collapse-btn daily-recipe-open';
+    openButton.textContent = 'Otwórz przepis';
+    openButton.addEventListener('click', () => {
+      const current = readRecipes().find(item => sameRecipeName(item, recipe)) || recipe;
+      openRecipePreview(current, { saved: collectRecipeRows().find(row => sameRecipeName(row.recipe, current))?.saved });
+    });
+    content.appendChild(openButton);
+    details.appendChild(content);
+    list.appendChild(details);
+  });
+}
+
+// Dopisek w planie, że danie ma zmieniony składnik.
+function renderSwapNotes(selectedByDay, portions) {
+  document.querySelectorAll('.meal-swap-note').forEach(note => {
+    const { day, meal } = note.dataset;
+    const recipe = selectedByDay[day]?.[meal];
+    note.hidden = !recipe?.swapped;
+    if (note.hidden) return;
+    const calories = Math.round(recipeNutrition(recipe, getPortion(portions, day, meal)).calories);
+    note.textContent = `Zmieniony składnik: ${recipe.swapped.join(', ')} · ${recipe.approximate ? 'ok. ' : ''}${calories} kcal`;
+  });
+}
+
+// ---------- Zamiana składnika ----------
+
+function appendSwapAction(listItem, { day, meal, recipe, item }) {
+  const original = item.swappedFrom || item.name;
+  if (!item.swappedFrom && !substitutesFor(original, recipe, readCustomSubstitutes(original)).length) return;
+  if (item.swappedFrom) listItem.append(` (zamiast: ${original})`);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = item.swappedFrom ? 'ingredient-action undo' : 'ingredient-action';
+  button.textContent = item.swappedFrom ? 'cofnij' : 'zamień';
+  button.setAttribute('aria-label', `${item.swappedFrom ? 'Cofnij zamianę składnika' : 'Zamień składnik'}: ${original}`);
+  button.addEventListener('click', () => {
+    if (item.swappedFrom) swapIngredient(day, meal, original, null);
+    else openIngredientSwapDialog(day, meal, recipe.name, item);
+  });
+  listItem.append(' ', button);
+}
+
+function readCustomSubstitutes(name) {
+  const list = readJsonObject(CUSTOM_SUBSTITUTES_KEY)[shoppingKey(name)];
+  return Array.isArray(list) ? list.filter(item => typeof item?.name === 'string') : [];
+}
+
+function saveCustomSubstitutes(name, list) {
+  const all = readJsonObject(CUSTOM_SUBSTITUTES_KEY);
+  if (list.length) all[shoppingKey(name)] = list;
+  else delete all[shoppingKey(name)];
+  localStorage.setItem(CUSTOM_SUBSTITUTES_KEY, JSON.stringify(all));
+}
+
+// substitute = null przywraca oryginał.
+function swapIngredient(day, meal, original, substitute) {
+  const mealSwaps = { ...readSwaps()[day]?.[meal] };
+  if (substitute) mealSwaps[shoppingKey(original)] = { name: substitute.name, nutrition: substitute.nutrition || null };
+  else delete mealSwaps[shoppingKey(original)];
+  setMealSwaps(day, meal, mealSwaps);
+  buildPlanAndShoppingList();
+  showPlannerMessage(substitute ? `${day}, ${MEAL_LABELS[meal]}: ${original} → ${substitute.name}. Lista zakupów jest już zmieniona.` : `${day}, ${MEAL_LABELS[meal]}: przywrócono składnik ${original}.`);
+}
+
+let ingredientSwapTarget = null;
+
+function openIngredientSwapDialog(day, meal, recipeName, item) {
+  const recipe = readRecipes().find(entry => sameRecipeName(entry, recipeName));
+  ingredientSwapTarget = { day, meal, recipe, item };
+  document.getElementById('ingredient-swap-title').textContent = `Zamień składnik: ${item.name}`;
+  document.getElementById('ingredient-swap-form').reset();
+  document.getElementById('ingredient-swap-other').open = false;
+  document.getElementById('ingredient-swap-feedback').textContent = '';
+  renderIngredientSwapOptions();
+  document.getElementById('ingredient-swap-dialog').showModal();
+}
+
+function renderIngredientSwapOptions() {
+  const { day, meal, recipe, item } = ingredientSwapTarget;
+  const factor = getPortion(readPortions(), day, meal);
+  const onList = new Set(lastShoppingList.items.map(entry => entry.key));
+  const custom = readCustomSubstitutes(item.name);
+  const options = substitutesFor(item.name, recipe, custom)
+    .map(option => ({ ...option, onList: onList.has(shoppingKey(option.name)) }))
+    .sort((first, second) => Number(second.onList) - Number(first.onList));
+  document.getElementById('ingredient-swap-list').replaceChildren(...options.map(option => {
+    const row = document.createElement('div');
+    row.className = 'ingredient-swap-row';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'meal-replacement-option';
+    const name = document.createElement('strong');
+    name.textContent = option.name;
+    const change = substituteChange(item, option);
+    const calories = change ? Math.round(change[0] * factor) : null;
+    const meta = document.createElement('small');
+    meta.textContent = [
+      calories === null ? 'brak danych o kaloriach' : Math.abs(calories) < 3 ? 'tyle samo kcal' : `ok. ${calories > 0 ? '+' : '−'}${Math.abs(calories)} kcal`,
+      ...(option.onList ? ['jest na liście zakupów'] : [])
+    ].join(' · ');
+    button.append(name, meta);
+    button.addEventListener('click', () => {
+      document.getElementById('ingredient-swap-dialog').close();
+      swapIngredient(day, meal, item.name, option);
+    });
+    row.append(button);
+    if (option.custom) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'ingredient-action';
+      remove.textContent = 'usuń';
+      remove.setAttribute('aria-label', `Usuń z propozycji: ${option.name}`);
+      remove.addEventListener('click', () => {
+        saveCustomSubstitutes(item.name, custom.filter(entry => entry.name !== option.name));
+        renderIngredientSwapOptions();
+      });
+      row.append(remove);
+    }
+    return row;
+  }));
+}
+
+// Własny zamiennik: zapamiętany jako propozycja na przyszłość.
+function submitCustomSubstitute(event) {
+  event.preventDefault();
+  const { day, meal, item } = ingredientSwapTarget;
+  const { elements } = event.currentTarget;
+  const feedback = document.getElementById('ingredient-swap-feedback');
+  const name = elements.name.value.trim().replace(/\s+/g, ' ');
+  if (!name || shoppingKey(name) === shoppingKey(item.name)) {
+    feedback.textContent = 'Wpisz nazwę innego produktu.';
+    return;
+  }
+  if (isMilkWithoutFat(name)) {
+    feedback.textContent = 'Podaj procent tłuszczu, np. „mleko 2%”.';
+    return;
+  }
+  const values = ['calories', 'protein', 'fat', 'carbs'].map(field => elements[field].value.trim());
+  if (values.some(Boolean) && !values.every(Boolean)) {
+    feedback.textContent = 'Podaj wszystkie cztery wartości albo zostaw je puste.';
+    return;
+  }
+  const substitute = { name, nutrition: values.every(Boolean) ? values.map(Number) : null };
+  saveCustomSubstitutes(item.name, [substitute, ...readCustomSubstitutes(item.name).filter(entry => shoppingKey(entry.name) !== shoppingKey(name))]);
+  document.getElementById('ingredient-swap-dialog').close();
+  swapIngredient(day, meal, item.name, { ...substitute, nutrition: substitute.nutrition || ingredientNutrition(name) });
+}
+
+function syncMealEatenCheckboxes() {
+  const eaten = readMealEaten();
+  document.querySelectorAll('.meal-eaten-checkbox').forEach(checkbox => {
+    const select = document.querySelector(`select[data-day="${checkbox.dataset.day}"][data-meal="${checkbox.dataset.meal}"]`);
+    const hasRecipe = Boolean(select?.value);
+    checkbox.disabled = !hasRecipe;
+    checkbox.checked = hasRecipe && Boolean(eaten[checkbox.dataset.day]?.[checkbox.dataset.meal]);
+    checkbox.closest('.meal-entry')?.classList.toggle('is-eaten', checkbox.checked);
+  });
+}
+
+// Podsumowanie tygodnia nad planem.
+function renderWeekSummary(selectedByDay, eaten, portions) {
+  const week = summarizeWeek(selectedByDay, eaten, portions);
+  const setText = (id, text) => { document.getElementById(id).textContent = text; };
+  setText('week-meals', isNextWeek() ? `${week.plannedMeals} z ${DAYS.length * MEAL_TYPES.length}` : `${week.eatenMeals} z ${week.plannedMeals}`);
+  setText('week-calories', isNextWeek() ? `${week.plannedCalories} kcal` : `${week.eatenCalories} z ${week.plannedCalories} kcal`);
+  setText('week-average', week.averageCalories ? `${week.averageCalories} kcal` : '–');
+}
+
+function renderDayCalories(selectedByDay, portions = readPortions()) {
+  const eaten = readMealEaten();
+  renderWeekSummary(selectedByDay, eaten, portions);
+  DAYS.forEach(day => {
+    const { planned, eaten: eatenTotals } = summarizeDay(selectedByDay[day], eaten[day], portions[day]);
+    const totalCalories = planned.calories;
+    const eatenCalories = eatenTotals.calories;
+    const output = document.querySelector(`.day-calories[data-day="${day}"]`);
+    if (!output) return;
+    const balance = eatenCalories - totalCalories;
+    output.textContent = isNextWeek() ? `${totalCalories} kcal` : `${eatenCalories} z ${totalCalories} kcal`;
+    output.title = !totalCalories ? 'Brak zaplanowanych posiłków' : isNextWeek() ? 'Kalorie w planie' : balance < 0
+      ? `Do planu brakuje ${Math.abs(balance)} kcal`
+      : balance > 0 ? `Plan przekroczony o ${balance} kcal` : 'Bilans zgodny z planem';
+    output.classList.toggle('is-deficit', balance < 0 && !isNextWeek());
+    output.classList.toggle('is-balanced', totalCalories > 0 && balance === 0);
+
+    const macrosOutput = document.querySelector(`.day-macros[data-day="${day}"]`);
+    if (macrosOutput) {
+      const showMacros = MACRO_FIELDS.some(field => planned[field] > 0);
+      macrosOutput.hidden = !showMacros;
+      macrosOutput.textContent = showMacros ? `Makro (plan): ${formatMacros(planned)}` : '';
+      macrosOutput.title = showMacros ? `Odhaczone ✓: ${formatMacros(eatenTotals)}` : '';
+    }
+  });
+}
+
+let lastSelectedByDay = {};
+
+function buildPlanAndShoppingList() {
+  const recipes = readRecipes();
+  const byName = recipesByName(recipes);
+  const portions = readPortions();
+  const swaps = readSwaps();
+  const selectedByDay = {};
+
+  document.querySelectorAll('select[data-day][data-meal]').forEach(select => {
+    // Zwinięcie dnia lub posiłku to tylko widok - nadal liczy się do bilansu i listy zakupów.
+    const day = select.dataset.day;
+    const meal = select.dataset.meal;
+    const name = select.value;
+
+    if (!selectedByDay[day]) {
+      selectedByDay[day] = {};
+    }
+
+    selectedByDay[day][meal] = applySwaps(byName.get(name), swaps[day]?.[meal]) || null;
+  });
+
+  lastSelectedByDay = selectedByDay;
+  renderDayCalories(selectedByDay, portions);
+  generateShoppingList(selectedByDay, portions);
+  renderDailyRecipeDetails(selectedByDay, portions);
+  renderSwapNotes(selectedByDay, portions);
+  syncMealEatenCheckboxes();
+  saveCurrentWeeklyPlan(recipes);
+}
+
+function refreshShoppingListPreview() {
+  buildPlanAndShoppingList();
+}
+
+// Czy w podanych dniach jest już wybrany jakiś posiłek.
+function hasPlannedMeals(days) {
+  return [...document.querySelectorAll('select[data-day][data-meal]')]
+    .some(select => days.includes(select.dataset.day) && select.value);
+}
+
+// Ostatni tydzień z planem przed tygodniem pokazywanym na ekranie.
+function previousWeekPlan() {
+  const { startDate } = getPlannerWeekMetadata();
+  return [...readWeeklyArchives(), ...(isNextWeek() ? [readWeeklyDraft()] : [])]
+    .filter(week => week?.startDate < startDate && weekRecipeNames(week).length)
+    .sort((first, second) => second.startDate.localeCompare(first.startDate))[0] || null;
+}
+
+// Losuje posiłki dla podanych dni bez powtórek w tygodniu, w miarę możliwości inne niż w poprzednim. Zwraca liczbę wylosowanych.
+function drawMeals(days, recipes) {
+  let generatedMeals = 0;
+  const selects = [...document.querySelectorAll('select[data-day][data-meal]')].filter(select => select.value);
+  const week = new Set(selects.filter(select => !days.includes(select.dataset.day)).map(select => select.value));
+  const avoid = new Set([
+    ...weekRecipeNames(previousWeekPlan()),
+    // Ponowne losowanie jednego dnia ma dać inne dania niż przed chwilą.
+    ...(days.length === 1 ? selects.filter(select => days.includes(select.dataset.day)).map(select => select.value) : [])
+  ]);
+  days.forEach(day => {
+    const usedRecipeNames = new Set();
+
+    MEAL_TYPES.forEach(meal => {
+      const select = document.querySelector(`select[data-day="${day}"][data-meal="${meal}"]`);
+      if (!select) return;
+
+      const candidate = pickMealRecipe(recipes, meal, { week, avoid, day: usedRecipeNames });
+
+      select.value = candidate ? candidate.name : '';
+      setMealEaten(day, meal, false);
+      setMealSwaps(day, meal);
+      if (candidate) {
+        usedRecipeNames.add(candidate.name);
+        week.add(candidate.name);
+        generatedMeals++;
+      }
+    });
+  });
+  buildPlanAndShoppingList();
+  return generatedMeals;
+}
+
+function generateMeals(days, question, successMessage) {
+  const recipes = readRecipes();
+  if (!recipes.length) {
+    showPlannerMessage('Brak przepisów. Dodaj przepis, aby wygenerować posiłki.');
+    return;
+  }
+  if (hasPlannedMeals(days) && !confirm(question)) return;
+
+  const generatedMeals = drawMeals(days, recipes);
+  const totalMeals = days.length * MEAL_TYPES.length;
+  showPlannerMessage(
+    generatedMeals === totalMeals
+      ? successMessage
+      : `Wylosowano ${generatedMeals} z ${totalMeals} posiłków. Dodaj więcej przepisów, aby uzupełnić pozostałe pola.`
+  );
+}
+
+function generateWeekMeals() {
+  generateMeals(
+    DAYS,
+    isNextWeek()
+      ? 'Wylosować nowy plan na następny tydzień? Zaplanowane w nim posiłki zostaną zastąpione.'
+      : 'Wylosować nowy plan na cały tydzień? Obecne posiłki i znaczniki ✓ zostaną zastąpione.',
+    `Wylosowano posiłki na ${isNextWeek() ? 'następny' : 'cały'} tydzień (${DAYS.length * MEAL_TYPES.length}).`
+  );
+}
+
+function generateDayMeals(day) {
+  generateMeals(
+    [day],
+    `${day}: wylosować nowe posiłki? Obecne posiłki i znaczniki ✓ z tego dnia zostaną zastąpione.`,
+    `${day}: wylosowano posiłki.`
+  );
+}
+
+function clearDay(day) {
+  if (!hasPlannedMeals([day])) {
+    showPlannerMessage(`${day}: plan jest już pusty.`);
+    return;
+  }
+  if (!confirm(`${day}: wyczyścić plan? Posiłki, porcje i znaczniki ✓ z tego dnia zostaną usunięte.`)) return;
+  document.querySelectorAll(`select[data-day="${day}"][data-meal]`).forEach(select => {
+    select.value = '';
+    setPortion(day, select.dataset.meal, 1);
+    setMealEaten(day, select.dataset.meal, false);
+    setMealSwaps(day, select.dataset.meal);
+  });
+  document.querySelectorAll(`.meal-portion-select[data-portion-day="${day}"]`).forEach(select => {
+    select.value = '1';
+  });
+  buildPlanAndShoppingList();
+  showPlannerMessage(`${day}: wyczyszczono plan.`);
+}
+
+function refreshCurrentWeek() {
+  if (hasPlannedMeals(DAYS) && !confirm(isNextWeek() ? 'Wyczyścić plan następnego tygodnia? Wszystkie posiłki i porcje zostaną usunięte.' : 'Wyczyścić plan całego tygodnia? Wszystkie posiłki, porcje i znaczniki ✓ zostaną usunięte.')) return;
+  document.querySelectorAll('select[data-day][data-meal]').forEach(select => {
+    select.value = '';
+  });
+  saveMealEaten({});
+  savePortions({});
+  saveSwaps({});
+
+  renderMealSelectors(readRecipes());
+  renderRecipeDrawer();
+
+  const monday = getPlannerWeekMonday();
+  const sunday = new Date(monday);
+  sunday.setDate(sunday.getDate() + 6);
+  const formatDate = date => date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  showPlannerMessage(`Wyczyszczono plan tygodnia ${formatDate(monday)}–${formatDate(sunday)}.`);
+}
+
+function setDayHidden(dayBox, isHidden) {
+  dayBox.classList.toggle('is-hidden', isHidden);
+  const button = dayBox.querySelector('.hide-day-btn');
+  button.setAttribute('aria-expanded', String(!isHidden));
+  button.title = isHidden ? 'Rozwiń dzień' : 'Zwiń dzień';
+}
+
+function getActivePlannerDay() {
+  return document.querySelector('.day-box.is-active-day')?.dataset.day
+    || DAYS[(new Date().getDay() + 6) % 7];
+}
+
+function setActivePlannerDay(day) {
+  document.querySelectorAll('.day-box').forEach(dayBox => {
+    dayBox.classList.toggle('is-active-day', dayBox.dataset.day === day);
+  });
+  const dailyRecipeDay = document.getElementById('daily-recipe-day');
+  if (dailyRecipeDay) dailyRecipeDay.value = day;
+}
+
+function showOnlyCurrentDay() {
+  const currentDay = isNextWeek() ? DAYS[0] : DAYS[(new Date().getDay() + 6) % 7];
+  document.querySelectorAll('.day-box').forEach(dayBox => {
+    setDayHidden(dayBox, dayBox.dataset.day !== currentDay);
+  });
+  setActivePlannerDay(currentDay);
+  buildPlanAndShoppingList();
+}
+
+function renderMealSelectors(recipes) {
+  const activeDay = getActivePlannerDay();
+  renderWeekLabels();
+  const planOutput = document.getElementById('plan-output');
+  const portions = readPortions();
+  // Lista przepisów jest taka sama dla każdego dnia - budujemy ją raz na posiłek, a nie dla każdego pola.
+  const optionsByMeal = {};
+  MEAL_TYPES.forEach(meal => {
+    const isMatching = recipe => recipe.type === meal || (meal === 'lunch' && recipe.type === 'śniadanie');
+    const optionGroup = (label, items) => (items.length
+      ? `<optgroup label="${label}">${items.map(recipe => `<option value="${escapeHtml(recipe.name)}">${escapeHtml(recipe.name)} · ${Math.round(Number(recipe.calories) || 0)} kcal</option>`).join('')}</optgroup>`
+      : '');
+    optionsByMeal[meal] = recipes.length
+      ? optionGroup('Pasują do posiłku', recipes.filter(isMatching)) + optionGroup('Inne przepisy', recipes.filter(recipe => !isMatching(recipe)))
+      : '<option value="">-- brak przepisów --</option>';
+  });
+  const previousSelections = {};
+  planOutput.querySelectorAll('select[data-day][data-meal]').forEach(select => {
+    previousSelections[`${select.dataset.day}|${select.dataset.meal}`] = select.value;
+  });
+  planOutput.innerHTML = DAYS.map(day => {
+    const date = getPlannerDayDate(day);
+    const formattedDate = date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const selectors = MEAL_TYPES.map(meal => {
+      const label = MEAL_LABELS[meal];
+      const options = optionsByMeal[meal];
+      const portion = getPortion(portions, day, meal);
+      const portionValues = PORTION_OPTIONS.includes(portion) ? PORTION_OPTIONS : [...PORTION_OPTIONS, portion].sort((a, b) => a - b);
+      const portionOptions = portionValues
+        .map(value => `<option value="${value}"${value === portion ? ' selected' : ''}>×${formatPortion(value)}</option>`)
+        .join('');
+
+      const previousSelection = previousSelections[`${day}|${meal}`] || '';
+      const selectedValue = previousSelection ? ` data-selected="${escapeHtml(previousSelection)}"` : '';
+      return `
+        <div class="meal-entry">
+          <div class="meal-entry-header">
+            <span>${label}</span>
+            <button type="button" class="collapse-btn hide-meal-btn" data-day="${day}" data-meal="${meal}" title="Zwiń posiłek" aria-label="Zwiń posiłek ${label}">Zwiń posiłek</button>
+          </div>
+          <div class="meal-selector-stack">
+            <div class="meal-selection-row">
+              <select data-day="${day}" data-meal="${meal}"${selectedValue}>
+                <option value="">-- wybierz --</option>
+                ${options}
+              </select>
+              <div class="meal-mini-actions">
+              <select class="meal-portion-select" data-portion-day="${day}" data-portion-meal="${meal}" title="Liczba porcji" aria-label="Porcje: ${label} (${day})">${portionOptions}</select>
+              <label class="meal-eaten-toggle" title="Odhacz posiłek">
+                <input type="checkbox" class="meal-eaten-checkbox" data-day="${day}" data-meal="${meal}" aria-label="Odhacz posiłek: ${label} (${day})" />
+              </label>
+              <button type="button" class="meal-replace-btn" data-day="${day}" data-meal="${meal}" title="Zamień danie" aria-label="Zamień danie: ${label}">⇄</button>
+              </div>
+            </div>
+            <p class="meal-swap-note" data-day="${day}" data-meal="${meal}" hidden></p>
+            </div>
+          </div>
+      `;
+    }).join('');
+
+    return `
+      <div class="day-box" data-day="${day}">
+        <div class="day-header">
+          <div class="day-header-controls">
+            <strong><button type="button" class="hide-day-btn" data-day="${day}" title="Zwiń dzień" aria-expanded="true">${day} <span class="day-date">| ${formattedDate}</span></button></strong>
+            <span class="day-calories" data-day="${day}">0 z 0 kcal</span>
+            <span class="day-macros" data-day="${day}" hidden></span>
+            <span class="day-actions">
+              <button type="button" class="day-action-btn draw-day-btn" data-day="${day}" title="Wylosuj posiłki na ten dzień" aria-label="Losuj dzień ${day}">Losuj</button>
+              <button type="button" class="day-action-btn copy-day-btn" data-day="${day}" title="Skopiuj posiłki tego dnia na inne dni" aria-label="Kopiuj dzień ${day}">Kopiuj</button>
+              <button type="button" class="day-action-btn clear-day-btn" data-day="${day}" title="Usuń posiłki z tego dnia" aria-label="Wyczyść dzień ${day}">Wyczyść</button>
+            </span>
+          </div>
+        </div>
+        ${selectors}
+      </div>
+    `;
+  }).join('');
+
+  setActivePlannerDay(activeDay);
+
+  document.querySelectorAll('select[data-day][data-meal]').forEach(select => {
+    const selected = select.dataset.selected;
+    if (selected) {
+      select.value = selected;
+    }
+    select.addEventListener('change', () => {
+      setMealEaten(select.dataset.day, select.dataset.meal, false);
+      setMealSwaps(select.dataset.day, select.dataset.meal);
+      setActivePlannerDay(select.dataset.day);
+      buildPlanAndShoppingList();
+    });
+  });
+
+  document.querySelectorAll('.meal-portion-select').forEach(select => {
+    select.addEventListener('change', () => {
+      setPortion(select.dataset.portionDay, select.dataset.portionMeal, select.value);
+      setActivePlannerDay(select.dataset.portionDay);
+      buildPlanAndShoppingList();
+    });
+  });
+
+  document.querySelectorAll('.copy-day-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      setActivePlannerDay(button.dataset.day);
+      openCopyDayDialog(button.dataset.day);
+    });
+  });
+
+  document.querySelectorAll('.draw-day-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      setActivePlannerDay(button.dataset.day);
+      generateDayMeals(button.dataset.day);
+    });
+  });
+
+  document.querySelectorAll('.clear-day-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      setActivePlannerDay(button.dataset.day);
+      clearDay(button.dataset.day);
+    });
+  });
+
+  document.querySelectorAll('.meal-eaten-checkbox').forEach(checkbox => {
+    checkbox.addEventListener('change', () => {
+      setMealEaten(checkbox.dataset.day, checkbox.dataset.meal, checkbox.checked);
+      setActivePlannerDay(checkbox.dataset.day);
+      buildPlanAndShoppingList();
+    });
+  });
+  syncMealEatenCheckboxes();
+
+  document.querySelectorAll('.meal-replace-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      setActivePlannerDay(button.dataset.day);
+      openMealReplacementDialog(button.dataset.day, button.dataset.meal);
+    });
+  });
+
+  document.querySelectorAll('.day-box').forEach(dayBox => {
+    dayBox.addEventListener('pointerdown', event => {
+      if (!dayBox.classList.contains('is-hidden') && !event.target.closest('.hide-day-btn')) {
+        setActivePlannerDay(dayBox.dataset.day);
+      }
+    });
+  });
+
+  document.querySelectorAll('.hide-meal-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      const mealEntry = button.closest('.meal-entry');
+      const isHidden = mealEntry.classList.toggle('is-hidden');
+      button.textContent = isHidden ? 'Rozwiń posiłek' : 'Zwiń posiłek';
+      button.title = isHidden ? 'Rozwiń posiłek' : 'Zwiń posiłek';
+    });
+  });
+
+  document.querySelectorAll('.hide-day-btn').forEach(button => {
+    button.addEventListener('click', () => {
+      const dayBox = button.closest('.day-box');
+      const willBeHidden = !dayBox.classList.contains('is-hidden');
+      setDayHidden(dayBox, willBeHidden);
+      if (!willBeHidden) {
+        setActivePlannerDay(dayBox.dataset.day);
+      } else if (dayBox.classList.contains('is-active-day')) {
+        const nextVisibleDay = document.querySelector('.day-box:not(.is-hidden)')?.dataset.day;
+        if (nextVisibleDay) setActivePlannerDay(nextVisibleDay);
+      }
+      // Plan się nie zmienił, więc wystarczy pokazać przepisy wybranego dnia.
+      renderDailyRecipeDetails(lastSelectedByDay);
+    });
+  });
+
+  buildPlanAndShoppingList();
+}
+
+function readPlanFromSelects() {
+  const portions = readPortions();
+  const swaps = readSwaps();
+  const plan = {};
+  document.querySelectorAll('select[data-day][data-meal]').forEach(select => {
+    if (!select.value) return;
+    const { day, meal } = select.dataset;
+    if (!plan[day]) plan[day] = {};
+    plan[day][meal] = { name: select.value, portion: getPortion(portions, day, meal), swaps: swaps[day]?.[meal] };
+  });
+  return plan;
+}
+
+// Ustawia wybory i porcje dla podanych dni; znaczniki ✓ tych dni są usuwane.
+function applyPlanToDays(plan, days) {
+  const recipes = readRecipes();
+  days.forEach(day => {
+    MEAL_TYPES.forEach(meal => {
+      const select = document.querySelector(`select[data-day="${day}"][data-meal="${meal}"]`);
+      const entry = plan[day]?.[meal];
+      const recipe = entry && recipes.find(item => sameRecipeName(item, entry.name));
+      if (select) select.value = recipe ? recipe.name : '';
+      setPortion(day, meal, recipe ? entry.portion : 1);
+      setMealSwaps(day, meal, recipe ? entry.swaps : {});
+      setMealEaten(day, meal, false);
+    });
+  });
+  renderMealSelectors(recipes);
+}
+
+function openCopyDayDialog(day) {
+  const dialog = document.getElementById('copy-day-dialog');
+  const list = document.getElementById('copy-day-targets');
+  dialog.dataset.day = day;
+  document.getElementById('copy-day-label').textContent = `Skopiuj posiłki i porcje z dnia: ${day}.`;
+  document.getElementById('copy-day-feedback').textContent = '';
+  list.replaceChildren(...DAYS.filter(item => item !== day).map(item => {
+    const label = document.createElement('label');
+    label.className = 'copy-day-option';
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = item;
+    label.append(checkbox, ` ${item}`);
+    return label;
+  }));
+  dialog.showModal();
+}
+
+function copyDayToSelectedDays() {
+  const dialog = document.getElementById('copy-day-dialog');
+  const fromDay = dialog.dataset.day;
+  const targets = [...document.querySelectorAll('#copy-day-targets input:checked')].map(input => input.value);
+  if (!targets.length) {
+    document.getElementById('copy-day-feedback').textContent = 'Zaznacz co najmniej jeden dzień.';
+    return;
+  }
+  applyPlanToDays(copyDayPlan(readPlanFromSelects(), fromDay, targets), targets);
+  dialog.close();
+  showPlannerMessage(`Skopiowano ${fromDay} na: ${targets.join(', ')}.`);
+}
+
+function copyPreviousWeek() {
+  const archive = previousWeekPlan();
+  if (!archive) {
+    showPlannerMessage('Brak planu z poprzedniego tygodnia.');
+    return;
+  }
+  const { plan, skipped } = planFromArchive(archive, readRecipes());
+  if (!Object.keys(plan).length) {
+    showPlannerMessage(`Tydzień ${archive.week}, ${archive.year} nie zawiera przepisów, które nadal istnieją.`);
+    return;
+  }
+  if (hasPlannedMeals(DAYS) && !confirm(`Zastąpić ${isNextWeek() ? 'plan następnego tygodnia' : 'bieżący plan'} planem z tygodnia ${archive.week}, ${archive.year}?${isNextWeek() ? '' : ' Znaczniki ✓ przy posiłkach zostaną usunięte.'}`)) return;
+  applyPlanToDays(plan, DAYS);
+  showPlannerMessage(`Skopiowano plan z tygodnia ${archive.week}, ${archive.year}.${skipped ? ` Pominięto usunięte przepisy: ${skipped}.` : ''}`);
+}
+
+function downloadBackup(scope, fileName) {
+  const backup = backupPart(createBackup(localStorage), scope);
+  const blob = new Blob([`${JSON.stringify(backup, null, 2)}\n`], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `${fileName}-${getLocalDateKey(new Date())}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  return link.download;
+}
+
+// Okno przepisów zasłania komunikaty planera, dlatego baza ma własne.
+function showRecipeBaseMessage(text) {
+  document.getElementById('recipe-base-message').textContent = text;
+}
+
+function exportPlan() {
+  saveCurrentWeeklyPlan();
+  showPlannerMessage(`Pobrano plan: ${downloadBackup('plan', 'plan')}.`);
+}
+
+function exportRecipeBase() {
+  showRecipeBaseMessage(`Pobrano bazę (${readRecipes().length} przepisów): ${downloadBackup('recipes', 'przepisy')}.`);
+}
+
+// Odczytuje z pliku wybraną część kopii. Zwraca { backup } albo { error }.
+async function readBackupPart(file, scope) {
+  let backup;
+  try {
+    backup = JSON.parse((await file.text()).replace(/^\uFEFF/, ''));
+  } catch {
+    return { error: 'Nie udało się odczytać pliku - to nie jest poprawny JSON.' };
+  }
+  const validation = validateBackup(backup);
+  if (!validation.ok) return { error: validation.error };
+  const part = backupPart(backup, scope);
+  if (Object.keys(part.data).length) return { backup: part };
+  return {
+    error: scope === 'plan'
+      ? 'W tym pliku nie ma planu. Bazę przepisów wczytasz w oknie „Przepisy” przyciskiem „Import bazy”.'
+      : 'W tym pliku nie ma bazy przepisów. Plan wczytasz przyciskiem „Import planu” na górze strony.'
+  };
+}
+
+function parseBackupValue(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function missingFromPlans(drafts, recipes) {
+  return drafts.reduce((missing, draft) => [...missing, ...missingPlanRecipes(draft, [...recipes, ...missing])], []);
+}
+
+// Zastępuje bazę przepisów, nie ruszając planu.
+async function importRecipeBase(file) {
+  if (!file) return;
+  const { backup, error } = await readBackupPart(file, 'recipes');
+  if (error) {
+    showRecipeBaseMessage(error);
+    return;
+  }
+  const recipes = parseBackupValue(backup.data[RECIPE_BASE_KEY]);
+  if (!Array.isArray(recipes) || recipes.some(recipe => typeof recipe?.name !== 'string' || !recipe.name.trim())) {
+    showRecipeBaseMessage('Baza przepisów w tym pliku jest uszkodzona - nic nie zmieniono.');
+    return;
+  }
+
+  saveCurrentWeeklyPlan();
+  const missing = missingFromPlans([readWeeklyDraft(), readWeeklyDraft(NEXT_DRAFT_KEY)], recipes).map(recipe => recipe.name);
+  const warning = missing.length
+    ? `\n\nUwaga: w planie tygodnia są przepisy, których nie ma w tym pliku. Te posiłki będą puste:\n${missing.map(name => `• ${name}`).join('\n')}`
+    : '';
+  if (!confirm(`Zastąpić bazę przepisów (${readRecipes().length}) bazą z ${formatRecipeDate(backup.exportedAt)} (${recipes.length})?\nHistoria zostanie bez zmian.${warning}`)) return;
+
+  // Przeładowanie wywołuje zapis przy zamykaniu strony - bez tego nadpisałby dane po imporcie.
+  weeklyPlanReady = false;
+  saveRecipes(recipes);
+  // Stara lista usuniętych ukryłaby przepisy, które właśnie wracają z kopii.
+  localStorage.removeItem(DELETED_RECIPES_KEY);
+  localStorage.setItem(RECIPES_REPLACED_KEY, new Date().toISOString());
+  location.reload();
+}
+
+// Zastępuje plan, historię i ustawienia. Do bazy tylko dodaje przepisy z planu, których w niej brakuje.
+async function importPlan(file) {
+  if (!file) return;
+  const { backup, error } = await readBackupPart(file, 'plan');
+  if (error) {
+    showPlannerMessage(error);
+    return;
+  }
+  if ([WEEKLY_DRAFT_KEY, NEXT_DRAFT_KEY, WEEKLY_ARCHIVE_KEY].some(key => key in backup.data && parseBackupValue(backup.data[key]) === undefined)) {
+    showPlannerMessage('Plan w tym pliku jest uszkodzony - nic nie zmieniono.');
+    return;
+  }
+
+  const missing = missingFromPlans([WEEKLY_DRAFT_KEY, NEXT_DRAFT_KEY].map(key => parseBackupValue(backup.data[key] || 'null')), readRecipes());
+  const info = missing.length
+    ? `\n\nDo bazy zostaną dodane brakujące przepisy z planu:\n${missing.map(recipe => `• ${recipe.name}`).join('\n')}`
+    : '\nBaza przepisów zostanie bez zmian.';
+  if (!confirm(`Wczytać plan z ${formatRecipeDate(backup.exportedAt)}? Zastąpi obecny plan tygodnia i historię.${info}`)) return;
+
+  weeklyPlanReady = false;
+  // Klucze „planner-…” to dawne pomiary - nadpisujemy je z kopii, ale nie kasujemy, gdy jej ich brakuje.
+  plannerStorageKeys(localStorage)
+    .filter(key => key.startsWith('planner_premium_') && !RECIPE_STORAGE_KEYS.includes(key))
+    // Starsze kopie nie znają następnego tygodnia - wtedy przygotowany plan zostaje.
+    .filter(key => NEXT_DRAFT_KEY in backup.data || !NEXT_WEEK_KEYS.includes(key))
+    .filter(key => key !== CUSTOM_SUBSTITUTES_KEY)
+    .forEach(key => localStorage.removeItem(key));
+  Object.entries(backup.data).forEach(([key, value]) => localStorage.setItem(key, value));
+  if (missing.length) {
+    missing.forEach(recipe => unmarkRecipeDeleted(recipe.name));
+    saveRecipes([...missing, ...readRecipes()]);
+  }
+  location.reload();
+}
+
+// Ostatni stan planu zapisujemy też przy przełączeniu karty i zamykaniu strony.
+function setupSaveOnLeave() {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) saveCurrentWeeklyPlan();
+  });
+  window.addEventListener('pagehide', () => saveCurrentWeeklyPlan());
+}
+
+function setupForm() {
+  loadRecipesFromIndex();
+  const weeklyDraft = prepareCurrentWeek();
+  const recipes = readRecipes();
+  document.getElementById('daily-recipe-day').value = DAYS[(new Date().getDay() + 6) % 7];
+  renderMealSelectors(recipes);
+  restoreWeeklyPlanSelections(weeklyDraft);
+  showOnlyCurrentDay();
+  renderRecipeDrawer();
+  renderIngredientSuggestions();
+  weeklyPlanReady = true;
+  buildPlanAndShoppingList();
+  setInterval(checkForWeekRollover, 60000);
+  window.addEventListener('focus', checkForWeekRollover);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkForWeekRollover();
+  });
+
+  const recipeDialog = document.getElementById('recipe-dialog');
+  const weeklyHistoryDialog = document.getElementById('weekly-history-dialog');
+  const shoppingListDialog = document.getElementById('shopping-list-dialog');
+  const shoppingPrintDialog = document.getElementById('shopping-print-dialog');
+  const mealReplaceDialog = document.getElementById('meal-replace-dialog');
+  const showRecipeTab = document.getElementById('show-recipe-tab');
+  const showShoppingListTab = document.getElementById('show-shopping-list-tab');
+  const setDrawerOpen = activeDrawer => {
+    if (activeDrawer === 'recipes' && !recipeDialog.open) {
+      recipeDialog.showModal();
+    } else if (activeDrawer !== 'recipes' && recipeDialog.open) {
+      recipeDialog.close();
+    }
+    if (activeDrawer === 'shopping-list' && !shoppingListDialog.open) {
+      shoppingListDialog.showModal();
+    } else if (activeDrawer !== 'shopping-list' && shoppingListDialog.open) {
+      shoppingListDialog.close();
+    }
+    showRecipeTab.hidden = Boolean(activeDrawer);
+    showShoppingListTab.hidden = Boolean(activeDrawer);
+  };
+  const setRecipeDrawerOpen = isOpen => setDrawerOpen(isOpen ? 'recipes' : null);
+
+  showRecipeTab.addEventListener('click', () => {
+    setRecipeDrawerOpen(true);
+  });
+
+  showShoppingListTab.addEventListener('click', () => {
+    document.getElementById('shopping-list-scope').value = 'week';
+    refreshShoppingListPreview();
+    setDrawerOpen('shopping-list');
+  });
+
+  recipeDialog.addEventListener('click', event => {
+    if (event.target === recipeDialog) setDrawerOpen(null);
+  });
+
+  recipeDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    setDrawerOpen(null);
+  });
+
+  shoppingListDialog.addEventListener('click', event => {
+    if (event.target === shoppingListDialog) setDrawerOpen(null);
+  });
+
+  shoppingListDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    setDrawerOpen(null);
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && shoppingPrintDialog.open) {
+      event.preventDefault();
+      shoppingPrintDialog.close();
+    } else if (event.key === 'Escape' && weeklyHistoryDialog.open) {
+      event.preventDefault();
+      weeklyHistoryDialog.close();
+    } else if (event.key === 'Escape' && document.querySelector('#recipe-preview-dialog[open], #pdf-scan-dialog[open], #meal-replace-dialog[open]')) {
+      // Okno nad centrum przepisów zamyka się samo (domyślna obsługa Escape).
+    } else if (event.key === 'Escape' && (recipeDialog.open || shoppingListDialog.open)) {
+      event.preventDefault();
+      setDrawerOpen(null);
+    }
+  });
+
+  shoppingPrintDialog.addEventListener('click', event => {
+    if (event.target === shoppingPrintDialog) shoppingPrintDialog.close();
+  });
+
+  shoppingPrintDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    shoppingPrintDialog.close();
+  });
+
+  recipeDialog.addEventListener('close', () => {
+    showRecipeTab.hidden = false;
+    showShoppingListTab.hidden = false;
+  });
+
+  shoppingListDialog.addEventListener('close', () => {
+    showRecipeTab.hidden = false;
+    showShoppingListTab.hidden = false;
+  });
+
+  document.getElementById('generate-week-btn').addEventListener('click', () => {
+    generateWeekMeals();
+  });
+
+  document.querySelector('.week-switch').addEventListener('click', event => {
+    const button = event.target.closest('button[data-week]');
+    if (button) switchPlannerWeek(button.dataset.week);
+  });
+
+  document.getElementById('ingredient-swap-form').addEventListener('submit', submitCustomSubstitute);
+  document.getElementById('close-ingredient-swap-dialog').addEventListener('click', () => {
+    document.getElementById('ingredient-swap-dialog').close();
+  });
+
+  document.getElementById('copy-previous-week-btn').addEventListener('click', copyPreviousWeek);
+  const bindImport = (buttonId, inputId, importFile) => {
+    const input = document.getElementById(inputId);
+    document.getElementById(buttonId).addEventListener('click', () => input.click());
+    input.addEventListener('change', async () => {
+      await importFile(input.files[0]);
+      input.value = '';
+    });
+  };
+  document.getElementById('export-plan-btn').addEventListener('click', exportPlan);
+  document.getElementById('export-recipes-btn').addEventListener('click', exportRecipeBase);
+  bindImport('import-plan-btn', 'import-plan-input', importPlan);
+  bindImport('import-recipes-btn', 'import-recipes-input', importRecipeBase);
+
+  const copyDayDialog = document.getElementById('copy-day-dialog');
+  document.getElementById('copy-day-confirm-btn').addEventListener('click', copyDayToSelectedDays);
+  document.getElementById('copy-day-cancel-btn').addEventListener('click', () => copyDayDialog.close());
+
+  document.getElementById('shopping-list').addEventListener('change', event => {
+    const checkbox = event.target.closest('.shopping-item-checkbox');
+    if (!checkbox) return;
+    setShoppingChecked(checkbox.dataset.key, checkbox.checked);
+    const listItem = checkbox.closest('.shopping-item');
+    listItem.classList.toggle('is-checked', checkbox.checked);
+    listItem.querySelector('span').textContent = formatShoppingItem(lastShoppingList.items.find(item => item.key === checkbox.dataset.key));
+    renderShoppingSummary();
+  });
+
+  document.getElementById('show-weekly-history-btn').addEventListener('click', () => {
+    renderWeeklyHistory();
+    weeklyHistoryDialog.showModal();
+  });
+
+  document.getElementById('weekly-history-select').addEventListener('change', event => {
+    const archive = readWeeklyArchives().find(item => item.weekId === event.currentTarget.value);
+    renderArchivedWeek(archive);
+  });
+
+  document.getElementById('close-weekly-history-dialog').addEventListener('click', () => {
+    weeklyHistoryDialog.close();
+  });
+
+  weeklyHistoryDialog.addEventListener('click', event => {
+    if (event.target === weeklyHistoryDialog) weeklyHistoryDialog.close();
+  });
+
+  weeklyHistoryDialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    weeklyHistoryDialog.close();
+  });
+
+  document.getElementById('refresh-week-btn').addEventListener('click', () => {
+    refreshCurrentWeek();
+  });
+
+  document.getElementById('shopping-list-scope').addEventListener('change', () => {
+    refreshShoppingListPreview();
+  });
+
+  document.getElementById('daily-recipe-day').addEventListener('change', () => {
+    buildPlanAndShoppingList();
+  });
+
+  document.getElementById('print-shopping-list-btn').addEventListener('click', () => {
+    document.getElementById('shopping-print-preview').value = getShoppingListText();
+    document.getElementById('shopping-print-dialog').showModal();
+  });
+
+  document.getElementById('confirm-print-shopping-list-btn').addEventListener('click', () => {
+    printShoppingList();
+    shoppingPrintDialog.close();
+    setDrawerOpen(null);
+  });
+
+  document.getElementById('close-shopping-print-dialog').addEventListener('click', () => {
+    shoppingPrintDialog.close();
+  });
+
+  document.getElementById('close-meal-replace-dialog').addEventListener('click', () => {
+    mealReplaceDialog.close();
+  });
+
+  mealReplaceDialog.addEventListener('click', event => {
+    if (event.target === mealReplaceDialog) mealReplaceDialog.close();
+  });
+
+  document.getElementById('close-recipe-dialog').addEventListener('click', () => {
+    setRecipeDrawerOpen(false);
+  });
+
+  document.getElementById('close-shopping-list-dialog').addEventListener('click', () => {
+    setDrawerOpen(null);
+  });
+
+  document.getElementById('recipe-preview-close-btn').addEventListener('click', () => {
+    document.getElementById('recipe-preview-dialog').close();
+  });
+
+  document.getElementById('recipe-preview-edit-btn').addEventListener('click', () => {
+    const dialog = document.getElementById('recipe-preview-dialog');
+    const recipe = readRecipes().find(item => sameRecipeName(item, dialog.dataset.recipeName));
+    if (!recipe) return;
+    dialog.close();
+    openRecipesHub('editor');
+    openRecipeEditor({ recipe });
+  });
+
+  document.getElementById('recipe-plan-add-btn').addEventListener('click', () => {
+    const dialog = document.getElementById('recipe-preview-dialog');
+    const added = addRecipeToPlan(dialog.dataset.recipeName, document.getElementById('recipe-plan-day').value, document.getElementById('recipe-plan-meal').value);
+    if (added) dialog.close();
+  });
+
+  document.getElementById('recipe-preview-delete-btn').addEventListener('click', async () => {
+    const dialog = document.getElementById('recipe-preview-dialog');
+    const deleted = await deleteRecipe(dialog.dataset.recipeName);
+    if (deleted) dialog.close();
+  });
+
+  // Zakładki centrum przepisów (kliknięcie i strzałki w lewo/prawo).
+  document.querySelector('.hub-tabs').addEventListener('click', event => {
+    const tab = event.target.closest('[data-hub-tab]');
+    if (!tab) return;
+    selectRecipeHubTab(tab.dataset.hubTab);
+  });
+  document.querySelector('.hub-tabs').addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    const current = RECIPE_HUB_TABS.findIndex(name => document.getElementById(`hub-tab-${name}`).getAttribute('aria-selected') === 'true');
+    const next = RECIPE_HUB_TABS[(current + (event.key === 'ArrowRight' ? 1 : RECIPE_HUB_TABS.length - 1)) % RECIPE_HUB_TABS.length];
+    selectRecipeHubTab(next);
+    document.getElementById(`hub-tab-${next}`).focus();
+  });
+
+  ['recipe-search', 'recipe-type-filter', 'recipe-sort'].forEach(id => {
+    document.getElementById(id).addEventListener(id === 'recipe-search' ? 'input' : 'change', renderRecipeDrawer);
+  });
+
+  document.getElementById('saved-recipe-list').addEventListener('click', event => {
+    const row = recipeRows[Number(event.target.closest('.recipe-item[data-row]')?.dataset.row)];
+    if (row) openRecipePreview(row.recipe, { saved: row.saved });
+  });
+
+  document.getElementById('meal-replace-search').addEventListener('input', filterMealReplacements);
+
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  const freshIndex = await fetchFreshIndex();
+  if (freshIndex) window.PLANNER_DATA_RECIPES = freshIndex;
+  setupForm();
+  setupSaveOnLeave();
+  setupSync();
+});

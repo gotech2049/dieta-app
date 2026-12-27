@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Dieta" />
+    <link rel="apple-touch-icon" href="static/icon-180.png" />
+    <meta name="theme-color" content="#090d18" />
+    <title>Dieta - Aplikacje</title>
+    <link rel="icon" href="static/icon.svg" type="image/svg+xml" />
+    <style>
+:root {
+  --bg: #090d18;
+  --bg-strong: #101827;
+  --accent: #52e5d1;
+  --text: #edf7ff;
+  --muted: #c3d5eb;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: linear-gradient(135deg, var(--bg) 0%, var(--bg-strong) 100%);
+  color: var(--text);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+body {
+  padding: 28px 20px 40px;
+  background-image:
+    radial-gradient(circle at top left, rgba(82, 229, 209, 0.06), transparent 18%),
+    radial-gradient(circle at bottom right, rgba(255, 110, 219, 0.06), transparent 18%),
+    linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px, 24px 24px;
+}
+
+p, h1, h2 {
+  margin: 0;
+}
+
+.container {
+  max-width: 1220px;
+  margin: 0 auto;
+}
+
+header {
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  border: 1px solid rgba(123, 223, 242, 0.22);
+  border-radius: 16px;
+  background: linear-gradient(90deg, rgba(0, 245, 212, 0.12), transparent 25%, transparent 75%, rgba(255, 79, 216, 0.12)), rgba(10, 15, 25, 0.55);
+  box-shadow: 0 0 18px rgba(0, 245, 212, 0.06);
+}
+
+h1 {
+  display: inline-block;
+  font-size: 1.4rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+h1::after {
+  content: "";
+  display: block;
+  height: 2px;
+  margin-top: 10px;
+  background: linear-gradient(90deg, rgba(0, 245, 212, 0.8), rgba(255, 79, 216, 0.8));
+  box-shadow: 0 0 14px rgba(0, 245, 212, 0.5);
+}
+
+.apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.app-card,
+.backup {
+  border: 1.5px solid rgba(142, 203, 255, 0.22);
+  border-left: 2px solid rgba(82, 229, 209, 0.7);
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.88), rgba(10, 15, 25, 0.94));
+  box-shadow: 0 18px 40px rgba(12, 15, 26, 0.56);
+}
+
+.app-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 24px;
+  color: var(--text);
+  text-decoration: none;
+  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.app-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(82, 229, 209, 0.62);
+  box-shadow: 0 0 24px rgba(82, 229, 209, 0.16);
+}
+
+.app-card:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.app-icon {
+  margin-bottom: 10px;
+  font-size: 2.2rem;
+}
+
+.app-title,
+.backup h2 {
+  margin-bottom: 8px;
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.app-description {
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.app-features {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.7;
+}
+
+.app-button {
+  padding: 11px 18px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #89f0ca 0%, #52e5d1 52%, #5ab8ff 100%);
+  color: #05111d;
+  box-shadow: 0 0 18px rgba(82, 229, 209, 0.25);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.app-button:hover {
+  filter: brightness(1.05);
+}
+
+.backup {
+  margin-top: 20px;
+  padding: 22px 24px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+
+.backup h2 {
+  color: var(--text);
+}
+
+.backup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.backup-row > div:first-child {
+  flex: 1 1 320px;
+}
+
+.backup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.backup-secondary {
+  border-color: rgba(255, 110, 219, 0.55);
+  background: linear-gradient(135deg, rgba(9, 13, 24, 0.95), rgba(24, 12, 32, 0.95));
+  color: #ffd9f4;
+  box-shadow: 0 0 12px rgba(255, 110, 219, 0.2);
+}
+
+#backup-status {
+  color: #89f0ca;
+}
+
+#backup-status.is-due {
+  color: #ffd28a;
+}
+
+#backup-message:not(:empty) {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+#backup-message.is-error {
+  color: #ff9d9d;
+}
+
+.footer {
+  margin-top: 28px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 2;
+  text-align: center;
+}
+
+.footer a {
+  color: #7ef9c6;
+  text-decoration: none;
+}
+
+.footer a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+  body {
+    padding: 12px 8px 32px;
+  }
+
+  .apps {
+    gap: 12px;
+  }
+
+  .app-card,
+  .backup {
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .backup-actions,
+  .backup-actions .app-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-card {
+    transition: none;
+  }
+}
+
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.sync-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 14px;
+}
+
+.sync-form input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(142, 203, 255, 0.3);
+  border-radius: 10px;
+  background: rgba(10, 15, 25, 0.96);
+  color: var(--text);
+  font: inherit;
+}
+
+#sync-message:not(:empty) {
+  margin-top: 12px;
+}
+
+#sync-message.is-error {
+  color: #ff9d9d;
+}
+
+@media (max-width: 700px) {
+  .sync-form {
+    grid-template-columns: 1fr;
+  }
+}
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>🍽️ Dieta</h1>
+      </header>
+
+      <div class="apps">
+        <a href="app-recipes.html" class="app-card">
+          <div>
+            <div class="app-icon">🍽️</div>
+            <div class="app-title">Przepisy i plan</div>
+            <div class="app-description">Baza przepisów, plan posiłków na tydzień i lista zakupów</div>
+            <ul class="app-features">
+              <li>✓ Baza przepisów, także z PDF</li>
+              <li>✓ Plan i historia tygodni</li>
+              <li>✓ Losowanie posiłków</li>
+              <li>✓ Lista zakupów do druku</li>
+              <li>✓ Osobny eksport bazy i planu</li>
+            </ul>
+          </div>
+          <span class="app-button">Otwórz →</span>
+        </a>
+
+        <a href="app-hydration.html" class="app-card">
+          <div>
+            <div class="app-icon">💧</div>
+            <div class="app-title">Płyny</div>
+            <div class="app-description">Zapisuj, ile pijesz każdego dnia</div>
+            <ul class="app-features">
+              <li>✓ Woda, kawa i herbata</li>
+              <li>✓ Soki i napoje gazowane</li>
+              <li>✓ Historia ostatnich 7 dni</li>
+              <li>✓ Eksport i import danych</li>
+            </ul>
+          </div>
+          <span class="app-button">Otwórz →</span>
+        </a>
+
+        <a href="app-measurements.html" class="app-card">
+          <div>
+            <div class="app-icon">📊</div>
+            <div class="app-title">Pomiary i postępy</div>
+            <div class="app-description">Sprawdzaj, jak zmienia się waga i sylwetka</div>
+            <ul class="app-features">
+              <li>✓ Waga z wykresem</li>
+              <li>✓ Obwody ciała</li>
+              <li>✓ Rejestr treningów</li>
+              <li>✓ Notatki dzienne</li>
+            </ul>
+          </div>
+          <span class="app-button">Otwórz →</span>
+        </a>
+      </div>
+
+      <section class="backup">
+        <div class="backup-row">
+          <div>
+            <h2>Kopia danych</h2>
+            <p>Jeden plik z przepisami, planem, pomiarami i płynami. Trzymaj go też poza tym komputerem, np. na pendrivie.</p>
+            <p id="backup-status"></p>
+          </div>
+          <div class="backup-actions">
+            <button type="button" id="backup-all-btn" class="app-button">Zrób kopię wszystkiego</button>
+            <button type="button" id="restore-all-btn" class="app-button backup-secondary">Wczytaj kopię</button>
+            <input type="file" id="restore-all-input" accept=".json" hidden />
+          </div>
+        </div>
+        <p id="backup-message" aria-live="polite"></p>
+      </section>
+
+      <section class="backup">
+        <div class="backup-row">
+          <div>
+            <h2>Synchronizacja</h2>
+            <p id="sync-info"></p>
+          </div>
+          <div id="sync-connected" class="backup-actions" hidden>
+            <button type="button" id="sync-disconnect" class="app-button backup-secondary">Odłącz to urządzenie</button>
+          </div>
+        </div>
+        <form id="sync-form" class="sync-form" autocomplete="off" hidden>
+          <label>Prywatne repozytorium <input name="repo" placeholder="login/dieta-dane" autocapitalize="none" spellcheck="false" required /></label>
+          <label>Klucz dostępu <input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required /></label>
+          <button type="submit" class="app-button">Połącz</button>
+        </form>
+        <p id="sync-message" aria-live="polite"></p>
+      </section>
+
+      <div class="footer">
+        <p id="privacy-note">Dane zostają w tej przeglądarce i nigdzie nie są wysyłane.</p>
+        <p>📁 <a href="app-recipes.html">Przepisy</a> • <a href="app-hydration.html">Płyny</a> • <a href="app-measurements.html">Pomiary</a></p>
+      </div>
+    </div>
+    <script src="static/js/backup.js"></script>
+    <script src="static/js/sync.js"></script>
+  </body>
+</html>

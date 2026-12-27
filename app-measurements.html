@@ -1,0 +1,1792 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Dieta" />
+    <link rel="apple-touch-icon" href="static/icon-180.png" />
+    <meta name="theme-color" content="#090d18" />
+    <title>Pomiary i Postępy</title>
+    <style>
+:root {
+  --bg: #090d18;
+  --bg-strong: #101827;
+  --panel: rgba(15, 23, 42, 0.82);
+  --panel-strong: #10192d;
+  --card-cream: #111827;
+  --accent: #52e5d1;
+  --accent-deep: #5ab8ff;
+  --accent-soft: rgba(82, 229, 209, 0.10);
+  --accent-alt: #ff6edb;
+  --accent-alt-soft: rgba(255, 110, 219, 0.09);
+  --frame-green: #89f0ca;
+  --frame-blue: #8ecbff;
+  --text: #edf7ff;
+  --muted: #c3d5eb;
+  --shadow: 0 18px 40px rgba(12, 15, 26, 0.56);
+  --border: rgba(142, 203, 255, 0.18);
+  --gap-xs: 4px;
+  --gap-sm: 8px;
+  --gap-md: 12px;
+  --gap-lg: 18px;
+  --gap-xl: 28px;
+  --transition: 0.15s ease;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 26px;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background:
+    linear-gradient(135deg, var(--bg) 0%, var(--bg-strong) 100%);
+  color: var(--text);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+body {
+  padding: 28px 20px 52px;
+  background-image:
+    radial-gradient(circle at top left, rgba(82, 229, 209, 0.06), transparent 18%),
+    radial-gradient(circle at bottom right, rgba(255, 110, 219, 0.06), transparent 18%),
+    linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
+  background-size: auto, auto, 24px 24px, 24px 24px;
+  background-position: 0 0, 0 0, 0 0, 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.container {
+  max-width: 1220px;
+  margin: 0 auto;
+}
+
+.home-link {
+  position: relative;
+  z-index: 1;
+  color: #7ef9c6;
+  font-size: 0.76rem;
+  text-decoration: none;
+}
+
+.home-link:hover {
+  text-decoration: underline;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+  padding: 8px 10px;
+  border: 1px solid rgba(123, 223, 242, 0.22);
+  border-radius: 16px;
+  background: rgba(10, 15, 25, 0.55);
+  box-shadow: 0 0 18px rgba(0, 245, 212, 0.06);
+  position: relative;
+}
+
+header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(0, 245, 212, 0.12), transparent 25%, transparent 75%, rgba(255, 79, 216, 0.12));
+  pointer-events: none;
+}
+
+h1 {
+  font-size: 1.4rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+  position: relative;
+  z-index: 1;
+}
+
+h1::after {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 2px;
+  margin-top: 10px;
+  background: linear-gradient(90deg, rgba(0, 245, 212, 0.8), rgba(255, 79, 216, 0.8));
+  box-shadow: 0 0 14px rgba(0, 245, 212, 0.5);
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  position: relative;
+  z-index: 1;
+}
+
+button {
+  position: relative;
+  background: linear-gradient(135deg, rgba(9, 13, 24, 0.95), rgba(24, 12, 32, 0.95));
+  color: #ffd9f4;
+  border: 1px solid rgba(255, 110, 219, 0.55);
+  border-radius: 10px;
+  width: auto;
+  min-width: 160px;
+  padding: 11px 18px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 10px rgba(255, 110, 219, 0.5);
+  box-shadow: 0 0 12px rgba(255, 110, 219, 0.2), inset 0 -2px 0 rgba(255, 110, 219, 0.35);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.72rem;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  border-color: #ff6edb;
+  box-shadow: 0 0 22px rgba(255, 110, 219, 0.45), inset 0 -2px 0 #ff6edb;
+}
+
+button:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: linear-gradient(135deg, #89f0ca 0%, #52e5d1 52%, #5ab8ff 100%);
+  color: #05111d;
+  border: none;
+  text-shadow: none;
+  box-shadow: 0 0 18px rgba(82, 229, 209, 0.25);
+}
+
+button.primary:hover {
+  box-shadow: 0 0 22px rgba(90, 184, 255, 0.28);
+  filter: brightness(1.05);
+}
+
+.metrics-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+}
+
+.metric-tile {
+  background: linear-gradient(180deg, rgba(20, 29, 44, 0.9), rgba(11, 16, 28, 0.94));
+  border: 1px solid rgba(142, 203, 255, 0.18);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  position: relative;
+  overflow: hidden;
+}
+
+.metric-tile::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 1.5px;
+  background: linear-gradient(90deg, rgba(82, 229, 209, 0.8), rgba(255, 110, 219, 0.8));
+}
+
+.metric-label {
+  display: block;
+  color: var(--muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  font-weight: 400;
+}
+
+.metric-value {
+  font-size: 1rem;
+  font-weight: 500;
+  color: #f4fbff;
+  text-shadow: 0 0 12px rgba(0, 245, 212, 0.18);
+}
+
+.metric-sub {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.66rem;
+}
+
+.metric-change {
+  display: block;
+  font-size: 12px;
+  color: #4a9f7f;
+  margin-top: 4px;
+}
+
+.metric-change.negative {
+  color: #ffb74d;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid rgba(126, 249, 198, 0.2);
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.tab-btn {
+  width: auto;
+  padding: 7px 12px;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid rgba(126, 249, 198, 0.28);
+  border-bottom: 0;
+  background: rgba(9, 25, 29, 0.9);
+  color: var(--muted);
+  box-shadow: none;
+  font-size: 0.74rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.tab-btn:focus {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.tab-btn.active {
+  background: rgba(126, 249, 198, 0.16);
+  color: #d9fffa;
+  border-color: rgba(126, 249, 198, 0.62);
+}
+
+.tab-content {
+  display: none;
+}
+
+.tab-content.active {
+  display: block;
+}
+
+.section {
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.88), rgba(10, 15, 25, 0.94));
+  backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(142, 203, 255, 0.22);
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+  padding: 28px;
+  position: relative;
+  overflow: hidden;
+  border-left: 2px solid rgba(82, 229, 209, 0.7);
+  margin-bottom: 20px;
+}
+
+.section::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 110, 219, 0.7);
+  box-shadow: 0 0 10px rgba(255, 110, 219, 0.5);
+}
+
+.section::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 0%, rgba(0, 245, 212, 0.08) 25%, transparent 50%, rgba(255, 79, 216, 0.08) 75%, transparent 100%);
+  transform: translateX(-100%);
+  animation: scan 9s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes scan {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.section h2 {
+  font-size: 1.12rem;
+  margin-bottom: 18px;
+  color: var(--text);
+  text-shadow: 0 0 10px rgba(0, 245, 212, 0.4);
+  position: relative;
+  display: inline-block;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 500;
+  margin-top: 0;
+}
+
+.input-group {
+  margin-bottom: 15px;
+}
+
+label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid rgba(123, 223, 242, 0.2);
+  border-radius: 14px;
+  font: inherit;
+  background: rgba(10, 15, 25, 0.96);
+  color: var(--text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: rgba(0, 245, 212, 0.7);
+  box-shadow: 0 0 0 4px rgba(0, 245, 212, 0.12), 0 0 14px rgba(0, 245, 212, 0.14);
+}
+
+textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 15px;
+}
+
+.measurement-list {
+  display: grid;
+  gap: 6px;
+}
+
+.measurement-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(22, 53, 51, 0.98), rgba(9, 25, 29, 0.98));
+  border: 1px solid rgba(126, 249, 198, 0.26);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.measurement-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 16px;
+}
+
+.measurement-date {
+  font-size: 0.82rem;
+  color: #d9fffa;
+  font-weight: 400;
+  line-height: 1.3;
+  min-width: 200px;
+}
+
+.measurement-value {
+  font-size: 0.82rem;
+  color: #c9e9e6;
+  overflow-wrap: anywhere;
+}
+
+/* Dłuższy tekst: obok daty, a gdy się nie mieści, pod nią. */
+.measurement-text {
+  flex: 1 1 300px;
+}
+
+.measurement-meta {
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.measurement-actions {
+  display: flex;
+  align-items: center;
+}
+
+.measurement-actions button {
+  width: auto;
+  min-width: 0;
+  padding: 7px 6px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  box-shadow: none;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-decoration: underline;
+  text-shadow: none;
+  text-transform: none;
+  text-underline-offset: 3px;
+}
+
+.measurement-actions button:hover {
+  box-shadow: none;
+  transform: none;
+  color: var(--text);
+}
+
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.chart-filter-btn {
+  width: auto;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(13, 17, 26, 0.94);
+  color: var(--muted);
+  border: 1px solid rgba(142, 203, 255, 0.28);
+  box-shadow: none;
+  font-size: 0.66rem;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.chart-filter-btn:hover {
+  border-color: rgba(142, 203, 255, 0.62);
+  color: var(--text);
+}
+
+.chart-filter-btn.is-active {
+  background: rgba(82, 229, 209, 0.22);
+  border-color: #52e5d1;
+  color: #c9fff6;
+  box-shadow: 0 0 12px rgba(82, 229, 209, 0.3);
+}
+
+.weight-chart-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 260px;
+  margin: 20px 0;
+  padding: 10px;
+  background: rgba(5, 10, 20, 0.6);
+  border: 1px solid rgba(123, 223, 242, 0.15);
+  border-radius: 12px;
+}
+
+.weight-chart {
+  flex: 1;
+  min-height: 0;
+}
+
+.weight-chart svg {
+  display: block;
+}
+
+.weight-chart text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.weight-chart .chart-end-label {
+  fill: #f4fbff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.weight-chart .chart-empty {
+  font-size: 13px;
+}
+
+.chart-tooltip {
+  position: absolute;
+  padding: 6px 9px;
+  border: 1px solid rgba(142, 203, 255, 0.4);
+  border-radius: 6px;
+  background: #0d111a;
+  color: #f4fbff;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 12px));
+}
+
+/* Jasna ikona kalendarza na ciemnym tle. */
+input[type="date"] {
+  color-scheme: dark;
+}
+
+.chart-preview + .measurement-list {
+  margin-top: 14px;
+}
+
+.week-status {
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-left: 3px solid #ffb74d;
+  border-radius: 6px;
+  background: rgba(255, 183, 77, 0.08);
+  color: #ffe0a3;
+  font-size: 0.76rem;
+}
+
+.week-status.is-done {
+  border-left-color: #89f0ca;
+  background: rgba(137, 240, 202, 0.08);
+  color: #c9fff6;
+}
+
+.chart-title {
+  font-size: 0.74rem;
+  color: var(--muted);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.chart-preview {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  color: #c9fff6;
+  font-size: 0.76rem;
+  text-align: center;
+}
+
+.dialog-backdrop {
+  display: none;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(560px, calc(100vh - 32px));
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(18, 42, 43, 1), rgba(5, 15, 20, 1));
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(126, 249, 198, 0.72);
+  border-radius: 12px;
+  box-shadow: 0 24px 54px rgba(0, 0, 0, 0.68), 0 0 28px rgba(126, 249, 198, 0.2), inset 3px 0 0 rgba(126, 249, 198, 0.72);
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+}
+
+.dialog-backdrop.open {
+  display: flex;
+}
+
+.dialog-backdrop::backdrop {
+  background: rgba(3, 7, 15, 0.72);
+  backdrop-filter: blur(3px);
+}
+
+.dialog {
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.dialog h3 {
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  font-weight: 500;
+  text-transform: uppercase;
+  color: #cce8ff;
+}
+
+.dialog p {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  justify-content: flex-end;
+}
+
+.dialog-actions button {
+  width: auto;
+  flex: 0 1 auto;
+  padding: 7px 9px;
+  font-size: 0.72rem;
+  font-weight: 500;
+  min-width: 0;
+}
+
+.message {
+  min-height: 1.4em;
+  margin: -8px 0 14px;
+  padding: 12px;
+  border-radius: 4px;
+  font-size: 0.76rem;
+}
+
+.message.info {
+  color: #ffe0a3;
+}
+
+.message.success {
+  color: #89f0ca;
+  background: rgba(137, 240, 202, 0.1);
+  border-left: 3px solid #89f0ca;
+}
+
+.message.error {
+  color: #ff8a8a;
+  background: rgba(255, 138, 138, 0.1);
+  border-left: 3px solid #ff8a8a;
+}
+
+.hidden {
+  display: none !important;
+}
+
+@media (max-width: 1024px) {
+  .section {
+    padding: 20px;
+  }
+
+  button {
+    min-width: 120px;
+    padding: 8px 14px;
+    font-size: 0.68rem;
+  }
+
+  .chart-filter-btn {
+    min-width: 90px;
+    padding: 5px 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    padding: 16px 12px 40px;
+  }
+
+  .container {
+    max-width: 100%;
+  }
+
+  .metrics-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .section {
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  h1 {
+    font-size: 1.1rem;
+  }
+
+  .section h2 {
+    font-size: 1rem;
+  }
+
+  .weight-chart-wrap {
+    height: 200px;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  button {
+    min-width: 100px;
+    padding: 7px 12px;
+    font-size: 0.64rem;
+  }
+}
+
+@media (max-width: 480px) {
+  body {
+    padding: 12px 8px 32px;
+  }
+
+  .metrics-row {
+    gap: 8px;
+  }
+
+  .metric-tile {
+    padding: 10px 10px;
+  }
+
+  .section {
+    padding: 12px;
+    border-radius: 16px;
+  }
+
+  h1 {
+    font-size: 1rem;
+    letter-spacing: 0.04em;
+  }
+
+  .section h2 {
+    font-size: 0.9rem;
+  }
+
+  .tabs {
+    padding: 6px 8px 0;
+    gap: 2px;
+  }
+
+  .tab-btn {
+    padding: 6px 10px;
+    font-size: 0.68rem;
+  }
+
+  .weight-chart-wrap {
+    height: 200px;
+    padding: 8px;
+  }
+
+  .chart-controls {
+    gap: 4px;
+  }
+
+  .chart-filter-btn {
+    padding: 4px 8px;
+    font-size: 0.6rem;
+  }
+
+  .measurement-item {
+    padding: 6px 8px;
+  }
+
+  .measurement-date {
+    font-size: 0.74rem;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  button {
+    width: 100%;
+    min-width: auto;
+    padding: 6px 10px;
+    font-size: 0.6rem;
+  }
+
+  .dialog {
+    padding: 16px;
+  }
+
+  .dialog h3 {
+    font-size: 0.75rem;
+  }
+}
+
+@supports (-webkit-touch-callout: none) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <a href="index.html" class="home-link">← Dieta</a>
+          <h1>📊 Pomiary i Postępy</h1>
+        </div>
+        <div class="header-actions">
+          <button onclick="app.exportData()">⤓ Eksport</button>
+          <button onclick="app.importData()">⤒ Import</button>
+          <input type="file" id="import-file" accept=".json" hidden />
+        </div>
+      </header>
+
+      <div id="message" class="message info hidden"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="app.switchTab('weight')">Waga</button>
+        <button class="tab-btn" onclick="app.switchTab('circumference')">Obwody</button>
+        <button class="tab-btn" onclick="app.switchTab('training')">Treningi</button>
+        <button class="tab-btn" onclick="app.switchTab('notes')">Notatki</button>
+      </div>
+
+      <div id="weight-tab" class="tab-content active">
+        <div class="metrics-row">
+          <div class="metric-tile">
+            <span class="metric-label">Ostatnia waga</span>
+            <span class="metric-value" id="last-weight">--</span>
+            <span class="metric-sub" id="last-weight-date">--</span>
+            <span class="metric-change" id="weight-change">--</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Najniższa waga</span>
+            <span class="metric-value" id="min-weight">--</span>
+            <span class="metric-sub" id="min-weight-date">--</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Łączna zmiana</span>
+            <span class="metric-value" id="total-change">--</span>
+            <span class="metric-sub">od pierwszego pomiaru</span>
+          </div>
+          <div class="metric-tile">
+            <span class="metric-label">Pomiary</span>
+            <span class="metric-value" id="measurement-count">0</span>
+            <span class="metric-sub" id="measurement-span">--</span>
+          </div>
+        </div>
+
+        <div class="section">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+            <h2>Pomiary wagi</h2>
+            <button class="primary" onclick="app.showWeightDialog()">+ Nowy pomiar</button>
+          </div>
+
+          <p id="weight-week-status" class="week-status"></p>
+
+          <div class="chart-controls">
+            <button class="chart-filter-btn" data-weight-range="month" onclick="app.updateChartRange('month')">Miesiąc</button>
+            <button class="chart-filter-btn is-active" data-weight-range="quarter" onclick="app.updateChartRange('quarter')">3 miesiące</button>
+            <button class="chart-filter-btn" data-weight-range="year" onclick="app.updateChartRange('year')">Rok</button>
+            <button class="chart-filter-btn" data-weight-range="all" onclick="app.updateChartRange('all')">Całość</button>
+          </div>
+
+          <div class="weight-chart-wrap">
+            <div class="chart-title">Waga (kg)</div>
+            <div id="weight-chart" class="weight-chart"></div>
+            <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+          </div>
+
+          <p id="chart-preview" class="chart-preview" aria-live="polite"></p>
+
+          <div id="weight-list" class="measurement-list"></div>
+        </div>
+      </div>
+
+      <div id="circumference-tab" class="tab-content">
+        <div id="circumference-metrics" class="metrics-row"></div>
+
+        <div class="section">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+            <h2>Pomiary obwodów</h2>
+            <button class="primary" onclick="app.showCircumferenceDialog()">+ Nowy pomiar</button>
+          </div>
+
+          <p id="circumference-week-status" class="week-status"></p>
+
+          <div id="circumference-list" class="measurement-list"></div>
+        </div>
+      </div>
+
+      <div id="training-tab" class="tab-content">
+        <div class="section">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+            <h2>Treningi</h2>
+            <button class="primary" onclick="app.showTrainingDialog()">+ Dodaj trening</button>
+          </div>
+
+          <div id="training-list" class="measurement-list"></div>
+        </div>
+      </div>
+
+      <div id="notes-tab" class="tab-content">
+        <div class="section">
+          <h2>Notatki dzienne</h2>
+          <div class="input-group">
+            <label>Data</label>
+            <input id="note-date" type="date" />
+          </div>
+          <div class="input-group">
+            <label>Notatka (jak się czujesz, zmiany, obserwacje)</label>
+            <textarea id="note-text" placeholder="np. Czuję się lepiej, więcej energii, buty są luźniejsze..."></textarea>
+          </div>
+          <button id="note-save" class="primary" onclick="app.saveNote()" style="width: 100%;">Zapisz notatkę</button>
+          <button id="note-cancel" class="hidden" onclick="app.resetNoteForm()" style="width: 100%; margin-top: 8px;">Anuluj poprawianie</button>
+
+          <div id="notes-list" class="measurement-list" style="margin-top: 20px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weight Dialog -->
+    <div id="weight-dialog" class="dialog-backdrop">
+      <div class="dialog">
+        <h3 id="weight-dialog-title">Nowy pomiar wagi</h3>
+        <form id="weight-form" onsubmit="app.saveWeight(event)">
+          <div class="input-group">
+            <label for="weight-date">Data pomiaru (może być wcześniejsza)</label>
+            <input id="weight-date" type="date" required />
+          </div>
+          <div class="input-group">
+            <label>Waga (kg)</label>
+            <input id="weight-value" type="number" step="0.1" min="30" max="300" required />
+          </div>
+          <div class="input-group">
+            <label>Notatka</label>
+            <textarea id="weight-note" placeholder="np. Poranny pomiar"></textarea>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" onclick="app.closeDialog('weight-dialog')">Zamknij</button>
+            <button type="button" value="next" onclick="app.submitAndContinue('weight-form')">Zapisz i dodaj kolejny</button>
+            <button type="submit" class="primary">Zapisz</button>
+          </div>
+          <p id="weight-dialog-feedback" class="chart-preview" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+
+    <!-- Circumference Dialog -->
+    <div id="circumference-dialog" class="dialog-backdrop">
+      <div class="dialog">
+        <h3 id="circumference-dialog-title">Pomiary obwodów</h3>
+        <form id="circumference-form" onsubmit="app.saveCircumference(event)">
+          <div class="input-group">
+            <label for="circumference-date">Data pomiaru (może być wcześniejsza)</label>
+            <input id="circumference-date" type="date" required />
+          </div>
+          <div class="form-row">
+            <div class="input-group">
+              <label>Talia (cm)</label>
+              <input type="number" step="0.1" id="circumference-waist" />
+            </div>
+            <div class="input-group">
+              <label>Biodra (cm)</label>
+              <input type="number" step="0.1" id="circumference-hips" />
+            </div>
+            <div class="input-group">
+              <label>Pierś (cm)</label>
+              <input type="number" step="0.1" id="circumference-chest" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="input-group">
+              <label>Ramiona (cm)</label>
+              <input type="number" step="0.1" id="circumference-arms" />
+            </div>
+            <div class="input-group">
+              <label>Uda (cm)</label>
+              <input type="number" step="0.1" id="circumference-thighs" />
+            </div>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" onclick="app.closeDialog('circumference-dialog')">Zamknij</button>
+            <button type="button" value="next" onclick="app.submitAndContinue('circumference-form')">Zapisz i dodaj kolejny</button>
+            <button type="submit" class="primary">Zapisz</button>
+          </div>
+          <p id="circumference-dialog-feedback" class="chart-preview" aria-live="polite"></p>
+        </form>
+      </div>
+    </div>
+
+    <!-- Training Dialog -->
+    <div id="training-dialog" class="dialog-backdrop">
+      <div class="dialog">
+        <h3 id="training-dialog-title">Dodaj trening</h3>
+        <form id="training-form" onsubmit="app.saveTraining(event)">
+          <div class="input-group">
+            <label>Data</label>
+            <input id="training-date" type="date" required />
+          </div>
+          <div class="input-group">
+            <label>Typ treningu</label>
+            <select id="training-type">
+              <option value="cardio">Cardio</option>
+              <option value="strength">Siła</option>
+              <option value="flexibility">Elastyczność</option>
+              <option value="sport">Sport</option>
+              <option value="other">Inne</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Opis / Ilość minut</label>
+            <input id="training-description" placeholder="np. Bieganie 30 min" required />
+          </div>
+          <div class="input-group">
+            <label>Intensywność</label>
+            <select id="training-intensity">
+              <option value="low">Niska</option>
+              <option value="medium">Średnia</option>
+              <option value="high">Wysoka</option>
+            </select>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" onclick="app.closeDialog('training-dialog')">Anuluj</button>
+            <button type="submit" class="primary">Zapisz</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script>
+      const WEIGHT_KEY = 'measurements_weight_v1';
+      const CIRCUMFERENCE_KEY = 'measurements_circumference_v1';
+      const TRAINING_KEY = 'measurements_training_v1';
+      const NOTES_KEY = 'measurements_notes_v1';
+
+      // Pomiary z dawnego planera. Tylko do odczytu, oryginał zostaje bez zmian.
+      const LEGACY_WEIGHT_KEY = 'planner-weight-entries';
+      const LEGACY_CIRCUMFERENCE_KEY = 'planner-circumference-entries';
+      const LEGACY_IMPORTED_KEY = 'measurements_legacy_imported_v1';
+
+      const CIRCUMFERENCE_LABELS = {
+        waist: 'Talia', hips: 'Biodra', chest: 'Pierś', arms: 'Ramiona', thighs: 'Uda',
+        // Pola tylko z dawnego planera:
+        belly: 'Pas', neck: 'Szyja', calf: 'Łydka'
+      };
+      const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
+      const CHART_RANGE_MONTHS = { month: 1, quarter: 3, year: 12 };
+
+      // Data lokalna. toISOString() liczy w UTC, więc po północy dawałoby poprzedni dzień.
+      const dayKey = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+      const parseDay = key => new Date(key + 'T00:00:00');
+      const isDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseDay(value).getTime());
+      const byDate = list => [...list].sort((a, b) => a.date.localeCompare(b.date));
+      const formatKg = value => String(Math.round(value * 10) / 10).replace('.', ',');
+      // Różnica ze znakiem, np. „−0,8”. Pusty tekst = bez zmian.
+      const formatDifference = value => {
+        const rounded = Math.round(value * 10) / 10;
+        return rounded === 0 ? '' : `${rounded > 0 ? '+' : '−'}${formatKg(Math.abs(rounded))}`;
+      };
+      const formatChange = (value, unit = 'kg') => {
+        const difference = formatDifference(value);
+        return difference ? `${difference} ${unit}` : 'bez zmian';
+      };
+
+      // Tydzień od poniedziałku do niedzieli, numer według ISO.
+      const weekOf = key => {
+        const start = parseDay(key);
+        start.setDate(start.getDate() - (start.getDay() + 6) % 7);
+        const end = new Date(start);
+        end.setDate(end.getDate() + 6);
+        const thursday = new Date(start);
+        thursday.setDate(thursday.getDate() + 3);
+        const firstDay = new Date(thursday.getFullYear(), 0, 1);
+        const week = Math.floor(Math.round((thursday - firstDay) / 86400000) / 7) + 1;
+        return { start: dayKey(start), end: dayKey(end), week, year: thursday.getFullYear() };
+      };
+
+      let app = {
+        weights: [],
+        circumferences: [],
+        trainings: [],
+        notes: [],
+        currentTab: 'weight',
+        editedId: null, // wpis otwarty w oknie do poprawy, null = nowy
+        editedNoteId: null,
+        messageTimer: null,
+        currentChartRange: 'quarter',
+
+        init() {
+          this.loadData();
+          this.importLegacyData();
+          this.refresh();
+          document.getElementById('import-file').addEventListener('change', (e) => this.handleImport(e));
+          window.addEventListener('resize', () => this.drawChart());
+          // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
+          window.addEventListener('storage', () => {
+            this.loadData();
+            this.refresh();
+          });
+          const chart = document.getElementById('weight-chart');
+          chart.addEventListener('pointermove', event => this.showChartPoint(event));
+          chart.addEventListener('pointerdown', event => this.showChartPoint(event));
+          chart.addEventListener('pointerleave', () => this.hideChartPoint());
+          this.setTodayDate();
+        },
+
+        refresh() {
+          this.render();
+          this.drawChart();
+          this.updateMetrics();
+        },
+
+        setTodayDate(kinds = ['weight', 'circumference', 'training', 'note']) {
+          const today = dayKey(new Date());
+          kinds.forEach(kind => {
+            const input = document.getElementById(`${kind}-date`);
+            input.value = today;
+            if (kind === 'weight' || kind === 'circumference') input.max = today; // pomiar nie może być z przyszłości
+          });
+        },
+
+        loadData() {
+          this.weights = JSON.parse(localStorage.getItem(WEIGHT_KEY) || '[]');
+          this.circumferences = JSON.parse(localStorage.getItem(CIRCUMFERENCE_KEY) || '[]');
+          this.trainings = JSON.parse(localStorage.getItem(TRAINING_KEY) || '[]');
+          this.notes = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]');
+        },
+
+        saveData() {
+          localStorage.setItem(WEIGHT_KEY, JSON.stringify(this.weights));
+          localStorage.setItem(CIRCUMFERENCE_KEY, JSON.stringify(this.circumferences));
+          localStorage.setItem(TRAINING_KEY, JSON.stringify(this.trainings));
+          localStorage.setItem(NOTES_KEY, JSON.stringify(this.notes));
+        },
+
+        // Jednorazowo dołącza wagę i obwody zapisane kiedyś w planerze.
+        importLegacyData() {
+          if (localStorage.getItem(LEGACY_IMPORTED_KEY)) return;
+          const read = key => {
+            try {
+              const list = JSON.parse(localStorage.getItem(key) || '[]');
+              return Array.isArray(list) ? list : [];
+            } catch {
+              return [];
+            }
+          };
+          const entryDay = entry => {
+            const date = entry?.timestamp ? new Date(entry.timestamp) : null;
+            return date && !Number.isNaN(date.getTime()) ? dayKey(date) : entry?.date;
+          };
+          const added = this.mergeEntries({
+            weights: read(LEGACY_WEIGHT_KEY).map(entry => ({ date: entryDay(entry), value: Number(entry?.value), note: '' })),
+            circumferences: read(LEGACY_CIRCUMFERENCE_KEY).map(entry => ({
+              date: entryDay(entry),
+              waist: entry?.waist, hips: entry?.hips, chest: entry?.bust, arms: entry?.arm, thighs: entry?.thigh,
+              belly: entry?.belly, neck: entry?.neck, calf: entry?.calf
+            }))
+          });
+          if (added) {
+            this.saveData();
+            this.showMessage(`Dołączono pomiary z dawnego planera: ${added}`, 'success');
+          }
+          localStorage.setItem(LEGACY_IMPORTED_KEY, new Date().toISOString());
+        },
+
+        // Dodaje tylko brakujące wpisy, niczego nie usuwa ani nie zmienia. Zwraca liczbę dodanych.
+        mergeEntries(data) {
+          const text = value => typeof value === 'string' ? value : '';
+          const cleaners = {
+            weights: item => {
+              const value = Number(item.value);
+              return value > 0 && Number.isFinite(value) ? { value, note: text(item.note) } : null;
+            },
+            circumferences: item => {
+              const fields = {};
+              Object.keys(CIRCUMFERENCE_LABELS).forEach(field => {
+                const value = Number(item[field]);
+                if (value > 0 && Number.isFinite(value)) fields[field] = value;
+              });
+              return Object.keys(fields).length ? fields : null;
+            },
+            trainings: item => text(item.description)
+              ? { type: text(item.type), description: item.description, intensity: text(item.intensity) }
+              : null,
+            notes: item => text(item.text) ? { text: item.text } : null
+          };
+          let added = 0;
+          Object.entries(cleaners).forEach(([kind, clean]) => {
+            const list = this[kind];
+            const ids = new Set(list.map(item => item.id));
+            const contentKey = item => JSON.stringify([item.date, clean(item)]);
+            const contents = new Set(list.map(contentKey));
+            (Array.isArray(data[kind]) ? data[kind] : []).forEach(item => {
+              const fields = item && isDay(item.date) ? clean(item) : null;
+              if (!fields || ids.has(item.id) || contents.has(contentKey(item))) return;
+              const id = /^[a-z]_\w+$/.test(item.id) ? item.id : this.newId(kind[0]);
+              list.push({ id, date: item.date, ...fields });
+              ids.add(id);
+              contents.add(contentKey(item));
+              added++;
+            });
+          });
+          return added;
+        },
+
+        newId(prefix) {
+          this.idCounter = (this.idCounter || 0) + 1;
+          return `${prefix}_${Date.now()}_${this.idCounter}`;
+        },
+
+        getFilteredWeights() {
+          const sorted = byDate(this.weights);
+          const months = CHART_RANGE_MONTHS[this.currentChartRange];
+          if (!months) return sorted;
+          const start = new Date();
+          start.setMonth(start.getMonth() - months);
+          return sorted.filter(w => w.date >= dayKey(start));
+        },
+
+        drawChart() {
+          const chart = document.getElementById('weight-chart');
+          const preview = document.getElementById('chart-preview');
+          const data = this.getFilteredWeights();
+          this.hideChartPoint();
+          this.chartPoints = [];
+
+          if (data.length) {
+            const last = data[data.length - 1];
+            const change = data.length > 1 ? ` | Zmiana w tym okresie: ${formatChange(last.value - data[0].value)}` : '';
+            preview.textContent = `Ostatnia: ${formatKg(last.value)} kg${change}`;
+          } else {
+            preview.textContent = '';
+          }
+
+          const width = chart.clientWidth;
+          const height = chart.clientHeight;
+          if (!width || !height) return; // zakładka ukryta
+
+          if (!data.length) {
+            const text = this.weights.length ? 'Brak pomiarów w tym okresie. Wybierz dłuższy.' : 'Dodaj pierwszy pomiar, a pojawi się tu wykres.';
+            chart.innerHTML = `<svg width="${width}" height="${height}" role="img" aria-label="${text}"><text class="chart-empty" x="${width / 2}" y="${height / 2}" text-anchor="middle">${text}</text></svg>`;
+            return;
+          }
+
+          const left = 40;
+          const right = 50;
+          const top = 14;
+          const bottom = 24;
+          const values = data.map(d => d.value);
+          const low = Math.min(...values);
+          const high = Math.max(...values);
+          // Okrągła podziałka, najwyżej 5 odstępów.
+          const step = [0.5, 1, 2, 5, 10, 20, 50].find(s => Math.ceil(high / s) - Math.floor(low / s) <= 5) || 100;
+          let min = Math.floor(low / step) * step;
+          let max = Math.ceil(high / step) * step;
+          if (min === max) {
+            min -= step;
+            max += step;
+          }
+
+          // Oś pozioma to czas: przerwa między pomiarami jest widoczna jako przerwa.
+          const times = data.map(d => parseDay(d.date).getTime());
+          const firstTime = times[0];
+          const span = times[times.length - 1] - firstTime;
+          const plotWidth = width - left - right;
+          const x = time => span ? left + (time - firstTime) / span * plotWidth : left + plotWidth / 2;
+          const y = value => top + (max - value) / (max - min) * (height - top - bottom);
+          const points = data.map((d, i) => ({ x: x(times[i]), y: y(d.value), entry: d }));
+          this.chartPoints = points;
+
+          let grid = '';
+          for (let value = min; value <= max + step / 2; value += step) {
+            grid += `<line x1="${left}" x2="${width - right}" y1="${y(value)}" y2="${y(value)}" stroke="rgba(142,203,255,0.14)" /><text x="${left - 8}" y="${y(value) + 4}" text-anchor="end">${formatKg(value)}</text>`;
+          }
+
+          const days = Math.round(span / 86400000);
+          const labelCount = span ? Math.min(days, Math.max(1, Math.floor(plotWidth / 90)), 6) : 0;
+          const labelFormat = days > 330 ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' };
+          let labels = '';
+          for (let i = 0; i <= labelCount; i++) {
+            const time = labelCount ? firstTime + span * i / labelCount : firstTime;
+            labels += `<text x="${x(time)}" y="${height - 6}" text-anchor="middle">${new Date(time).toLocaleDateString('pl-PL', labelFormat)}</text>`;
+          }
+
+          const last = points[points.length - 1];
+          const dots = points.length <= 60 ? points : [last];
+          chart.innerHTML = `
+            <svg width="${width}" height="${height}" role="img" aria-label="Wykres wagi, pomiarów: ${data.length}. Wszystkie wartości są na liście poniżej.">
+              ${grid}${labels}
+              <polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#52e5d1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+              ${dots.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#52e5d1" stroke="#070c16" stroke-width="2" />`).join('')}
+              <circle id="chart-marker" r="6" fill="#f4fbff" stroke="#070c16" stroke-width="2" visibility="hidden" />
+              <text class="chart-end-label" x="${last.x + 10}" y="${last.y + 4}">${formatKg(last.entry.value)}</text>
+            </svg>`;
+        },
+
+        // Pokazuje pomiar najbliższy kursorowi lub palcowi.
+        showChartPoint(event) {
+          if (!this.chartPoints?.length) return;
+          const chart = document.getElementById('weight-chart');
+          const pointerX = event.clientX - chart.getBoundingClientRect().left;
+          const point = this.chartPoints.reduce((best, p) => Math.abs(p.x - pointerX) <= Math.abs(best.x - pointerX) ? p : best);
+          const marker = document.getElementById('chart-marker');
+          marker.setAttribute('cx', point.x);
+          marker.setAttribute('cy', point.y);
+          marker.setAttribute('visibility', 'visible');
+          const tooltip = document.getElementById('chart-tooltip');
+          tooltip.textContent = `${this.formatDate(point.entry.date)}: ${formatKg(point.entry.value)} kg`;
+          tooltip.hidden = false;
+          const half = tooltip.offsetWidth / 2;
+          tooltip.style.left = `${chart.offsetLeft + Math.min(Math.max(point.x, half), chart.clientWidth - half)}px`;
+          tooltip.style.top = `${chart.offsetTop + point.y}px`;
+        },
+
+        hideChartPoint() {
+          document.getElementById('chart-tooltip').hidden = true;
+          document.getElementById('chart-marker')?.setAttribute('visibility', 'hidden');
+        },
+
+        updateChartRange(range) {
+          this.currentChartRange = range;
+          document.querySelectorAll('.chart-filter-btn').forEach(btn => {
+            btn.classList.remove('is-active');
+          });
+          document.querySelector(`.chart-filter-btn[data-weight-range="${range}"]`).classList.add('is-active');
+          this.drawChart();
+        },
+
+        render() {
+          this.renderWeights();
+          this.renderCircumferences();
+          this.renderTrainings();
+          this.renderNotes();
+        },
+
+        // Pomiary z tygodnia, w którym leży podana data.
+        entriesInWeek(list, date) {
+          const week = weekOf(date);
+          return byDate(list).filter(item => item.date >= week.start && item.date <= week.end);
+        },
+
+        renderWeekStatus(elementId, list) {
+          const today = dayKey(new Date());
+          const last = this.entriesInWeek(list, today).pop();
+          const element = document.getElementById(elementId);
+          element.classList.toggle('is-done', Boolean(last));
+          element.textContent = last
+            ? `✓ Pomiar z tego tygodnia (tydzień ${weekOf(today).week}) jest zapisany: ${this.formatDate(last.date)}.`
+            : `W tym tygodniu (tydzień ${weekOf(today).week}) nie ma jeszcze pomiaru.`;
+        },
+
+        // Pomiar robi się raz w tygodniu. Kolejny jest możliwy, ale nigdy nie zastępuje poprzedniego.
+        confirmSameWeek(list, date, describe) {
+          const edited = list.find(item => item.id === this.editedId);
+          if (edited && weekOf(edited.date).start === weekOf(date).start) return true;
+          const existing = this.entriesInWeek(list.filter(item => item !== edited), date).pop();
+          return !existing || confirm(`W tygodniu ${weekOf(date).week} jest już pomiar: ${this.formatDate(existing.date)}${describe(existing)}.\n\nZapisać kolejny? Poprzedni zostanie w historii.`);
+        },
+
+        // Otwiera okno: pusty formularz albo wpis do poprawy.
+        openEntryDialog(kind, entry, titles) {
+          this.editedId = entry?.id || null;
+          document.getElementById(`${kind}-form`).reset();
+          this.setTodayDate([kind]);
+          document.getElementById(`${kind}-dialog-title`).textContent = entry ? titles[1] : titles[0];
+          document.querySelector(`#${kind}-form button[value="next"]`)?.classList.toggle('hidden', Boolean(entry));
+          Object.entries(entry || {}).forEach(([field, value]) => {
+            const input = document.getElementById(`${kind}-${field}`);
+            if (input) input.value = value ?? '';
+          });
+          const feedback = document.getElementById(`${kind}-dialog-feedback`);
+          if (feedback) feedback.textContent = '';
+          document.getElementById(`${kind}-dialog`).classList.add('open');
+        },
+
+        // Dopisuje nowy wpis albo zmienia poprawiany (pola spoza formularza zostają).
+        storeEntry(list, entry) {
+          const index = list.findIndex(item => item.id === this.editedId);
+          if (index >= 0) list[index] = { ...list[index], ...entry, id: this.editedId };
+          else list.push(entry);
+          this.editedId = null;
+        },
+
+        renderEntry(id, kind, content) {
+          return `
+            <div class="measurement-item">
+              <div class="measurement-info">${content}</div>
+              <div class="measurement-actions">
+                <button type="button" onclick="app.${kind === 'Note' ? 'editNote' : `show${kind}Dialog`}('${id}')">popraw</button>
+                <button type="button" onclick="app.delete${kind}('${id}')">usuń</button>
+              </div>
+            </div>
+          `;
+        },
+
+        formatWeekAndDate(date) {
+          return `Tydzień ${weekOf(date).week} · ${this.formatDate(date)}`;
+        },
+
+        renderWeights() {
+          this.renderWeekStatus('weight-week-status', this.weights);
+          const sorted = byDate(this.weights);
+          document.getElementById('weight-list').innerHTML = sorted.map((w, i) => this.renderEntry(w.id, 'Weight', `
+            <div class="measurement-date">${this.formatWeekAndDate(w.date)}</div>
+            <div class="measurement-value">${formatKg(w.value)} kg${i ? ` (${formatChange(w.value - sorted[i - 1].value)})` : ''}</div>
+            ${w.note ? `<div class="measurement-meta">${this.escapeHtml(w.note)}</div>` : ''}
+          `)).reverse().join('');
+        },
+
+        renderCircumferences() {
+          this.renderWeekStatus('circumference-week-status', this.circumferences);
+          const sorted = byDate(this.circumferences);
+          const previous = {}; // ostatnia znana wartość każdego obwodu, bo nie każdy pomiar ma wszystkie
+          document.getElementById('circumference-list').innerHTML = sorted.map(c => {
+            const values = Object.entries(CIRCUMFERENCE_LABELS).filter(([field]) => c[field]).map(([field, label]) => {
+              const difference = previous[field] ? formatDifference(c[field] - previous[field]) : '';
+              previous[field] = c[field];
+              return `${label}: ${formatKg(c[field])} cm${difference ? ` (${difference})` : ''}`;
+            });
+            return this.renderEntry(c.id, 'Circumference', `
+              <div class="measurement-date">${this.formatWeekAndDate(c.date)}</div>
+              <div class="measurement-value measurement-text">${values.join(' • ')}</div>
+            `);
+          }).reverse().join('');
+          this.renderCircumferenceMetrics(sorted);
+        },
+
+        // Kafelek dla każdego mierzonego obwodu: ostatnia wartość i zmiana od pierwszego pomiaru.
+        renderCircumferenceMetrics(sorted) {
+          document.getElementById('circumference-metrics').innerHTML = Object.entries(CIRCUMFERENCE_LABELS).map(([field, label]) => {
+            const entries = sorted.filter(c => c[field]);
+            if (!entries.length) return '';
+            const first = entries[0];
+            const last = entries[entries.length - 1];
+            return `
+              <div class="metric-tile">
+                <span class="metric-label">${label}</span>
+                <span class="metric-value">${formatKg(last[field])} cm</span>
+                <span class="metric-sub">${entries.length > 1 ? `${formatChange(last[field] - first[field], 'cm')} od pierwszego pomiaru` : 'pierwszy pomiar'}</span>
+              </div>
+            `;
+          }).join('');
+        },
+
+        renderTrainings() {
+          const list = document.getElementById('training-list');
+          const sorted = [...this.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+          const typeIcons = { cardio: '🏃', strength: '💪', flexibility: '🧘', sport: '⚽', other: '✨' };
+
+          list.innerHTML = sorted.map(t => this.renderEntry(t.id, 'Training', `
+            <div class="measurement-date">${this.formatDate(t.date)}</div>
+            <div class="measurement-value">${typeIcons[t.type] || '•'} ${this.escapeHtml(t.description)}</div>
+            ${INTENSITY_LABELS[t.intensity] ? `<div class="measurement-meta">intensywność ${INTENSITY_LABELS[t.intensity]}</div>` : ''}
+          `)).join('');
+        },
+
+        renderNotes() {
+          const list = document.getElementById('notes-list');
+          const sorted = [...this.notes].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+          list.innerHTML = sorted.map(n => this.renderEntry(n.id, 'Note', `
+            <div class="measurement-date">${this.formatDate(n.date)}</div>
+            <div class="measurement-value measurement-text">${this.escapeHtml(n.text)}</div>
+          `)).join('');
+        },
+
+        switchTab(tab) {
+          this.currentTab = tab;
+          document.querySelectorAll('.tab-content').forEach(e => e.classList.remove('active'));
+          document.querySelectorAll('.tab-btn').forEach(e => e.classList.remove('active'));
+          document.getElementById(tab + '-tab').classList.add('active');
+          document.querySelector(`[onclick="app.switchTab('${tab}')"]`).classList.add('active');
+          if (tab === 'weight') {
+            this.drawChart();
+          }
+        },
+
+        showWeightDialog(id) {
+          this.openEntryDialog('weight', this.weights.find(w => w.id === id), ['Nowy pomiar wagi', 'Popraw pomiar wagi']);
+        },
+
+        saveWeight(event) {
+          event.preventDefault();
+
+          const weight = {
+            id: this.newId('w'),
+            date: document.getElementById('weight-date').value,
+            value: parseFloat(document.getElementById('weight-value').value),
+            note: document.getElementById('weight-note').value
+          };
+
+          if (!this.confirmSameWeek(this.weights, weight.date, w => `, ${formatKg(w.value)} kg`)) return;
+          this.storeEntry(this.weights, weight);
+          if (!this.getFilteredWeights().some(w => w.date === weight.date)) this.updateChartRange('all');
+          this.saveData();
+          this.refresh();
+          this.finishMeasurement('weight', weight.date, 'Pomiar zapisany');
+        },
+
+        deleteWeight(id) {
+          if (confirm('Usunąć pomiar?')) {
+            this.weights = this.weights.filter(w => w.id !== id);
+            this.saveData();
+            this.refresh();
+          }
+        },
+
+        showCircumferenceDialog(id) {
+          this.openEntryDialog('circumference', this.circumferences.find(c => c.id === id), ['Pomiary obwodów', 'Popraw pomiar obwodów']);
+        },
+
+        saveCircumference(event) {
+          event.preventDefault();
+
+          const circ = {
+            id: this.newId('c'),
+            date: document.getElementById('circumference-date').value,
+            waist: parseFloat(document.getElementById('circumference-waist').value) || null,
+            hips: parseFloat(document.getElementById('circumference-hips').value) || null,
+            chest: parseFloat(document.getElementById('circumference-chest').value) || null,
+            arms: parseFloat(document.getElementById('circumference-arms').value) || null,
+            thighs: parseFloat(document.getElementById('circumference-thighs').value) || null
+          };
+
+          const edited = this.circumferences.find(c => c.id === this.editedId);
+          if (!Object.keys(CIRCUMFERENCE_LABELS).some(field => ({ ...edited, ...circ })[field])) {
+            this.closeDialog('circumference-dialog');
+            this.showMessage('Nie zapisano: wszystkie pola były puste', 'error');
+            return;
+          }
+          if (!this.confirmSameWeek(this.circumferences, circ.date, () => '')) return;
+          this.storeEntry(this.circumferences, circ);
+          this.saveData();
+          this.render();
+          this.finishMeasurement('circumference', circ.date, 'Pomiary zapisane');
+        },
+
+        deleteCircumference(id) {
+          if (confirm('Usunąć pomiar?')) {
+            this.circumferences = this.circumferences.filter(c => c.id !== id);
+            this.saveData();
+            this.render();
+          }
+        },
+
+        showTrainingDialog(id) {
+          this.openEntryDialog('training', this.trainings.find(t => t.id === id), ['Dodaj trening', 'Popraw trening']);
+        },
+
+        saveTraining(event) {
+          event.preventDefault();
+
+          const training = {
+            id: this.newId('t'),
+            date: document.getElementById('training-date').value,
+            type: document.getElementById('training-type').value,
+            description: document.getElementById('training-description').value,
+            intensity: document.getElementById('training-intensity').value
+          };
+
+          this.storeEntry(this.trainings, training);
+          this.saveData();
+          this.render();
+          this.closeDialog('training-dialog');
+          this.showMessage('Trening zapisany', 'success');
+        },
+
+        deleteTraining(id) {
+          if (confirm('Usunąć trening?')) {
+            this.trainings = this.trainings.filter(t => t.id !== id);
+            this.saveData();
+            this.render();
+          }
+        },
+
+        editNote(id) {
+          const note = this.notes.find(n => n.id === id);
+          const text = document.getElementById('note-text');
+          if (!note || (text.value.trim() && !this.editedNoteId && !confirm('W polu jest niezapisana notatka. Porzucić ją?'))) return;
+          this.editedNoteId = id;
+          document.getElementById('note-date').value = note.date;
+          text.value = note.text;
+          document.getElementById('note-save').textContent = 'Zapisz zmiany';
+          document.getElementById('note-cancel').classList.remove('hidden');
+          text.focus();
+        },
+
+        resetNoteForm() {
+          this.editedNoteId = null;
+          this.setTodayDate(['note']);
+          document.getElementById('note-text').value = '';
+          document.getElementById('note-save').textContent = 'Zapisz notatkę';
+          document.getElementById('note-cancel').classList.add('hidden');
+        },
+
+        saveNote() {
+          const date = document.getElementById('note-date').value;
+          const text = document.getElementById('note-text').value.trim();
+
+          if (!text) {
+            this.showMessage('Wpisz notatkę', 'error');
+            return;
+          }
+
+          const edited = this.notes.find(n => n.id === this.editedNoteId);
+          const existing = this.notes.find(n => n.date === date && n !== edited);
+          if (existing && !confirm(`Na dzień ${this.formatDate(date)} masz już notatkę:\n\n„${existing.text}”\n\nZastąpić ją nową?`)) return;
+          if (edited) {
+            this.notes = this.notes.filter(n => n !== existing);
+            Object.assign(edited, { date, text });
+          } else if (existing) {
+            existing.text = text;
+          } else {
+            this.notes.push({
+              id: this.newId('n'),
+              date,
+              text
+            });
+          }
+
+          this.saveData();
+          this.render();
+          this.resetNoteForm();
+          this.showMessage('Notatka zapisana', 'success');
+        },
+
+        deleteNote(id) {
+          if (confirm('Usunąć notatkę?')) {
+            this.notes = this.notes.filter(n => n.id !== id);
+            if (this.editedNoteId === id) this.resetNoteForm();
+            this.saveData();
+            this.render();
+          }
+        },
+
+        updateMetrics() {
+          if (this.weights.length === 0) {
+            document.getElementById('last-weight').textContent = '--';
+            document.getElementById('last-weight-date').textContent = '--';
+            document.getElementById('weight-change').textContent = '--';
+            document.getElementById('min-weight').textContent = '--';
+            document.getElementById('min-weight-date').textContent = '--';
+            document.getElementById('total-change').textContent = '--';
+            document.getElementById('measurement-count').textContent = '0';
+            document.getElementById('measurement-span').textContent = '--';
+            return;
+          }
+
+          const sorted = byDate(this.weights);
+          const last = sorted[sorted.length - 1];
+          const first = sorted[0];
+          const previous = sorted[sorted.length - 2];
+          const min = sorted.reduce((a, b) => a.value < b.value ? a : b);
+
+          document.getElementById('last-weight').textContent = `${formatKg(last.value)} kg`;
+          document.getElementById('last-weight-date').textContent = this.formatDate(last.date);
+
+          const changeEl = document.getElementById('weight-change');
+          changeEl.textContent = previous ? `${formatChange(last.value - previous.value)} od poprzedniego` : '';
+          changeEl.className = 'metric-change' + (previous && last.value > previous.value ? ' negative' : '');
+
+          document.getElementById('min-weight').textContent = `${formatKg(min.value)} kg`;
+          document.getElementById('min-weight-date').textContent = this.formatDate(min.date);
+
+          document.getElementById('total-change').textContent = previous ? formatChange(last.value - first.value) : '--';
+          document.getElementById('measurement-count').textContent = this.weights.length;
+          document.getElementById('measurement-span').textContent = `od ${this.formatDate(first.date)}`;
+        },
+
+        // Zwykły przycisk, a nie drugi submit: Enter w formularzu ma tylko zapisać i zamknąć okno.
+        submitAndContinue(formId) {
+          this.keepDialogOpen = true;
+          document.getElementById(formId).requestSubmit();
+          this.keepDialogOpen = false;
+        },
+
+        // Po „Zapisz i dodaj kolejny” okno zostaje otwarte z pustym formularzem, wygodne przy starszych pomiarach.
+        finishMeasurement(kind, date, message) {
+          if (this.keepDialogOpen) {
+            document.getElementById(`${kind}-form`).reset();
+            document.getElementById(`${kind}-dialog-feedback`).textContent = `✓ Zapisano: ${this.formatDate(date)}. Podaj kolejną datę.`;
+            document.getElementById(`${kind}-date`).focus();
+            return;
+          }
+          this.closeDialog(`${kind}-dialog`);
+          this.showMessage(message, 'success');
+        },
+
+        closeDialog(id) {
+          document.getElementById(id).classList.remove('open');
+        },
+
+        showMessage(text, type = 'info') {
+          const msg = document.getElementById('message');
+          msg.textContent = text;
+          msg.className = `message ${type}`;
+          msg.classList.remove('hidden');
+          clearTimeout(this.messageTimer);
+          this.messageTimer = setTimeout(() => msg.classList.add('hidden'), 5000);
+        },
+
+        escapeHtml(text) {
+          const div = document.createElement('div');
+          div.textContent = text;
+          return div.innerHTML;
+        },
+
+        formatDate(dateStr) {
+          return parseDay(dateStr).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+        },
+
+        exportData() {
+          const data = {
+            weights: this.weights,
+            circumferences: this.circumferences,
+            trainings: this.trainings,
+            notes: this.notes,
+            exportDate: new Date().toISOString()
+          };
+          const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `pomiary-backup-${dayKey(new Date())}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        },
+
+        importData() {
+          document.getElementById('import-file').click();
+        },
+
+        handleImport(event) {
+          const file = event.target.files?.[0];
+          if (!file) return;
+
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            try {
+              const data = JSON.parse(e.target.result);
+              if (!['weights', 'circumferences', 'trainings', 'notes'].some(kind => Array.isArray(data?.[kind]))) {
+                this.showMessage('To nie jest kopia Pomiarów. Nic nie zmieniono.', 'error');
+                return;
+              }
+              const added = this.mergeEntries(data);
+              this.saveData();
+              this.refresh();
+              this.showMessage(added ? `Dodano brakujące wpisy z kopii: ${added}` : 'Wszystkie wpisy z tej kopii już tu są', 'success');
+            } catch (err) {
+              this.showMessage('Błąd importu: ' + err.message, 'error');
+            }
+          };
+          reader.readAsText(file);
+          event.target.value = ''; // ten sam plik można wybrać ponownie
+        }
+      };
+
+      window.addEventListener('load', () => app.init());
+    </script>
+  </body>
+</html>
