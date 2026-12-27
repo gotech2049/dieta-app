@@ -1894,6 +1894,10 @@ button:hover {
     gap: 8px;
   }
 
+  #copy-previous-week-btn {
+    grid-column: 1 / -1;
+  }
+
   .toolbar-actions .toggle-btn {
     width: 100%;
     min-width: 0;
@@ -1943,9 +1947,6 @@ button:hover {
           <button type="button" id="refresh-week-btn" class="toggle-btn" title="Usuń wszystkie posiłki z pokazanego tygodnia">↻ Wyczyść tydzień</button>
           <button type="button" id="generate-week-btn" class="toggle-btn" title="Wylosuj posiłki z bazy przepisów na cały tydzień">🎲 Losuj tydzień</button>
           <button type="button" id="copy-previous-week-btn" class="toggle-btn" title="Skopiuj plan i porcje z tygodnia przed pokazanym">⧉ Poprzedni tydzień</button>
-          <button type="button" id="export-plan-btn" class="toggle-btn" title="Pobierz plan tygodnia i historię (bez bazy przepisów)">⤓ Eksport planu</button>
-          <button type="button" id="import-plan-btn" class="toggle-btn" title="Zastąp plan tygodnia i historię danymi z pliku">⤒ Import planu</button>
-          <input type="file" id="import-plan-input" accept="application/json,.json" hidden />
         </div>
       </div>
 
@@ -2021,12 +2022,6 @@ button:hover {
               <option value="kcal-desc">Kalorie malejąco</option>
             </select>
           </div>
-          <div class="hub-actions">
-            <button type="button" id="export-recipes-btn" class="collapse-btn" title="Pobierz całą bazę przepisów jako plik JSON">⤓ Eksport bazy</button>
-            <button type="button" id="import-recipes-btn" class="collapse-btn" title="Zastąp całą bazę przepisów bazą z pliku">⤒ Import bazy</button>
-            <input type="file" id="import-recipes-input" accept="application/json,.json" hidden />
-          </div>
-          <p id="recipe-base-message" class="data-recipe-status hub-summary" aria-live="polite"></p>
           <p id="recipe-list-summary" class="data-recipe-status hub-summary" aria-live="polite"></p>
           <p class="editor-hint">Kliknij przepis, żeby go zobaczyć, edytować, dodać do planu lub usunąć.</p>
           <ul id="saved-recipe-list" class="recipe-list"></ul>

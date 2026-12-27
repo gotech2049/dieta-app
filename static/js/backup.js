@@ -2,6 +2,10 @@
 
 const FULL_BACKUP_FORMAT = 'dieta-kopia-calosci';
 const FULL_BACKUP_VERSION = 1;
+const PLANNER_FILE_FORMAT = 'planner-zywieniowy-backup'; // dawny eksport bazy przepisów i planu
+const RECIPES_KEY = 'planner_premium_recipes_v1';
+// Klucze przepisów, które nie należą do planu.
+const RECIPE_ONLY_KEYS = [RECIPES_KEY, 'planner_premium_deleted_recipes_v1', 'planner_premium_recipes_replaced_v1', 'planner_premium_pdf_scan_v1'];
 const LAST_BACKUP_KEY = 'dieta_last_backup_v1'; // poza kopią: dotyczy tej przeglądarki
 const BACKUP_REMINDER_DAYS = 7;
 // Części kopii według początku nazwy klucza. „planner-…” to pomiary z dawnego planera.
@@ -32,21 +36,51 @@ function describeData(data) {
   ].map(([label, key]) => ({ label, count: count(key) }));
 }
 
-// Zwraca { data, exportedAt } albo { error }.
-function parseFullBackup(text) {
+// Dawny plik z planera: sama baza, sam plan albo oba. Zwraca pełne dane planera po wczytaniu:
+// czego w pliku nie ma, zostaje bez zmian, a do bazy trafiają przepisy z planu, których w niej brakuje.
+function mergePlannerFile(data, current) {
+  const parse = (source, key, empty) => JSON.parse(source[key] || empty);
+  const merged = Object.fromEntries(Object.entries(current).filter(([key]) => backupPartOf(key).startsWith('planner')));
+  const planKeys = Object.keys(data).filter(key => !RECIPE_ONLY_KEYS.includes(key));
+  if (planKeys.length) {
+    const isNextWeek = key => key.startsWith('planner_premium_next_');
+    const keepNextWeek = !planKeys.some(isNextWeek);
+    Object.keys(merged).filter(key => key.startsWith('planner_premium_') && !RECIPE_ONLY_KEYS.includes(key)
+      && key !== 'planner_premium_custom_substitutes_v1' && !(keepNextWeek && isNextWeek(key))).forEach(key => delete merged[key]);
+    planKeys.forEach(key => { merged[key] = data[key]; });
+  }
+  const recipes = parse(RECIPES_KEY in data ? data : merged, RECIPES_KEY, '[]');
+  if (recipes.some(recipe => typeof recipe.name !== 'string' || !recipe.name.trim())) throw new Error();
+  const nameOf = recipe => recipe.name.trim().toLowerCase();
+  const names = new Set(recipes.map(nameOf));
+  ['planner_premium_weekly_draft_v1', 'planner_premium_next_draft_v1'].forEach(key => {
+    Object.values(parse(merged, key, '{}').meals || {}).flatMap(day => Object.values(day || {})).forEach(meal => {
+      if (!meal?.name || !Array.isArray(meal.ingredients) || names.has(nameOf(meal))) return;
+      names.add(nameOf(meal));
+      recipes.push(meal);
+    });
+  });
+  merged[RECIPES_KEY] = JSON.stringify(recipes);
+  return merged;
+}
+
+// current - obecne dane, potrzebne przy plikach z samą bazą lub samym planem. Zwraca { data, exportedAt } albo { error }.
+function parseFullBackup(text, current = {}) {
   let backup;
   try {
     backup = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     return { error: 'Nie udało się odczytać pliku. Nic nie zmieniono.' };
   }
-  if (backup?.format !== FULL_BACKUP_FORMAT) {
-    return { error: 'To nie jest kopia wszystkiego. Plik z jednej aplikacji wczytasz przyciskiem Import w tej aplikacji. Nic nie zmieniono.' };
+  const isPlannerFile = backup?.format === PLANNER_FILE_FORMAT;
+  if (!isPlannerFile && backup?.format !== FULL_BACKUP_FORMAT) {
+    return { error: 'To nie jest kopia wszystkiego. Plik z pomiarów lub płynów wczytasz przyciskiem Import w tej aplikacji. Nic nie zmieniono.' };
   }
   if (!(backup.version <= FULL_BACKUP_VERSION)) return { error: 'Ta kopia pochodzi z nowszej wersji aplikacji. Nic nie zmieniono.' };
-  const { data } = backup;
+  let { data } = backup;
   try {
     if (!Object.keys(data).length || Object.entries(data).some(([key, value]) => !backupPartOf(key) || typeof value !== 'string')) throw new Error();
+    if (isPlannerFile) data = mergePlannerFile(data, current);
     describeData(data);
   } catch {
     return { error: 'Ta kopia jest pusta lub uszkodzona. Nic nie zmieniono.' };
@@ -63,7 +97,7 @@ function replaceAllData(storage, data) {
     removeParts(parts);
     Object.entries(data).forEach(([key, value]) => storage.setItem(key, value));
     // Jak przy imporcie bazy: plik recipes-index.js nie ma dokładać przepisów spoza kopii.
-    if ('planner_premium_recipes_v1' in data) {
+    if (RECIPES_KEY in data) {
       storage.removeItem('planner_premium_deleted_recipes_v1');
       storage.setItem('planner_premium_recipes_replaced_v1', new Date().toISOString());
     }
@@ -129,16 +163,20 @@ function backupEverything() {
 
 async function restoreEverything(file) {
   if (!file) return;
-  const { data, exportedAt, error } = parseFullBackup(await file.text());
+  const current = readAllData(localStorage);
+  const { data, exportedAt, error } = parseFullBackup(await file.text(), current);
   if (error) {
     showBackupMessage(error, true);
     return;
   }
-  const current = readAllData(localStorage);
   const now = describeData(current);
-  const rows = describeData(data).map((item, i) => `${item.label}: ${now[i].count} → ${item.count}`).join('\n');
+  // Części, których nie ma w pliku, zostają bez zmian.
+  const parts = new Set(Object.keys(data).map(backupPartOf));
+  const kept = Object.fromEntries(Object.entries(current).filter(([key]) => !parts.has(backupPartOf(key))));
+  const rows = describeData({ ...kept, ...data }).map((item, i) => `${item.label}: ${now[i].count} → ${item.count}`).join('\n');
   const date = new Date(exportedAt).toLocaleString('pl-PL', { dateStyle: 'long', timeStyle: 'short' });
-  if (!confirm(`Wczytać kopię z ${date}? Zastąpi obecne dane.\n\nTeraz → w kopii:\n${rows}\n\nNajpierw zamknij inne karty z Dietą. Obecne dane zostaną pobrane do osobnego pliku.`)) return;
+  const everywhere = readSyncConfig() && RECIPES_KEY in data ? '\n\nTo urządzenie jest połączone z GitHubem, więc przepisy i plan zmienią się też na pozostałych urządzeniach.' : '';
+  if (!confirm(`Wczytać kopię z ${date}? Zastąpi obecne dane.\n\nTeraz → po wczytaniu:\n${rows}${everywhere}\n\nNajpierw zamknij inne karty z Dietą. Obecne dane zostaną pobrane do osobnego pliku.`)) return;
 
   const safetyFile = Object.keys(current).length ? downloadAllData('dieta-przed-wczytaniem') : '';
   try {

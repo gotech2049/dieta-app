@@ -22,8 +22,6 @@ const RECIPE_TYPE_LABELS = {
 const MACRO_FIELDS = ['protein', 'fat', 'carbs'];
 const MACRO_LABELS = { protein: 'B', fat: 'T', carbs: 'W' };
 const PORTION_OPTIONS = [0.5, 1, 1.5, 2, 3];
-const BACKUP_FORMAT = 'planner-zywieniowy-backup';
-const BACKUP_VERSION = 1;
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
@@ -399,71 +397,6 @@ function summarizeWeek(selectedByDay, eaten = {}, portions = {}) {
 
 function formatMacros(nutrition) {
   return MACRO_FIELDS.map(field => `${MACRO_LABELS[field]} ${Math.round(Number(nutrition?.[field]) || 0)} g`).join(' · ');
-}
-
-// ---------- Kopia zapasowa ----------
-
-function isPlannerStorageKey(key) {
-  return typeof key === 'string' && (key.startsWith('planner_premium_') || key.startsWith('planner-'));
-}
-
-function plannerStorageKeys(storage) {
-  const keys = [];
-  for (let i = 0; i < storage.length; i++) {
-    const key = storage.key(i);
-    if (isPlannerStorageKey(key)) keys.push(key);
-  }
-  return keys.sort();
-}
-
-function createBackup(storage, now = new Date()) {
-  const data = {};
-  plannerStorageKeys(storage).forEach(key => {
-    data[key] = storage.getItem(key);
-  });
-  return { format: BACKUP_FORMAT, version: BACKUP_VERSION, exportedAt: now.toISOString(), data };
-}
-
-function validateBackup(backup) {
-  if (!backup || typeof backup !== 'object' || Array.isArray(backup)) return { ok: false, error: 'Plik nie zawiera kopii zapasowej planera.' };
-  if (backup.format !== BACKUP_FORMAT) return { ok: false, error: 'To nie jest kopia zapasowa Planera żywieniowego.' };
-  if (!Number.isInteger(backup.version) || backup.version > BACKUP_VERSION) return { ok: false, error: 'Nieobsługiwana wersja kopii zapasowej.' };
-  if (!backup.data || typeof backup.data !== 'object' || Array.isArray(backup.data)) return { ok: false, error: 'Kopia zapasowa nie zawiera danych.' };
-  const keys = Object.keys(backup.data);
-  if (keys.some(key => !isPlannerStorageKey(key) || typeof backup.data[key] !== 'string')) {
-    return { ok: false, error: 'Kopia zapasowa zawiera nieprawidłowe dane.' };
-  }
-  return { ok: true, keys };
-}
-
-// Zastępuje wszystkie dane planera danymi z kopii. Zwraca liczbę przywróconych kluczy.
-function restoreBackup(storage, backup) {
-  const validation = validateBackup(backup);
-  if (!validation.ok) throw new Error(validation.error);
-  plannerStorageKeys(storage).forEach(key => storage.removeItem(key));
-  validation.keys.forEach(key => storage.setItem(key, backup.data[key]));
-  return validation.keys.length;
-}
-
-// Eksport i import działają osobno dla bazy przepisów i dla planu. Stare, wspólne kopie mają obie części.
-const RECIPE_BASE_KEY = 'planner_premium_recipes_v1';
-const RECIPE_STORAGE_KEYS = [RECIPE_BASE_KEY, 'planner_premium_deleted_recipes_v1', 'planner_premium_recipes_replaced_v1', 'planner_premium_pdf_scan_v1'];
-
-// Część kopii: 'recipes' - sama baza przepisów, 'plan' - wszystko poza przepisami.
-function backupPart(backup, scope) {
-  const data = Object.fromEntries(Object.entries(backup.data)
-    .filter(([key]) => (scope === 'recipes' ? key === RECIPE_BASE_KEY : !RECIPE_STORAGE_KEYS.includes(key))));
-  return { ...backup, scope, data };
-}
-
-// Przepisy z planu tygodnia (zapisane w nim w całości), których nie ma w bazie.
-function missingPlanRecipes(draft, recipes) {
-  const missing = [];
-  Object.values(draft?.meals || {}).forEach(day => Object.values(day || {}).forEach(meal => {
-    if (!meal?.name || !Array.isArray(meal.ingredients)) return;
-    if (![...recipes, ...missing].some(recipe => sameRecipeName(recipe, meal))) missing.push(meal);
-  }));
-  return missing;
 }
 
 // ---------- Kopiowanie planu ----------
