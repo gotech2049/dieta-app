@@ -4,7 +4,7 @@ const WEIGHT_KEY = 'measurements_weight_v1';
 const CIRCUMFERENCE_KEY = 'measurements_circumference_v1';
 const TRAINING_KEY = 'measurements_training_v1';
 const NOTES_KEY = 'measurements_notes_v1';
-const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height }
+const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, fluids }
 
 // Pomiary z dawnego planera. Tylko do odczytu, oryginał zostaje bez zmian.
 const LEGACY_WEIGHT_KEY = 'planner-weight-entries';
@@ -81,9 +81,11 @@ const MEASUREMENT_ID = /^[a-z]_\w+$/;
 function cleanProfile(profile) {
   const { birthDate } = profile || {};
   const height = Number(profile?.height);
+  const fluids = Number(profile?.fluids);
   const clean = {
     ...(isDay(birthDate) && birthDate >= '1900-01-01' && birthDate <= dayKey(new Date()) ? { birthDate } : {}),
-    ...(height >= 50 && height <= 250 ? { height } : {})
+    ...(height >= 50 && height <= 250 ? { height } : {}),
+    ...(fluids >= 0.1 && fluids <= 10 ? { fluids } : {})
   };
   return Object.keys(clean).length ? clean : null;
 }
@@ -96,6 +98,8 @@ function saveProfile(profile) {
   if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
   else localStorage.removeItem(PROFILE_KEY);
 }
+
+const formatLitres = value => String(value).replace('.', ',');
 
 // Pełne lata w podanym dniu, np. „41 lat”.
 function describeAge(birthDate, today = dayKey(new Date())) {
@@ -535,9 +539,10 @@ let app = {
     const profile = readProfile();
     const parts = [
       profile?.birthDate && `Wiek: ${describeAge(profile.birthDate)}`,
-      profile?.height && `Wzrost: ${formatKg(profile.height)} cm`
+      profile?.height && `Wzrost: ${formatKg(profile.height)} cm`,
+      profile?.fluids && `Płyny: ok. ${formatLitres(profile.fluids)} l dziennie`
     ].filter(Boolean);
-    document.getElementById('profile-info').textContent = parts.join(' · ') || 'Wiek i wzrost: nie podano';
+    document.getElementById('profile-info').textContent = parts.join(' · ') || 'Wiek, wzrost i płyny: nie podano';
     document.getElementById('profile-edit').textContent = parts.length ? 'Zmień' : 'Dodaj';
   },
 
@@ -547,12 +552,14 @@ let app = {
     birth.max = dayKey(new Date());
     birth.value = profile?.birthDate || '';
     document.getElementById('profile-height').value = profile?.height || '';
+    document.getElementById('profile-fluids').value = profile?.fluids || '';
     document.getElementById('profile-dialog').classList.add('open');
   },
 
   saveProfile(event) {
     event.preventDefault();
-    saveProfile(cleanProfile({ birthDate: document.getElementById('profile-birth').value, height: document.getElementById('profile-height').value }));
+    const field = name => document.getElementById(`profile-${name}`).value;
+    saveProfile(cleanProfile({ birthDate: field('birth'), height: field('height'), fluids: field('fluids') }));
     this.renderProfile();
     this.closeDialog('profile-dialog');
     this.showMessage('Zapisano', 'success');
@@ -851,8 +858,9 @@ let app = {
     if (!document.getElementById('dietitian-form').reportValidity()) return;
     const file = this.dietitianFile();
     const name = ['first', 'last'].map(field => document.getElementById(`dietitian-${field}`).value.trim()).filter(Boolean).join(' ');
+    const fluids = readProfile()?.fluids;
     const title = `Pomiary${name ? ` – ${name}` : ''}`;
-    const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${name ? `\n\n${name}` : ''}`;
+    const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${fluids ? ` Piję około ${formatLitres(fluids)} l płynów dziennie.` : ''}${name ? `\n\n${name}` : ''}`;
     if (isPhoneOrTablet(navigator)) {
       try {
         await navigator.share({ files: [file], title, text });
@@ -921,7 +929,7 @@ function cleanMeasurement(kind, item) {
   return fields && { id: item.id, date: item.date, ...fields };
 }
 
-// Wiek i wzrost to w synchronizacji jeden wpis pod stałym kluczem.
+// Wiek, wzrost i płyny to w synchronizacji jeden wpis pod stałym kluczem.
 const PROFILE_ENTRY = 'profile/p_1';
 
 // { weights: [...], ... } -> { 'weights/w_1': wpis }
@@ -992,7 +1000,7 @@ const measurementsSync = {
       const conflicts = [];
       const merged = mergeEntryMaps(base, mine, remote[file], conflicts, choice, {
         hash: syncHash,
-        label: (item, key) => key === PROFILE_ENTRY ? 'Wiek i wzrost' : `${MEASUREMENT_NAMES[key.split('/')[0]]}, ${app.formatDate(item.date)}`
+        label: (item, key) => key === PROFILE_ENTRY ? 'Wiek, wzrost i płyny' : `${MEASUREMENT_NAMES[key.split('/')[0]]}, ${app.formatDate(item.date)}`
       });
       if (!conflicts.length || choice) return { local, merged: { [file]: merged } };
       choice = await askConflicts(conflicts);

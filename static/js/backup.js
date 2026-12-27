@@ -8,7 +8,8 @@ const RECIPES_KEY = 'planner_premium_recipes_v1';
 const RECIPE_ONLY_KEYS = [RECIPES_KEY, 'planner_premium_deleted_recipes_v1', 'planner_premium_recipes_replaced_v1', 'planner_premium_pdf_scan_v1'];
 const LAST_BACKUP_KEY = 'dieta_last_backup_v1'; // poza kopią: dotyczy tej przeglądarki
 const BACKUP_REMINDER_DAYS = 7;
-// Części kopii według początku nazwy klucza. „planner-…” to pomiary z dawnego planera.
+// Części kopii według początku nazwy klucza. „planner-…” to pomiary z dawnego planera,
+// „hydration_…” to dawna aplikacja Płyny (starsze kopie).
 const BACKUP_PARTS = ['planner_premium_', 'measurements_', 'hydration_', 'planner-'];
 
 function backupPartOf(key) {
@@ -31,8 +32,7 @@ function describeData(data) {
     ['Pomiary wagi', 'measurements_weight_v1'],
     ['Pomiary obwodów', 'measurements_circumference_v1'],
     ['Treningi', 'measurements_training_v1'],
-    ['Notatki', 'measurements_notes_v1'],
-    ['Dni z płynami', 'hydration_app_v1']
+    ['Notatki', 'measurements_notes_v1']
   ].map(([label, key]) => ({ label, count: count(key) }));
 }
 
@@ -74,7 +74,7 @@ function parseFullBackup(text, current = {}) {
   }
   const isPlannerFile = backup?.format === PLANNER_FILE_FORMAT;
   if (!isPlannerFile && backup?.format !== FULL_BACKUP_FORMAT) {
-    return { error: 'To nie jest kopia wszystkiego. Plik z pomiarów lub płynów wczytasz przyciskiem Import w tej aplikacji. Nic nie zmieniono.' };
+    return { error: 'To nie jest kopia wszystkiego. Plik z pomiarów wczytasz przyciskiem Import w Pomiarach. Nic nie zmieniono.' };
   }
   if (!(backup.version <= FULL_BACKUP_VERSION)) return { error: 'Ta kopia pochodzi z nowszej wersji aplikacji. Nic nie zmieniono.' };
   let { data } = backup;

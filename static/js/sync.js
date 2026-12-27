@@ -698,7 +698,7 @@ function setupSyncSettings() {
       ? `Połączono z ${config.repo}. ${lastSync ? `Ostatnia synchronizacja: ${new Date(lastSync).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' })}.` : 'Otwórz „Przepisy i plan” oraz „Pomiary”, żeby zacząć.'}`
       : 'Te same przepisy, plan, lista zakupów i pomiary na komputerze, telefonie i iPadzie.';
     document.getElementById('privacy-note').textContent = config
-      ? 'Przepisy, plan i pomiary są też w Twoim prywatnym repozytorium GitHub. Płyny zostają na tym urządzeniu.'
+      ? 'Przepisy, plan i pomiary są też w Twoim prywatnym repozytorium GitHub.'
       : 'Dane zostają w tej przeglądarce i nigdzie nie są wysyłane.';
   };
   form.addEventListener('submit', async event => {
