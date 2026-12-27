@@ -598,7 +598,7 @@ async function syncNow() {
   try {
     const run = () => runSync(config);
     await (navigator.locks ? navigator.locks.request('dieta-sync', run) : run());
-    showSyncStatus(`Zsynchronizowano o ${new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`);
+    showSyncStatus(`Zsynchronizowano ${new Date().toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`);
     return true;
   } catch (error) {
     const known = error instanceof SyncError;
