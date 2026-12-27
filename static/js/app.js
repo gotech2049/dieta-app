@@ -1561,7 +1561,8 @@ function renderMealSelectors(recipes) {
   planOutput.querySelectorAll('select[data-day][data-meal]').forEach(select => {
     previousSelections[`${select.dataset.day}|${select.dataset.meal}`] = select.value;
   });
-  const hiddenMeals = new Set([...planOutput.querySelectorAll('.meal-entry.is-hidden .hide-meal-btn')].map(button => `${button.dataset.day}|${button.dataset.meal}`));
+  // Posiłki są domyślnie zwinięte. Rozwinięte zostają takie po odświeżeniu planu.
+  const openMeals = new Set([...planOutput.querySelectorAll('.meal-entry:not(.is-hidden) .hide-meal-btn')].map(button => `${button.dataset.day}|${button.dataset.meal}`));
   planOutput.innerHTML = DAYS.map(day => {
     const date = getPlannerDayDate(day);
     const formattedDate = date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -1690,7 +1691,7 @@ function renderMealSelectors(recipes) {
     button.addEventListener('click', () => {
       setMealHidden(button, !button.closest('.meal-entry').classList.contains('is-hidden'));
     });
-    if (hiddenMeals.has(`${button.dataset.day}|${button.dataset.meal}`)) setMealHidden(button, true);
+    setMealHidden(button, !openMeals.has(`${button.dataset.day}|${button.dataset.meal}`));
   });
 
   document.querySelectorAll('.hide-day-btn').forEach(button => {
