@@ -1668,6 +1668,42 @@ button:hover {
   margin: 0 0 8px;
 }
 
+.editor-hint {
+  margin: 6px 0 10px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.pdf-issue-link {
+  width: auto;
+  min-width: 0;
+  padding: 4px 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  box-shadow: none;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+}
+
+.pdf-issue-link:hover {
+  transform: none;
+  box-shadow: none;
+  color: #7ef9c6;
+}
+
+.pdf-issue--error,
+.pdf-issue--error .pdf-issue-link {
+  color: #ff9d9d;
+}
+
+.pdf-issue--warning,
+.pdf-issue--warning .pdf-issue-link {
+  color: #ffd28a;
+}
+
 .hub-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1962,7 +1998,7 @@ button:hover {
         </div>
         <div class="hub-tabs" role="tablist" aria-label="Sekcje przepisów">
           <button type="button" role="tab" id="hub-tab-base" data-hub-tab="base" aria-controls="hub-panel-base" aria-selected="true">Baza</button>
-          <button type="button" role="tab" id="hub-tab-editor" data-hub-tab="editor" aria-controls="hub-panel-editor" aria-selected="false">Nowy / edycja</button>
+          <button type="button" role="tab" id="hub-tab-editor" data-hub-tab="editor" aria-controls="hub-panel-editor" aria-selected="false">Nowy przepis</button>
           <button type="button" role="tab" id="hub-tab-import" data-hub-tab="import" aria-controls="hub-panel-import" aria-selected="false">Dodaj z pliku</button>
         </div>
 
@@ -1992,6 +2028,7 @@ button:hover {
           </div>
           <p id="recipe-base-message" class="data-recipe-status hub-summary" aria-live="polite"></p>
           <p id="recipe-list-summary" class="data-recipe-status hub-summary" aria-live="polite"></p>
+          <p class="editor-hint">Kliknij przepis, żeby go zobaczyć, edytować, dodać do planu lub usunąć.</p>
           <ul id="saved-recipe-list" class="recipe-list"></ul>
         </section>
 

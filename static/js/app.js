@@ -246,7 +246,7 @@ function renderRecipeDrawer() {
   }
 
   if (!allRows.length) {
-    list.innerHTML = '<li class="recipe-list-empty">Brak przepisów. Dodaj pierwszy w zakładce „Nowy / edycja” albo wczytaj w zakładce „Dodaj z pliku”.</li>';
+    list.innerHTML = '<li class="recipe-list-empty">Brak przepisów. Dodaj pierwszy w zakładce „Nowy przepis” albo wczytaj w zakładce „Dodaj z pliku”.</li>';
   } else if (!recipeRows.length) {
     list.innerHTML = '<li class="recipe-list-empty">Brak przepisów pasujących do wyszukiwania.</li>';
   } else {
@@ -310,14 +310,27 @@ function addRecipeToPlan(name, day, meal) {
 
 const RECIPE_HUB_TABS = ['base', 'editor', 'import'];
 
+// Formularz jest wspólny, ale należy do zakładki, z której przepis pochodzi:
+// edycja do „Bazy”, przepisy z pliku do „Dodaj z pliku”, a nowy do „Nowy przepis”.
 function selectRecipeHubTab(tab) {
-  const active = RECIPE_HUB_TABS.includes(tab) ? tab : 'base';
+  const owner = { edit: 'base', import: 'import' }[recipeEditor.mode] || 'editor';
+  const active = tab === 'editor' ? owner : RECIPE_HUB_TABS.includes(tab) ? tab : 'base';
   RECIPE_HUB_TABS.forEach(name => {
     const button = document.getElementById(`hub-tab-${name}`);
     button.setAttribute('aria-selected', String(name === active));
     button.tabIndex = name === active ? 0 : -1;
-    document.getElementById(`hub-panel-${name}`).hidden = name !== active;
+    document.getElementById(`hub-panel-${name}`).hidden = name !== (active === owner ? 'editor' : active);
   });
+}
+
+// Przejście kliknięciem w zakładkę. Kończy edycję (pyta, jeśli są niezapisane zmiany), importu nie przerywa.
+function openRecipeHubTab(tab) {
+  if (recipeEditor.mode === 'edit') {
+    if (editorHasUnsavedWork() && !confirm(`Masz niezapisane zmiany w „${recipeEditor.original.name}”. Porzucić je?`)) return;
+    resetRecipeEditor();
+  }
+  if (tab === 'editor' && isEditorImporting()) showPlannerMessage('Najpierw dokończ albo zakończ import przepisów z pliku.');
+  selectRecipeHubTab(tab);
 }
 
 // Otwiera centrum przepisów na wybranej zakładce (z dowolnego miejsca aplikacji).
@@ -2161,14 +2174,14 @@ function setupForm() {
   document.querySelector('.hub-tabs').addEventListener('click', event => {
     const tab = event.target.closest('[data-hub-tab]');
     if (!tab) return;
-    selectRecipeHubTab(tab.dataset.hubTab);
+    openRecipeHubTab(tab.dataset.hubTab);
   });
   document.querySelector('.hub-tabs').addEventListener('keydown', event => {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     const current = RECIPE_HUB_TABS.findIndex(name => document.getElementById(`hub-tab-${name}`).getAttribute('aria-selected') === 'true');
     const next = RECIPE_HUB_TABS[(current + (event.key === 'ArrowRight' ? 1 : RECIPE_HUB_TABS.length - 1)) % RECIPE_HUB_TABS.length];
-    selectRecipeHubTab(next);
-    document.getElementById(`hub-tab-${next}`).focus();
+    openRecipeHubTab(next);
+    document.querySelector('.hub-tabs [aria-selected="true"]').focus();
   });
 
   ['recipe-search', 'recipe-type-filter', 'recipe-sort'].forEach(id => {

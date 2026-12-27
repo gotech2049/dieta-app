@@ -316,7 +316,7 @@ function setupPdfImport() {
   // W trakcie przeglądania importu nowy import nie startuje - jego przepisy czekają w edytorze.
   const importIdle = () => {
     if (!isEditorImporting()) return true;
-    showPlannerMessage('Najpierw dokończ albo zakończ bieżący import - jego przepisy czekają w zakładce „Nowy / edycja”.');
+    showPlannerMessage('Najpierw dokończ albo zakończ bieżący import - jego przepisy czekają w zakładce „Dodaj z pliku”.');
     selectRecipeHubTab('editor');
     return false;
   };

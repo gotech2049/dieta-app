@@ -1,4 +1,4 @@
-// Wspólny edytor przepisów (zakładka „Nowy / edycja” w centrum przepisów) w trzech trybach:
+// Wspólny formularz przepisu w centrum przepisów, w trzech trybach:
 // new - nowy przepis, edit - edycja przepisu z bazy, import - kolejka przepisów z PDF lub JSON.
 // Weryfikacja, przeliczenia i format bazy: recipe-import.js; zapis: app.js (storeRecipe).
 
@@ -13,7 +13,7 @@ function emptyRecipeDraft() {
 }
 
 function newEditorState(overrides = {}) {
-  return { mode: 'new', drafts: [emptyRecipeDraft()], index: 0, added: 0, skipped: 0, saved: [], original: null, source: '', onFinish: null, ...overrides };
+  return { mode: 'new', drafts: [emptyRecipeDraft()], index: 0, added: 0, skipped: 0, saved: [], original: null, snapshot: '', source: '', onFinish: null, ...overrides };
 }
 
 let recipeEditor = newEditorState();
@@ -36,19 +36,26 @@ function openRecipeEditor({ recipe = null } = {}) {
   if (isEditorImporting()) {
     showPlannerMessage('Najpierw dokończ albo zakończ import - jego przepisy czekają w edytorze.');
     showEditorDraft();
+    selectRecipeHubTab('editor');
+    return false;
+  }
+  if (editorHasUnsavedWork() && !confirm('W formularzu jest niezapisany przepis. Porzucić go?')) {
+    selectRecipeHubTab('editor');
     return false;
   }
   recipeEditor = newEditorState(recipe
     ? { mode: 'edit', drafts: [recipeToDraft(recipe)], original: recipe }
     : {});
   showEditorDraft();
+  recipeEditor.snapshot = JSON.stringify(syncEditorDraftFromForm());
+  selectRecipeHubTab('editor');
   document.getElementById('pdf-name').focus();
   return true;
 }
 
-// Niezapisana praca w edytorze: trwająca edycja albo wypełniony nowy przepis.
+// Niezapisana praca w formularzu: zmieniony przepis z bazy albo wypełniony nowy.
 function editorHasUnsavedWork() {
-  if (recipeEditor.mode === 'edit') return true;
+  if (recipeEditor.mode === 'edit') return JSON.stringify(syncEditorDraftFromForm()) !== recipeEditor.snapshot;
   if (recipeEditor.mode !== 'new') return false;
   const draft = syncEditorDraftFromForm();
   return Boolean(cleanImportLine(draft.name) || cleanImportLine(draft.description)
@@ -59,7 +66,7 @@ function editorHasUnsavedWork() {
 // Nie zastępuje trwającego importu ani - bez pytania - niezapisanego przepisu w edytorze.
 function startEditorQueue(drafts, { source = 'PDF', notes = [], onFinish = null } = {}) {
   if (isEditorImporting()) {
-    setPdfImportStatus('Najpierw dokończ albo zakończ bieżący import w zakładce „Nowy / edycja”.');
+    setPdfImportStatus('Najpierw dokończ albo zakończ bieżący import.');
     return false;
   }
   if (editorHasUnsavedWork() && !confirm('W edytorze jest niezapisany przepis. Zastąpić go przepisami z importu?')) {
