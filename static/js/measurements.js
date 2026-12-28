@@ -129,58 +129,147 @@ function circumferenceDifference(entry, earlier) {
 
 const daysBetween = (from, to) => Math.round((parseDay(to) - parseDay(from)) / 86400000);
 
-// Krótki komentarz do wyników. Nie chwali szybkiego chudnięcia i nie ocenia pojedynczego pomiaru.
-// weights i circumferences: od pomiaru początkowego, według dat.
-function progressComment({ weights, circumferences, notes = [], profile, today = dayKey(new Date()) }) {
+// Kilka wersji każdego komentarza. Najczęstsze sytuacje mają ich pięć, a rady zdrowotne celowo po jednej.
+const COMMENTS = {
+  low: () => ['Waga jest poniżej zakresu uznawanego za prawidłowy przy tym wzroście. Zanim będziesz dalej ją obniżać, porozmawiaj z dietetykiem lub lekarzem.'],
+  fast: () => ['Waga spada dość szybko, ponad 1% tygodniowo. Daj o tym znać dietetykowi. Spokojniejsze tempo jest łatwiejsze do utrzymania i lepiej chroni mięśnie.'],
+  first: () => ['Pierwszy pomiar jest zapisany, to dobry początek. Następny za tydzień pokaże kierunek.'],
+  old: ({ days }) => [
+    `Ostatni pomiar jest sprzed ${days} dni. Bez wyrzutów: nowy pokaże, gdzie teraz jesteś.`,
+    `Od ostatniego pomiaru minęło ${days} dni. Wystarczy jeden nowy, żeby wrócić na bieżąco.`,
+    `${days} dni bez pomiaru to nic straconego. Zmierz się, kiedy będzie Ci wygodnie, najlepiej rano.`
+  ],
+  noGoal: () => ['Pojedynczy pomiar to tylko punkt, liczy się kierunek z kilku tygodni. Ustaw cel obok wieku i wzrostu, a komentarz będzie do niego dopasowany.'],
+  steady: () => [
+    'Waga trzyma się blisko początkowej, dokładnie o to chodzi. Małe wahania są normalne.',
+    'Stabilnie. Utrzymanie wagi to też praca, i widać ją w wynikach.',
+    'Wszystko w granicach zwykłych wahań. Obecny sposób jedzenia dobrze Ci służy.'
+  ],
+  drifted: ({ total }) => [
+    `Waga odeszła od początkowej: ${total}. Jeśli utrzyma się tak przez kilka tygodni, omów to z dietetykiem.`,
+    `Od początku: ${total}. To jeszcze nie powód do zmartwień, ale warto wspomnieć o tym dietetykowi.`,
+    `Różnica od początku to ${total}. Sprawdź, czy ostatnio nie zmieniły się posiłki, ruch albo sen.`
+  ],
+  gaining: () => [
+    'Waga rośnie zgodnie z celem. Regularny trening siłowy pomaga, żeby przybywało mięśni.',
+    'Kolejny krok w stronę celu. Zadbaj też o sen, bo wtedy ciało się odbudowuje.',
+    'Masa idzie w górę. Zerkaj też na obwody, one pokażą, gdzie przybywa.'
+  ],
+  notGaining: () => [
+    'Waga na razie nie rośnie. Budowanie masy wymaga czasu. Jeśli potrwa to 3–4 tygodnie, zapytaj dietetyka o jadłospis.',
+    'Bez wzrostu w tym pomiarze. Sprawdź, czy udaje Ci się jeść wszystkie zaplanowane posiłki.',
+    'Masa buduje się powoli i nierówno. Porównuj raczej miesiące niż tygodnie.'
+  ],
+  period: () => [
+    'Waga jest wyższa, ale w tym tygodniu zaznaczona jest miesiączka. Organizm często zatrzymuje wtedy wodę. Porównaj z następnym tygodniem.',
+    'W czasie miesiączki waga często na chwilę rośnie. To zwykle woda, a nie krok wstecz.',
+    'Miesiączka potrafi zamazać wynik. Najlepiej porównać go z tym samym momentem poprzedniego cyklu.'
+  ],
+  hardWeek: () => [
+    'To był trudniejszy tydzień, a choroba, stres i słaby sen potrafią chwilowo podnieść wagę. Zadbaj o odpoczynek, następny pomiar powie więcej.',
+    'Przy tym, co było w tym tygodniu, waga ma prawo być wyższa. Teraz najważniejszy jest spokój i sen.',
+    'Trudne tygodnie się zdarzają i nie przekreślają planu. Wystarczy wrócić do niego małym krokiem.'
+  ],
+  bothDown: () => [
+    'Ubywa i kilogramów, i centymetrów. To, co robisz, działa. Trzymaj ten rytm.',
+    'Waga i obwody zgodnie idą w dół. Tak wygląda konsekwencja w liczbach.',
+    'Podwójny postęp: lżej na wadze i luźniej w ubraniach. Doceń to.',
+    'Kilogramy i centymetry znikają razem. Nie trzeba przyspieszać, to tempo wystarczy.',
+    'Kolejny dobry pomiar. Zastanów się, co w tym tygodniu pomogło najbardziej, i powtórz to.'
+  ],
+  cmDown: () => [
+    'Waga prawie się nie rusza, ale centymetrów ubywa. To też postęp: ciało się zmienia, choć waga tego nie pokazuje.',
+    'Taśma widzi więcej niż waga: obwody są mniejsze. Właśnie dlatego warto je mierzyć.',
+    'Kilogramy stoją, a centymetry nie. Ubrania pewnie już to potwierdzają.',
+    'Waga robi sobie przerwę, sylwetka nie. Obwody dalej spadają.',
+    'Mniej w obwodach przy podobnej wadze to dobry znak, zwłaszcza gdy ćwiczysz.'
+  ],
+  weightDown: () => [
+    'Waga idzie w dół spokojnym krokiem. Takie tempo najłatwiej utrzymać na dłużej.',
+    'Mniej na wadze niż poprzednio. Małe kroki sumują się szybciej, niż się wydaje.',
+    'Kierunek się zgadza. Dalej wystarczy to, co robisz teraz.',
+    'Kolejny spadek na koncie. Zmierz też obwody, żeby zobaczyć pełny obraz.',
+    'Dobra robota. Nie musi być idealnie, ważne, że jest regularnie.'
+  ],
+  upButLower: ({ total }) => [
+    `Ostatnio w górę, ale od początku to nadal ${total}. Jeden pomiar tego nie przekreśla.`,
+    `Małe odbicie na drodze, która prowadzi w dół: od początku ${total}.`,
+    `Spójrz szerzej: od początku ${total}. Pojedynczy tydzień to tylko wahnięcie.`,
+    `Waga lubi zygzaki. Najważniejsze, że od początku jest ${total}.`,
+    `Ten pomiar jest wyższy, a cały wynik nadal dobry: ${total} od początku.`
+  ],
+  up: () => [
+    'Waga jest wyższa niż ostatnio. Dzienne wahania o 1–2 kg to często woda i sól. Jeśli wzrost utrzyma się 3–4 tygodnie, omów to z dietetykiem.',
+    'Tym razem więcej. Zanim wyciągniesz wnioski, poczekaj na kolejny pomiar o tej samej porze.',
+    'Wyższy wynik to informacja, nie ocena. Pomyśl, co było inne w tym tygodniu: posiłki, sen, ruch?',
+    'Waga podskoczyła. Słony posiłek albo późna kolacja potrafią to zrobić na dzień czy dwa.',
+    'Nie każdy tydzień idzie w dół. Wybierz jedną małą rzecz na najbliższe dni i zacznij od niej.'
+  ],
+  cmUp: () => [
+    'Obwody są trochę większe. Przy taśmie łatwo o pół centymetra różnicy na każdym miejscu, więc poczekaj na kolejny pomiar.',
+    'Trochę więcej w obwodach. Sprawdź, czy taśma była w tym samym miejscu i tak samo napięta.',
+    'Większe obwody z jednego pomiaru to jeszcze nie kierunek. Następnym razem zmierz każde miejsce dwa razy.'
+  ],
+  flat: () => [
+    'Postój jest normalną częścią drogi. Rób dalej swoje i mierz się o tej samej porze.',
+    'Bez większych zmian. Czasem ciało potrzebuje chwili, zanim pokaże efekt.',
+    'Wynik podobny jak ostatnio. Utrzymanie tego, co już jest, też się liczy.',
+    'Spokojny tydzień na wadze. Jeśli postój potrwa ponad miesiąc, zapytaj dietetyka, co można zmienić.',
+    'Liczby stoją, ale nawyki zostają. To one zrobią różnicę za kilka tygodni.'
+  ]
+};
+
+// Rozpoznaje sytuację. Nie chwali szybkiego chudnięcia i nie ocenia pojedynczego pomiaru.
+// weights i circumferences: od pomiaru początkowego, według dat. Zwraca { kind, day, values } albo null.
+function progressSituation({ weights, circumferences, notes = [], profile, today = dayKey(new Date()) }) {
+  const tenth = value => value === null ? null : Math.round(value * 10) / 10;
   const [weight, earlierWeight] = [...weights].reverse();
   const [circ, earlierCirc] = [...circumferences].reverse();
-  if (!weight && !circ) return '';
-  const lastDay = [weight?.date, circ?.date].filter(Boolean).sort().pop();
-  const tenth = value => value === null ? null : Math.round(value * 10) / 10;
+  if (!weight && !circ) return null;
+  const day = [weight?.date, circ?.date].filter(Boolean).sort().pop();
   const kg = weight && earlierWeight ? tenth(weight.value - earlierWeight.value) : null;
   const cm = tenth(circumferenceDifference(circ, earlierCirc));
+  const totalKg = weight ? tenth(weight.value - weights[0].value) : 0;
+  const values = { total: describeLoss(totalKg, 'kg'), days: daysBetween(day, today) };
+  const situation = kind => ({ kind, day, values });
   const { goal, height } = profile || {};
 
   // Najpierw zdrowie, niezależnie od celu.
-  if (weight && height && goal !== 'gain' && weight.value / (height / 100) ** 2 < 18.5) {
-    return 'Waga jest poniżej zakresu uznawanego za prawidłowy przy tym wzroście. Zanim będziesz dalej ją obniżać, porozmawiaj z dietetykiem lub lekarzem.';
-  }
+  if (weight && height && goal !== 'gain' && weight.value / (height / 100) ** 2 < 18.5) return situation('low');
   const reference = weight && [...weights].reverse().find(item => daysBetween(item.date, weight.date) >= 14);
   if (reference && daysBetween(reference.date, weight.date) <= 42) {
     const weekly = (weight.value - reference.value) / reference.value / (daysBetween(reference.date, weight.date) / 7);
-    if (weekly < -0.01) return 'Waga spada dość szybko, ponad 1% tygodniowo. Daj o tym znać dietetykowi. Spokojniejsze tempo jest łatwiejsze do utrzymania i lepiej chroni mięśnie.';
+    if (weekly < -0.01) return situation('fast');
   }
-  if (kg === null && cm === null) return 'Pierwszy pomiar jest zapisany, to dobry początek. Następny za tydzień pokaże kierunek.';
-  if (daysBetween(lastDay, today) > 14) return `Ostatni pomiar jest sprzed ${daysBetween(lastDay, today)} dni. Bez wyrzutów: nowy pomiar pokaże, gdzie teraz jesteś.`;
+  if (kg === null && cm === null) return situation('first');
+  if (values.days > 14) return situation('old');
+  if (!goal) return situation('noGoal');
 
   const down = (value, limit) => value !== null && value <= -limit;
   const up = (value, limit) => value !== null && value >= limit;
-  const week = weight && weekOf(weight.date);
-  const tags = new Set(week ? notes.filter(n => n.date >= week.start && n.date <= week.end).flatMap(n => n.tags || []) : []);
-  const totalKg = weight ? tenth(weight.value - weights[0].value) : 0;
+  if (goal === 'maintain') return situation(weight && Math.abs(totalKg) > weights[0].value * 0.02 ? 'drifted' : 'steady');
+  if (goal === 'gain') return situation(up(kg, 0.1) ? 'gaining' : 'notGaining');
 
-  if (!goal) return 'Pojedynczy pomiar to tylko punkt, liczy się kierunek z kilku tygodni. Ustaw cel obok wieku i wzrostu, a komentarz będzie do niego dopasowany.';
-  if (goal === 'maintain') {
-    return weight && Math.abs(totalKg) > weights[0].value * 0.02
-      ? `Waga odeszła od początkowej: ${describeLoss(totalKg, 'kg')}. Jeśli utrzyma się tak przez kilka tygodni, omów to z dietetykiem.`
-      : 'Waga trzyma się blisko początkowej, dokładnie o to chodzi. Małe wahania są normalne.';
-  }
-  if (goal === 'gain') {
-    if (up(kg, 0.1)) return 'Waga rośnie zgodnie z celem. Regularny trening siłowy pomaga, żeby przybywało mięśni.';
-    return 'Waga na razie nie rośnie. Budowanie masy wymaga czasu. Jeśli potrwa to 3–4 tygodnie, zapytaj dietetyka o jadłospis.';
-  }
-  if (up(kg, 0.1) && tags.has('period')) return 'Waga jest wyższa, ale w tym tygodniu zaznaczona jest miesiączka. Organizm często zatrzymuje wtedy wodę. Porównaj z następnym tygodniem.';
-  if (up(kg, 0.1) && (tags.has('illness') || tags.has('stress') || tags.has('sleep'))) return 'To był trudniejszy tydzień, a choroba, stres i słaby sen potrafią chwilowo podnieść wagę. Zadbaj o odpoczynek, następny pomiar powie więcej.';
-  if (down(kg, 0.1) && down(cm, 0.1)) return 'Ubywa i kilogramów, i centymetrów. To, co robisz, działa. Trzymaj ten rytm.';
-  if (!down(kg, 0.3) && down(cm, 1)) return 'Waga prawie się nie rusza, ale centymetrów ubywa. To też postęp: ciało się zmienia, choć waga tego nie pokazuje.';
-  if (down(kg, 0.1)) return 'Waga idzie w dół spokojnym krokiem. Takie tempo najłatwiej utrzymać na dłużej.';
   if (up(kg, 0.1)) {
-    return down(totalKg, 0.1)
-      ? `Ostatnio w górę, ale od początku to nadal ${describeLoss(totalKg, 'kg')}. Jeden pomiar tego nie przekreśla.`
-      : 'Waga jest wyższa niż ostatnio. Dzienne wahania o 1–2 kg to często woda i sól. Jeśli wzrost utrzyma się 3–4 tygodnie, omów to z dietetykiem.';
+    const week = weekOf(weight.date);
+    const tags = new Set(notes.filter(n => n.date >= week.start && n.date <= week.end).flatMap(n => n.tags || []));
+    if (tags.has('period')) return situation('period');
+    if (tags.has('illness') || tags.has('stress') || tags.has('sleep')) return situation('hardWeek');
   }
-  if (kg === null && up(cm, 1)) return 'Obwody są trochę większe. Przy taśmie łatwo o pół centymetra różnicy na każdym miejscu, więc poczekaj na kolejny pomiar.';
-  return 'Postój jest normalną częścią drogi. Rób dalej swoje i mierz się o tej samej porze.';
+  if (down(kg, 0.1) && down(cm, 0.1)) return situation('bothDown');
+  if (!down(kg, 0.3) && down(cm, 1)) return situation('cmDown');
+  if (down(kg, 0.1)) return situation('weightDown');
+  if (up(kg, 0.1)) return situation(down(totalKg, 0.1) ? 'upButLower' : 'up');
+  return situation(kg === null && up(cm, 1) ? 'cmUp' : 'flat');
+}
+
+// Wersja zależy od tygodnia pomiaru: ten sam pomiar ma wszędzie ten sam komentarz, a kolejny tydzień inny.
+function progressComment(data) {
+  const situation = progressSituation(data);
+  if (!situation) return '';
+  const versions = COMMENTS[situation.kind](situation.values);
+  const week = Math.round(parseDay(weekOf(situation.day).start) / (7 * 86400000));
+  return versions[week % versions.length];
 }
 
 let app = {
