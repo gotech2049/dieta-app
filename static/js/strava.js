@@ -92,13 +92,19 @@ const sumOf = (list, field) => list.reduce((total, item) => total + item[field],
 const formatTime = list => formatMinutes(Math.round(sumOf(list, 'seconds') / 60));
 const formatKm = meters => `${(meters / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`;
 
-const STRAVA_CHART_WEEKS = 12;
-// Wielkości na wykresie: suma z listy treningów i jej zapis.
+const STRAVA_CHART_WEEKS = 8; // tyle mieści się z podpisami na telefonie
+// Wielkości na wykresie. show: pełny opis tygodnia, short: liczba nad słupkiem (jednostka jest w tytule).
 const STRAVA_METRICS = {
-  time: { label: 'Czas', value: list => sumOf(list, 'seconds'), show: formatTime },
-  distance: { label: 'Kilometry', value: list => sumOf(list, 'distance'), show: list => formatKm(sumOf(list, 'distance')) },
-  calories: { label: 'Kalorie', value: list => sumOf(list, 'calories'), show: list => formatCalories(list) || 'brak danych' },
-  count: { label: 'Liczba', value: list => list.length, show: list => `${list.length} × trening` }
+  time: {
+    label: 'Czas', title: 'Ile czasu ćwiczyłam w kolejnych tygodniach (godziny:minuty)', value: list => sumOf(list, 'seconds'), show: formatTime,
+    short: seconds => { const minutes = Math.round(seconds / 60); return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`; }
+  },
+  distance: {
+    label: 'Kilometry', title: 'Ile kilometrów zrobiłam w kolejnych tygodniach', value: list => sumOf(list, 'distance'), show: list => formatKm(sumOf(list, 'distance')),
+    short: meters => (meters / 1000).toLocaleString('pl-PL', { maximumFractionDigits: meters < 10000 ? 1 : 0 })
+  },
+  calories: { label: 'Kalorie', title: 'Ile kalorii spaliłam w kolejnych tygodniach', value: list => sumOf(list, 'calories'), show: list => formatCalories(list) || 'brak danych', short: String },
+  count: { label: 'Liczba', title: 'Ile razy ćwiczyłam w kolejnych tygodniach', value: list => list.length, show: list => `${list.length} × trening`, short: String }
 };
 
 // Suma kalorii z informacją, ilu treningom ich brakuje. Pusty tekst = żaden ich nie ma.
@@ -207,16 +213,18 @@ const strava = {
     const metric = STRAVA_METRICS[this.metric];
     document.getElementById('strava-metrics').innerHTML = Object.entries(STRAVA_METRICS).map(([key, { label }]) =>
       `<button type="button" class="chart-filter-btn ${key === this.metric ? 'is-active' : ''}" aria-pressed="${key === this.metric}" data-click="app.showStravaMetric('${key}')">${label}</button>`).join('');
+    document.getElementById('strava-chart-title').textContent = metric.title;
     const values = weeks.map(week => metric.value(week.items));
     const max = Math.max(...values, 1);
     if (this.chosenWeek >= weeks.length) this.chosenWeek = 0;
     const chosen = weeks[this.chosenWeek];
     document.getElementById('strava-readout').innerHTML = `${this.weekTitle(chosen, this.chosenWeek)}: <strong>${chosen.items.length ? metric.show(chosen.items) : 'bez treningu'}</strong>`;
-    // Od najstarszego. Data pod co trzecim słupkiem, licząc od bieżącego tygodnia.
+    // Od najstarszego. Pod słupkiem jest poniedziałek, od którego zaczął się tydzień.
     document.getElementById('strava-chart').innerHTML = weeks.map((week, index) => `
-      <button type="button" data-click="app.chooseStravaWeek('${index}')" aria-pressed="${index === this.chosenWeek}" aria-label="${this.weekTitle(week, index)}: ${week.items.length ? metric.show(week.items) : 'bez treningu'}">
-        <span class="strava-bar" style="height: ${values[index] ? Math.max(3, Math.round(values[index] / max * 100)) : 0}%"></span>
-        ${index % 3 ? '' : `<span class="strava-day">${this.shortDay(week.start)}</span>`}
+      <button type="button" class="${index ? '' : 'is-current'}" data-click="app.chooseStravaWeek('${index}')" aria-pressed="${index === this.chosenWeek}" aria-label="${this.weekTitle(week, index)}: ${week.items.length ? metric.show(week.items) : 'bez treningu'}">
+        <span class="strava-value">${values[index] ? metric.short(values[index]) : '–'}</span>
+        <span class="strava-bar" style="height: ${values[index] ? Math.max(3, Math.round(values[index] / max * 140)) : 0}px"></span>
+        <span class="strava-day">${this.shortDay(week.start)}${index ? '' : '<br />trwa'}</span>
       </button>`).reverse().join('');
   },
 

@@ -726,10 +726,10 @@ textarea {
   margin: 0 0 14px;
 }
 
-/* Wykres tygodni: jeden kolor, wartość klikniętego słupka jest nad wykresem. */
+/* Wykres tygodni: wynik nad słupkiem, poniedziałek pod nim. Bieżący tydzień ma inny kolor i podpis „trwa”. */
 .strava-readout {
   margin: 4px 0 10px;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
 }
 
 #strava-metrics .chart-filter-btn {
@@ -740,52 +740,67 @@ textarea {
 .strava-chart {
   display: flex;
   align-items: flex-end;
-  gap: 6px;
-  border-bottom: 1px solid rgba(142, 203, 255, 0.35);
-  margin-bottom: 26px;
+  gap: 4px;
 }
 
 .strava-chart button {
+  display: flex;
   flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
   width: auto;
   min-width: 0;
-  height: 160px;
+  height: 214px;
   padding: 0;
   border: 0;
-  border-radius: 6px 6px 0 0;
+  border-radius: 6px;
   background: none;
   box-shadow: none;
-  transform: none;
+  color: var(--text);
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
 }
 
 .strava-chart button:hover {
   background: rgba(142, 203, 255, 0.08);
+  box-shadow: none;
+  transform: none;
+}
+
+.strava-chart button[aria-pressed="true"] {
+  background: rgba(142, 203, 255, 0.13);
+}
+
+.strava-value {
+  margin-bottom: 4px;
+  font-size: 0.8rem;
 }
 
 .strava-bar {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: min(28px, 100%);
+  width: min(34px, 76%);
   border-radius: 4px 4px 0 0;
   background: #2f9d90;
-  transform: translateX(-50%);
 }
 
-.strava-chart button[aria-pressed="true"] .strava-bar {
-  background: #52e5d1;
+.strava-chart .is-current .strava-bar {
+  background: #5ab8ff;
 }
 
 .strava-day {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
+  width: 100%;
+  height: 40px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(142, 203, 255, 0.35);
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 400;
-  letter-spacing: 0;
-  text-shadow: none;
-  transform: translateX(-50%);
+  line-height: 1.3;
+}
+
+.strava-chart + .strava-readout {
+  margin: 12px 0 0;
 }
 
 #strava-list .measurement-value,
