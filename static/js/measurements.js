@@ -4,6 +4,7 @@ const WEIGHT_KEY = 'measurements_weight_v1';
 const CIRCUMFERENCE_KEY = 'measurements_circumference_v1';
 const TRAINING_KEY = 'measurements_training_v1';
 const NOTES_KEY = 'measurements_notes_v1';
+const TRAINING_WEEKS_KEY = 'measurements_training_weeks_v1'; // sumy tygodnia dla dietetyka: { id, date: poniedziałek, strength: { count, minutes }, … }
 const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, goal, startDate, sentDate }
 
 // Pomiary z dawnego planera. Tylko do odczytu, oryginał zostaje bez zmian.
@@ -20,6 +21,9 @@ const CIRCUMFERENCE_LABELS = {
 const NOTE_TAGS = { period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'impreza' };
 const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
 const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne' };
+const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport']; // te rodzaje są w tabeli dietetyka
+const REPORT_LIMITS = { count: 50, minutes: 5000 };
+const REPORT_WEEKS = 3; // tyle ostatnich tygodni od razu w oknie „Dla dietetyka”
 const SEND_EVERY_DAYS = 14; // jak w formularzu dietetyka
 const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
 const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa razy”, osobno na każdym urządzeniu
@@ -90,6 +94,16 @@ const MEASUREMENT_CLEANERS = (() => {
     notes: item => {
       const tags = Object.keys(NOTE_TAGS).filter(tag => Array.isArray(item.tags) && item.tags.includes(tag));
       return text(item.text) || tags.length ? { text: text(item.text), ...(tags.length ? { tags } : {}) } : null;
+    },
+    summaries: item => {
+      const fields = {};
+      REPORT_TRAININGS.forEach(type => {
+        const { count, minutes } = item[type] || {};
+        const number = (value, max) => Number.isInteger(value) && value > 0 && value <= max ? value : 0;
+        const clean = { count: number(count, REPORT_LIMITS.count), minutes: number(minutes, REPORT_LIMITS.minutes) };
+        if (clean.count || clean.minutes) fields[type] = clean;
+      });
+      return Object.keys(fields).length && weekOf(item.date).start === item.date ? fields : null;
     }
   };
 })();
@@ -306,6 +320,7 @@ let app = {
   circumferences: [],
   trainings: [],
   notes: [],
+  summaries: [], // treningi w tygodniu, wpisane w oknie „Dla dietetyka”
   currentTab: 'weight',
   editedId: null, // wpis otwarty w oknie do poprawy, null = nowy
   editedNoteId: null,
@@ -331,6 +346,8 @@ let app = {
       message.classList.toggle('hidden', !addMessage.checked);
       if (addMessage.checked) message.focus();
     });
+    document.getElementById('dietitian-weeks').addEventListener('change', event => this.saveReportWeek(event.target.closest('[data-week]')));
+    document.getElementById('dietitian-start').addEventListener('change', () => this.renderReportWeeks());
     window.addEventListener('resize', () => this.drawChart());
     // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
     window.addEventListener('storage', () => {
@@ -365,6 +382,7 @@ let app = {
     this.circumferences = JSON.parse(localStorage.getItem(CIRCUMFERENCE_KEY) || '[]');
     this.trainings = JSON.parse(localStorage.getItem(TRAINING_KEY) || '[]');
     this.notes = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]');
+    this.summaries = JSON.parse(localStorage.getItem(TRAINING_WEEKS_KEY) || '[]');
   },
 
   saveData() {
@@ -372,6 +390,7 @@ let app = {
     localStorage.setItem(CIRCUMFERENCE_KEY, JSON.stringify(this.circumferences));
     localStorage.setItem(TRAINING_KEY, JSON.stringify(this.trainings));
     localStorage.setItem(NOTES_KEY, JSON.stringify(this.notes));
+    localStorage.setItem(TRAINING_WEEKS_KEY, JSON.stringify(this.summaries));
   },
 
   // Jednorazowo dołącza wagę i obwody zapisane kiedyś w planerze.
@@ -1233,6 +1252,7 @@ let app = {
       circumferences: this.circumferences,
       trainings: this.trainings,
       notes: this.notes,
+      summaries: this.summaries,
       profile: readProfile(),
       exportDate: new Date().toISOString()
     };
@@ -1248,7 +1268,71 @@ let app = {
     start.max = dayKey(new Date());
     start.value = this.startDate() || dietFirstDay(this.circumferences, this.weights);
     document.getElementById('dietitian-goal').value = (GOALS[readProfile()?.goal] || '').toUpperCase();
+    this.allReportWeeks = false;
+    this.renderReportWeeks();
     document.getElementById('dietitian-dialog').classList.add('open');
+  },
+
+  // Tygodnie z tabeli dietetyka (pierwszy to tydzień po pomiarze początkowym), od najnowszego.
+  reportWeeks() {
+    const from = document.getElementById('dietitian-start').value;
+    const weeks = [];
+    if (!isDay(from)) return weeks;
+    const first = dietAddDays(weekOf(from).start, 7);
+    for (let day = weekOf(dayKey(new Date())).start; day >= first; day = dietAddDays(day, -7)) weeks.push(day);
+    return weeks;
+  },
+
+  renderReportWeeks() {
+    const weeks = this.reportWeeks();
+    const shown = this.allReportWeeks ? weeks : weeks.slice(0, REPORT_WEEKS);
+    const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
+    document.getElementById('dietitian-weeks').innerHTML = shown.map((week, index) => {
+      const saved = this.summaries.find(item => item.date === week);
+      const current = week === weekOf(dayKey(new Date())).start;
+      const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
+      return `
+        <details data-week="${week}" ${saved ? '' : 'open'}>
+          <summary>${short(week)}–${short(dietAddDays(week, 6))}${current ? ' (ten tydzień)' : ''}<span class="report-state">${saved ? '✓ uzupełniony' : ''}</span></summary>
+          <div class="report-week">
+            <span></span><span>ile razy</span><span>razem minut</span>
+            ${REPORT_TRAININGS.map(type => {
+              const { count, minutes } = weekTraining(type, week, this.trainings, this.summaries);
+              return `<span>${TRAINING_LABELS[type]}</span>${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}`;
+            }).join('')}
+          </div>
+        </details>`;
+    }).join('') || '<p class="field-hint">Pierwszy tydzień w tabeli zaczyna się w poniedziałek po pomiarze początkowym.</p>';
+    const more = document.getElementById('dietitian-more-weeks');
+    more.hidden = weeks.length <= REPORT_WEEKS || this.allReportWeeks;
+    more.textContent = `Pokaż wcześniejsze tygodnie (${weeks.length - REPORT_WEEKS})`;
+  },
+
+  showAllReportWeeks() {
+    this.allReportWeeks = true;
+    this.renderReportWeeks();
+  },
+
+  // Zapisuje się od razu po zmianie pola. Treningów dodanych ręcznie nie da się tu odjąć.
+  saveReportWeek(element) {
+    if (!element) return;
+    const week = element.dataset.week;
+    const added = type => weekTraining(type, week, this.trainings, []).count;
+    const fields = {};
+    element.querySelectorAll('input').forEach(input => {
+      const { type, field } = input.dataset;
+      fields[type] ||= {};
+      if (field === 'count' && input.validity.valid && Number(input.value) < added(type)) input.value = added(type);
+      fields[type][field] = input.validity.valid ? Number(input.value) : 0;
+    });
+    // Sama liczba wynikająca z wpisów ręcznych nie wymaga zapisu.
+    const typed = REPORT_TRAININGS.some(type => fields[type].minutes || fields[type].count > added(type));
+    const entry = typed ? MEASUREMENT_CLEANERS.summaries({ date: week, ...fields }) : null;
+    this.summaries = this.summaries.filter(item => item.date !== week);
+    // Stały identyfikator: ten sam tydzień na dwóch urządzeniach to jeden wpis.
+    if (entry) this.summaries.push({ id: `s_${week.replace(/-/g, '')}`, date: week, ...entry });
+    this.saveData();
+    element.querySelector('.report-state').textContent = entry ? '✓ uzupełniony' : '';
   },
 
   // Tabela w układzie arkusza dietetyka. Imię i nazwisko nie są nigdzie zapisywane.
@@ -1259,6 +1343,7 @@ let app = {
       weights: this.weights,
       trainings: this.trainings,
       notes: this.notes,
+      summaries: this.summaries,
       profile: readProfile(),
       person: { firstName: field('first'), lastName: field('last'), goal: field('goal') },
       start: field('start')
@@ -1349,8 +1434,8 @@ let app = {
 // ---------- Synchronizacja (sync.js) ----------
 
 const MEASUREMENTS_FILE = 'pomiary.json';
-const MEASUREMENT_KEYS = { weights: WEIGHT_KEY, circumferences: CIRCUMFERENCE_KEY, trainings: TRAINING_KEY, notes: NOTES_KEY };
-const MEASUREMENT_NAMES = { weights: 'Waga', circumferences: 'Obwody', trainings: 'Trening', notes: 'Notatka' };
+const MEASUREMENT_KEYS = { weights: WEIGHT_KEY, circumferences: CIRCUMFERENCE_KEY, trainings: TRAINING_KEY, notes: NOTES_KEY, summaries: TRAINING_WEEKS_KEY };
+const MEASUREMENT_NAMES = { weights: 'Waga', circumferences: 'Obwody', trainings: 'Trening', notes: 'Notatka', summaries: 'Treningi w tygodniu' };
 
 function cleanMeasurement(kind, item) {
   const fields = item && MEASUREMENT_ID.test(item.id) && isDay(item.date) ? MEASUREMENT_CLEANERS[kind](item) : null;

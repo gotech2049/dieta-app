@@ -473,6 +473,37 @@ textarea {
   padding: 0;
 }
 
+#dietitian-weeks details {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+#dietitian-weeks summary {
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.report-state {
+  margin-left: 8px;
+  color: #89f0ca;
+  font-size: 0.72rem;
+}
+
+.report-week {
+  display: grid;
+  grid-template-columns: 1fr 74px 84px;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+  font-size: 0.78rem;
+}
+
+.report-week input {
+  padding: 7px 8px;
+}
+
 #dietitian-print {
   display: none;
 }
@@ -547,6 +578,11 @@ textarea {
 .measurement-meta {
   font-size: 0.68rem;
   color: var(--muted);
+}
+
+#strava-list .measurement-value,
+#strava-list .measurement-meta {
+  flex: 1 1 100%;
 }
 
 .measurement-actions {
@@ -1222,6 +1258,15 @@ input[type="date"] {
 
           <div id="training-list" class="measurement-list"></div>
         </div>
+
+        <div id="strava-section" class="section" hidden>
+          <h2>Ze Stravy</h2>
+          <p id="strava-status" class="week-status is-done"></p>
+          <div id="strava-metrics" class="metrics-row"></div>
+          <div id="strava-list" class="measurement-list"></div>
+          <button id="strava-more" type="button" data-click="app.toggleStrava()" style="width: 100%; margin-top: 8px;" hidden></button>
+          <p class="measurement-meta">Podgląd tylko dla Ciebie. Te dane nie trafiają do raportu: liczbę i czas treningów wpisujesz w oknie „Dla dietetyka”.</p>
+        </div>
       </div>
 
       <div id="notes-tab" class="tab-content">
@@ -1390,6 +1435,12 @@ input[type="date"] {
             <input id="dietitian-start" type="date" required />
           </div>
           <div class="input-group">
+            <label>Treningi w tygodniu</label>
+            <p class="field-hint">Treningi dodane przyciskiem „Dodaj trening” są już policzone. Dopisz pozostałe i łączny czas.</p>
+            <div id="dietitian-weeks"></div>
+            <button type="button" id="dietitian-more-weeks" data-click="app.showAllReportWeeks()" hidden></button>
+          </div>
+          <div class="input-group">
             <div class="note-tags"><label><input id="dietitian-add-message" type="checkbox" />Dodaj wiadomość do e-maila</label></div>
             <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="600" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
           </div>
@@ -1449,5 +1500,6 @@ input[type="date"] {
     <script src="static/js/sync.js"></script>
     <script src="static/js/measurements.js"></script>
     <script src="static/js/dietitian-excel.js"></script>
+    <script src="static/js/strava.js"></script>
   </body>
 </html>

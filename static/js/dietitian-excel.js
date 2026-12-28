@@ -32,9 +32,16 @@ const dietAge = (birthDate, today) => Number(today.slice(0, 4)) - Number(birthDa
 // Dzień, od którego domyślnie liczymy tygodnie: pierwszy pomiar.
 const dietFirstDay = (circumferences, weights) => [...circumferences, ...weights].map(item => item.date).sort()[0] || dayKey(new Date());
 
+// Treningi jednego rodzaju w tygodniu: wpisane w oknie „Dla dietetyka”, ale nie mniej niż dodanych w zakładce Treningi.
+function weekTraining(type, monday, trainings, summaries) {
+  const added = trainings.filter(t => t.type === type && isDay(t.date) && dietInWeek(t.date, monday)).length;
+  const { count = 0, minutes = 0 } = summaries.find(item => item.date === monday)?.[type] || {};
+  return { count: Math.max(count, added), minutes };
+}
+
 // Zwraca tabelę komórek: { cells: {'A1': {v, f, s}}, merges, widths, heights, lastCol }.
 // Tydzień 1 to tydzień (od poniedziałku) po tygodniu pomiaru początkowego.
-function buildDietitianSheet({ circumferences = [], weights = [], trainings = [], notes = [], profile = null, person = {}, today = dayKey(new Date()), start }) {
+function buildDietitianSheet({ circumferences = [], weights = [], trainings = [], notes = [], summaries = [], profile = null, person = {}, today = dayKey(new Date()), start }) {
   const fields = Object.keys(CIRCUMFERENCE_LABELS);
   const from = start || dietFirstDay(circumferences, weights);
   const inScope = item => isDay(item.date) && item.date >= from && item.date <= today;
@@ -43,7 +50,7 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   const trs = trainings.filter(inScope);
   const events = notes.filter(n => inScope(n) && n.tags?.length);
   const baseStart = weekOf(from).start;
-  const lastDate = [from, ...[...circ, ...wts, ...trs, ...events].map(item => item.date)].sort().pop();
+  const lastDate = [from, ...[...circ, ...wts, ...trs, ...events, ...summaries.filter(inScope)].map(item => item.date)].sort().pop();
   const weekCount = Math.max(DIET_MIN_WEEKS, dietWeeksBetween(baseStart, weekOf(lastDate).start));
   const lastCol = 4 + weekCount;
   const cells = {};
@@ -175,8 +182,9 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
     const row = 21 + i;
     set(`D${row}`, { v: label, s: DIET_STYLE.text });
     for (let k = 1; k <= weekCount; k++) {
-      const count = trs.filter(t => t.type === type && dietInWeek(t.date, weekStart(k))).length;
-      set(`${L(4 + k)}${row}`, { v: count || '', s: DIET_STYLE.integer });
+      const { count, minutes } = weekTraining(type, weekStart(k), trs, summaries);
+      const text = [count ? `${count} ×` : '', `${minutes} min`].filter(Boolean).join(' / ');
+      set(`${L(4 + k)}${row}`, { v: minutes ? text : count || '', s: DIET_STYLE.integer });
     }
   });
 
