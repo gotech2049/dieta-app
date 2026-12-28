@@ -5,7 +5,7 @@ const WEIGHT_KEY = 'measurements_weight_v1';
 const CIRCUMFERENCE_KEY = 'measurements_circumference_v1';
 const TRAINING_KEY = 'measurements_training_v1';
 const NOTES_KEY = 'measurements_notes_v1';
-const TRAINING_WEEKS_KEY = 'measurements_training_weeks_v1'; // sumy tygodnia dla dietetyka: { id, date: poniedziałek, strength: { count, minutes }, … }
+const TRAINING_WEEKS_KEY = 'measurements_training_weeks_v1'; // sumy tygodnia dla dietetyka: { id, date: poniedziałek, strength: { count, minutes, kind }, … }
 const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, sex, goal, startDate, sentDate }
 
 // Pomiary z dawnego planera. Tylko do odczytu, oryginał zostaje bez zmian.
@@ -29,6 +29,7 @@ const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'inte
 const isWalk = type => type === 'walk'; // spacery są widoczne, ale nie wchodzą do sumy treningów ani do raportu
 const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport']; // te rodzaje są w tabeli dietetyka
 const REPORT_LIMITS = { count: 50, minutes: 5000 };
+const REPORT_KIND_LENGTH = 80; // rodzaj treningu, np. „bieganie, rower”
 const REPORT_WEEKS = 2; // raport idzie co dwa tygodnie, więc tyle tygodni widać od razu, starsze są zwinięte
 const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
 const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa razy”, osobno na każdym urządzeniu
@@ -77,6 +78,15 @@ const weekOf = key => {
   return { start: dayKey(start), end: dayKey(end), week, year: thursday.getFullYear() };
 };
 
+// Starsze wpisy nie mają osobnego pola z czasem, więc czytamy go z opisu: „Bieganie 30 min”, „1 godz. 15 min”, „1,5 h” albo sama liczba. 0 = nie podano.
+function minutesFromText(text) {
+  const number = match => match ? Number(match[1].replace(',', '.')) : 0;
+  const minutes = number(/(\d+(?:[.,]\d+)?)\s*min/i.exec(text)) + 60 * number(/(\d+(?:[.,]\d+)?)\s*(?:godz|h(?![a-ząćęłńóśźż]))/i.exec(text));
+  return Math.min(1440, Math.round(minutes || number(/^\s*(\d+)\s*$/.exec(text))));
+}
+
+const trainingMinutes = item => item.minutes || minutesFromText(item.description);
+
 // Tylko znane pola i typy. Zwraca pola wpisu bez id i daty albo null.
 const MEASUREMENT_CLEANERS = (() => {
   const text = value => typeof value === 'string' ? value : '';
@@ -104,11 +114,14 @@ const MEASUREMENT_CLEANERS = (() => {
     summaries: item => {
       const fields = {};
       REPORT_TRAININGS.forEach(type => {
-        const { count, minutes } = item[type] || {};
+        const { count, minutes, kind } = item[type] || {};
         const number = (value, max) => Number.isInteger(value) && value > 0 && value <= max ? value : 0;
         const clean = { count: number(count, REPORT_LIMITS.count), minutes: number(minutes, REPORT_LIMITS.minutes) };
-        if (clean.count || clean.minutes) fields[type] = clean;
+        const name = text(kind).replace(/\s+/g, ' ').trim().slice(0, REPORT_KIND_LENGTH);
+        if (name) clean.kind = name;
+        if (clean.count || clean.minutes || name) fields[type] = clean;
       });
+      if (!Object.keys(fields).length && item.none === true) fields.none = true; // zaznaczone „bez treningów”
       return Object.keys(fields).length && weekOf(item.date).start === item.date ? fields : null;
     }
   };

@@ -629,20 +629,85 @@ textarea {
 
 .report-weeks {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px 28px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: start;
+  gap: 24px 28px;
 }
 
 .report-week {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 70px 78px;
+  grid-template-columns: minmax(0, 1fr) 88px 88px;
   align-items: center;
   gap: 6px 8px;
   font-size: 0.9rem;
 }
 
 .report-week strong {
+  grid-column: 1 / -1;
   font-weight: 600;
+}
+
+.report-week .report-type {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+}
+
+.report-week input[data-field="kind"] {
+  text-align: left;
+}
+
+.report-week input::placeholder {
+  font-size: 0.74rem;
+  font-style: italic;
+}
+
+.strava-hint {
+  grid-column: 1 / -1;
+  padding-left: 10px;
+  border-left: 2px solid rgba(142, 203, 255, 0.35);
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+#training-reminder {
+  margin-top: 12px;
+}
+
+.strava-hint b {
+  font-weight: 600;
+}
+
+.strava-hint ul,
+.strava-hint p {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-week.is-missing strong {
+  color: #ffb74d;
+}
+
+.report-week .report-none {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  min-height: 32px;
+}
+
+.report-week .report-none input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+}
+
+.report-preview .dialog-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .report-week span {
@@ -716,6 +781,11 @@ textarea {
   color: #89f0ca;
 }
 
+.report-check .is-required {
+  font-weight: 700;
+}
+
+.report-check .is-required .report-mark,
 .report-check .is-missing .report-mark {
   color: #ffb74d;
 }
@@ -766,6 +836,7 @@ textarea {
 :is(#dietitian-print, .report-table) table { border-collapse: collapse; color: #000; }
 :is(#dietitian-print, .report-table) td { border: 1px solid #a6a6a6; padding: 3px 2px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 :is(#dietitian-print, .report-table) td:not([class]) { border: 0; }
+:is(#dietitian-print, .report-table) .diet-12 { white-space: pre-line; }
 :is(#dietitian-print, .report-table) .diet-1 { background: #d9d9d9; font-weight: bold; }
 :is(#dietitian-print, .report-table) .diet-2 { background: #a9d08e; font-weight: bold; }
 :is(#dietitian-print, .report-table) .diet-3 { background: #ffff00; font-weight: bold; }

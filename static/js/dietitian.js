@@ -46,8 +46,8 @@ function weekRanges(numbers, mondays) {
 }
 
 // Co jest w raporcie, a czego brakuje: [{ state, text, target }]. weeks: poniedziałki tygodni tabeli od tygodnia 1.
-// state: ok, missing (warto uzupełnić) albo info (puste pole może być w porządku). target: gdzie to uzupełnić.
-function reportCheck({ start, weeks, weights, circumferences, trainings, summaries, notes, profile, person }) {
+// state: ok, required (bez tego raport nie wyjdzie), missing (warto uzupełnić) albo info (puste pole może być w porządku). target: gdzie to uzupełnić.
+function reportCheck({ start, weeks, weights, circumferences, trainings, summaries, notes, profile, person, today = dayKey(new Date()) }) {
   const items = [];
   const add = (state, text, target) => items.push({ state, text, target });
   const all = [weekOf(start).start, ...weeks];
@@ -84,9 +84,15 @@ function reportCheck({ start, weeks, weights, circumferences, trainings, summari
 
   // Tydzień 0 to w tabeli tylko pomiar początkowy, bez treningów i samopoczucia.
   if (weeks.length) {
-    const noTraining = emptyWeeks(week => week === all[0] || REPORT_TRAININGS.some(type => { const { count, minutes } = weekTraining(type, week, trainings, summaries); return count || minutes; }));
-    if (noTraining.length) add('info', `Treningi: nic nie wpisano ${inWeeks(noTraining)}`, 'weeks');
-    else add('ok', 'Treningi: wpisane w każdym tygodniu');
+    const noTraining = emptyWeeks(week => week === all[0] || hasWeekTraining(week, trainings, summaries) || isWeekWithoutTraining(week, trainings, summaries));
+    // Bieżący tydzień jeszcze trwa, więc nie blokuje wysyłki.
+    const isOver = number => dietAddDays(all[number], 6) < today;
+    const required = noTraining.filter(isOver);
+    if (required.length) items.unshift({ state: 'required', text: `Treningi (obowiązkowe): brak ${inWeeks(required)}`, target: 'weeks' });
+    else if (noTraining.length) add('info', `Treningi: nic jeszcze nie wpisano ${inWeeks(noTraining)}, ten tydzień trwa`, 'weeks');
+    const partial = emptyWeeks(week => week === all[0] || !isTrainingPartial(week, trainings, summaries));
+    if (partial.length) add('missing', `Treningi: brak rodzaju, liczby albo czasu ${inWeeks(partial)}`, 'weeks');
+    if (!noTraining.length && !partial.length) add('ok', 'Treningi: komplet');
     const noEvents = emptyWeeks(week => week === all[0] || notes.some(note => dietInWeek(note.date, week) && noteEvents(note).length));
     if (noEvents.length) add('info', `Samopoczucie: nic nie zaznaczono ${inWeeks(noEvents)}`, 'notes');
     else add('ok', 'Samopoczucie: zaznaczone w każdym tygodniu');
@@ -94,7 +100,23 @@ function reportCheck({ start, weeks, weights, circumferences, trainings, summari
   return items;
 }
 
-const CHECK_MARKS = { ok: ['✓', 'jest'], missing: ['!', 'brakuje'], info: ['–', 'do sprawdzenia'] };
+// Podpowiedź ze Stravy na jeden tydzień: { types: { cardio: { count, minutes, kind, items } }, rest, until }.
+// Tylko na ekran dla właścicielki konta. Zasady Stravy nie pozwalają przekazywać tych danych dalej, dlatego nigdy nie trafiają
+// do wartości pól, zapisu, tabeli ani e-maila. Do raportu idzie to, co właścicielka sama wpisze.
+function stravaWeekHint(copy, week) {
+  const items = mergeStravaDuplicates(copy.activities).filter(item => dietInWeek(item.date, week)).reverse();
+  const types = {};
+  REPORT_TRAININGS.forEach(type => {
+    const some = items.filter(item => item.kind === type);
+    if (some.length) types[type] = { count: some.length, minutes: Math.round(sumOf(some, 'seconds') / 60), kind: uniqueNames(some.map(item => item.name)), items: some };
+  });
+  const fetched = new Date(copy.fetchedAt);
+  return { types, rest: items.filter(item => !types[item.kind]), until: dayKey(fetched) <= dietAddDays(week, 6) ? fetched : null };
+}
+
+const KIND_EXAMPLES = { strength: 'np. całe ciało', cardio: 'np. bieganie', interval: 'np. tabata', sport: 'np. zumba' };
+
+const CHECK_MARKS = { ok: ['✓', 'jest'], required: ['!', 'brakuje, obowiązkowe'], missing: ['!', 'brakuje'], info: ['–', 'do sprawdzenia'] };
 const CHECK_PAGES = ['profile', 'weight', 'circumference', 'notes']; // te rzeczy uzupełnia się w Pomiarach
 
 let app = {
@@ -110,7 +132,7 @@ let app = {
       message.classList.toggle('hidden', !addMessage.checked);
       if (addMessage.checked) message.focus();
     });
-    document.getElementById('dietitian-weeks').addEventListener('change', event => this.saveReportWeek(event.target.closest('[data-week]')));
+    document.getElementById('dietitian-weeks').addEventListener('change', event => this.saveReportWeek(event.target.closest('[data-week]'), event.target));
     document.getElementById('dietitian-start').addEventListener('change', event => {
       event.target.dataset.chosen = 'yes';
       this.renderReportWeeks();
@@ -192,10 +214,12 @@ let app = {
       start: document.getElementById('dietitian-start').value, weeks: this.reportWeeks(), weights: this.weights, circumferences: this.circumferences,
       trainings: this.trainings, summaries: this.summaries, notes: this.notes, profile: readProfile(), person: this.reportPerson()
     });
-    const missing = items.filter(item => item.state === 'missing').length;
+    const blocked = items.some(item => item.state === 'required');
+    const missing = blocked || items.some(item => item.state === 'missing');
     const summary = document.getElementById('report-check-summary');
-    summary.textContent = missing ? 'Czegoś brakuje. Możesz to uzupełnić albo wysłać raport tak, jak jest.' : 'Wszystkie pomiary i dane są w raporcie.';
+    summary.textContent = blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo wysłać raport tak, jak jest.' : 'Wszystkie pomiary i dane są w raporcie.';
     summary.classList.toggle('is-done', !missing);
+    document.querySelectorAll('#report-preview .dialog-actions button:not(.report-back)').forEach(button => { button.disabled = blocked; });
     const action = target => !target ? ''
       : CHECK_PAGES.includes(target) ? `<a href="app-measurements.html#${target}">uzupełnij</a>`
       : `<button type="button" data-click="app.fixInForm('${target}')">uzupełnij</button>`;
@@ -206,7 +230,9 @@ let app = {
 
   fixInForm(target) {
     this.closePreview();
-    const field = target === 'weeks' ? document.querySelector('#dietitian-weeks input') : document.getElementById(`dietitian-${target}`);
+    const week = document.querySelector('#dietitian-weeks .report-week.is-missing') || document.querySelector('#dietitian-weeks .report-week.is-partial') || document.querySelector('#dietitian-weeks .report-week');
+    if (target === 'weeks' && week?.closest('details')) week.closest('details').open = true;
+    const field = target === 'weeks' ? week?.querySelector('input') : document.getElementById(`dietitian-${target}`);
     field?.scrollIntoView({ block: 'center' });
     field?.focus();
   },
@@ -276,42 +302,109 @@ let app = {
   renderReportWeeks() {
     const wasOpen = document.querySelector('#dietitian-weeks details')?.open;
     const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
+    const kindInput = (type, value) => `<input type="text" maxlength="${REPORT_KIND_LENGTH}" autocomplete="off" data-type="${type}" data-field="kind" value="${this.escapeHtml(value).replace(/"/g, '&quot;')}" placeholder="${KIND_EXAMPLES[type]}" aria-label="${TRAINING_LABELS[type]}, rodzaj treningu" />`;
     const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
-    const form = week => `
-      <div class="report-week" data-week="${week}" role="group" aria-label="Tydzień ${short(week)}–${short(dietAddDays(week, 6))}">
-        <strong>${short(week)}–${short(dietAddDays(week, 6))}</strong><span>ile razy</span><span>minuty</span>
-        ${REPORT_TRAININGS.map(type => {
-          const { count, minutes } = weekTraining(type, week, this.trainings, this.summaries);
-          return `<div>${type === 'sport' ? 'zajęcia' : TRAINING_LABELS[type]}</div>${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}`;
-        }).join('')}
-      </div>`;
     const weeks = this.reportWeeks();
+    const form = week => `
+      <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="Tydzień ${short(week)}–${short(dietAddDays(week, 6))}">
+        <strong>Tydzień ${weeks.indexOf(week) + 1} (${short(week)}–${short(dietAddDays(week, 6))})</strong><span>rodzaj treningu</span><span>ile razy</span><span>razem minut</span>
+        ${REPORT_TRAININGS.map(type => {
+          const { count, minutes, kind } = weekTraining(type, week, this.trainings, this.summaries);
+          return `<div class="report-type">${TRAINING_LABELS[type]}</div>${kindInput(type, kind)}${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}<div class="strava-hint" data-hint="${type}" hidden></div>`;
+        }).join('')}
+        <div class="strava-hint" data-hint="rest" hidden></div>
+        <label class="report-none"><input type="checkbox" data-none ${isWeekWithoutTraining(week, this.trainings, this.summaries) ? 'checked' : ''} ${hasWeekTraining(week, this.trainings, []) ? 'disabled' : ''} />bez treningów</label>
+      </div>`;
     const older = weeks.slice(0, -REPORT_WEEKS);
     document.getElementById('dietitian-weeks').innerHTML = weeks.length
       ? `<div class="report-weeks">${weeks.slice(-REPORT_WEEKS).map(form).join('')}</div>
-        ${older.length ? `<details ${wasOpen ? 'open' : ''}><summary>Starsze tygodnie (${older.length})</summary><div class="report-weeks">${older.reverse().map(form).join('')}</div></details>` : ''}`
+        ${older.length ? `<details ${wasOpen ? 'open' : ''}><summary>${this.olderWeeksLabel(older)}</summary><div class="report-weeks">${older.reverse().map(form).join('')}</div></details>` : ''}`
       : '<p>Start pomiarów to tydzień 0. Treningi wpiszesz od tygodnia 1, czyli od najbliższego poniedziałku po starcie.</p>';
+    this.renderStravaHints();
+    this.renderTrainingReminder();
+  },
+
+  // Osobno od pól formularza: szary tekst w pustym polu i lista treningów pod nim. Wartości pól się nie zmieniają.
+  renderStravaHints() {
+    const copy = strava.read();
+    document.getElementById('strava-hint-info').hidden = !copy;
+    const line = item => `<li>${strava.shortDay(item.date)} ${this.escapeHtml(item.name) || 'Trening'}, ${formatTime([item])}</li>`;
+    document.querySelectorAll('#dietitian-weeks .report-week').forEach(element => {
+      const { types, rest, until } = copy ? stravaWeekHint(copy, element.dataset.week) : { types: {}, rest: [], until: null };
+      const show = (name, html) => {
+        const hint = element.querySelector(`[data-hint="${name}"]`);
+        hint.innerHTML = html;
+        hint.hidden = !html;
+      };
+      REPORT_TRAININGS.forEach(type => {
+        const hint = types[type];
+        element.querySelectorAll(`[data-type="${type}"]`).forEach(input => {
+          const { field } = input.dataset;
+          input.placeholder = hint?.[field] ? `Strava: ${hint[field]}` : field === 'kind' ? KIND_EXAMPLES[type] : '';
+        });
+        show(type, hint ? `<b>Strava: ${hint.count} ×, razem ${hint.minutes} min</b><ul>${hint.items.map(line).join('')}</ul>` : '');
+      });
+      show('rest', [
+        rest.length ? `<b>Strava, poza kategoriami dietetyka:</b><ul>${rest.map(item => line(item).replace('</li>', ` (${TRAINING_LABELS[item.kind]})</li>`)).join('')}</ul>` : '',
+        until ? `<p>Dane ze Stravy są do ${until.toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}, późniejszych treningów jeszcze tu nie ma.</p>` : ''
+      ].join(''));
+    });
+  },
+
+  renderTrainingReminder() {
+    const weeks = this.reportWeeks();
+    const missing = weeks.map((week, i) => this.isTrainingMissing(week) ? i + 1 : 0).filter(Boolean);
+    const reminder = document.getElementById('training-reminder');
+    reminder.hidden = !missing.length;
+    reminder.textContent = missing.length ? `Uzupełnij treningi: ${missing.length === 1 ? 'tydzień' : 'tygodnie'} ${weekRanges(missing, [null, ...weeks])}.` : '';
+  },
+
+  olderWeeksLabel(older) {
+    const missing = older.filter(week => this.isTrainingMissing(week)).length;
+    return `Starsze tygodnie (${older.length}${missing ? `, do uzupełnienia: ${missing}` : ''})`;
+  },
+
+  isTrainingMissing(week) {
+    return !hasWeekTraining(week, this.trainings, this.summaries) && !isWeekWithoutTraining(week, this.trainings, this.summaries) && dietAddDays(week, 6) < dayKey(new Date());
+  },
+
+  isPartial(week) {
+    return isTrainingPartial(week, this.trainings, this.summaries);
   },
 
   // Zapisuje się od razu po zmianie pola. Treningów dodanych ręcznie nie da się tu odjąć.
-  saveReportWeek(element) {
+  // „Bez treningów” i liczby wykluczają się: liczy się to, co zmieniono ostatnio.
+  saveReportWeek(element, changed) {
     if (!element) return;
     const week = element.dataset.week;
-    const added = type => weekTraining(type, week, this.trainings, []).count;
+    const none = element.querySelector('[data-none]');
+    if (changed === none && none.checked) element.querySelectorAll('[data-type]').forEach(input => { input.value = ''; });
+    // Zapisujemy tylko to, czego nie wiadomo z wpisów ręcznych.
     const fields = {};
-    element.querySelectorAll('input').forEach(input => {
+    element.querySelectorAll('[data-type]').forEach(input => {
       const { type, field } = input.dataset;
+      const added = weekTraining(type, week, this.trainings, [])[field];
       fields[type] ||= {};
-      if (field === 'count' && input.validity.valid && Number(input.value) < added(type)) input.value = added(type);
-      fields[type][field] = input.validity.valid ? Number(input.value) : 0;
+      if (field === 'kind') {
+        input.value = input.value.trim() || added;
+        fields[type].kind = input.value === added ? '' : input.value;
+        return;
+      }
+      if (input.validity.valid && Number(input.value) < added) input.value = added;
+      fields[type][field] = input.validity.valid && Number(input.value) > added ? Number(input.value) : 0;
     });
-    // Sama liczba wynikająca z wpisów ręcznych nie wymaga zapisu.
-    const typed = REPORT_TRAININGS.some(type => fields[type].minutes || fields[type].count > added(type));
-    const entry = typed ? MEASUREMENT_CLEANERS.summaries({ date: week, ...fields }) : null;
+    const typed = REPORT_TRAININGS.some(type => fields[type].count || fields[type].minutes || fields[type].kind);
+    if (typed) none.checked = false;
+    const entry = typed || none.checked ? MEASUREMENT_CLEANERS.summaries({ date: week, ...fields, none: none.checked }) : null;
     this.summaries = this.summaries.filter(item => item.date !== week);
     // Stały identyfikator: ten sam tydzień na dwóch urządzeniach to jeden wpis.
     if (entry) this.summaries.push({ id: `s_${week.replace(/-/g, '')}`, date: week, ...entry });
     this.saveData();
+    element.classList.toggle('is-missing', this.isTrainingMissing(week));
+    element.classList.toggle('is-partial', this.isPartial(week));
+    this.renderTrainingReminder();
+    const summary = document.querySelector('#dietitian-weeks summary');
+    if (summary) summary.textContent = this.olderWeeksLabel(this.reportWeeks().slice(0, -REPORT_WEEKS));
   },
 
   reportPerson() {

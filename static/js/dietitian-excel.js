@@ -32,12 +32,35 @@ const dietAge = (birthDate, today) => Number(today.slice(0, 4)) - Number(birthDa
 // Dzień, od którego domyślnie liczymy tygodnie: pierwszy pomiar.
 const dietFirstDay = (circumferences, weights) => [...circumferences, ...weights].map(item => item.date).sort()[0] || dayKey(new Date());
 
-// Treningi jednego rodzaju w tygodniu: wpisane w module „Dla dietetyka”, ale nie mniej niż dodanych ręcznie w module Treningi.
+// Treningi jednej kategorii w tygodniu: wpisane w module „Dla dietetyka”, ale nie mniej niż dodanych ręcznie w module Treningi.
+// kind to rodzaj, np. „bieganie, rower”: wpisany albo z opisów treningów dodanych ręcznie.
 function weekTraining(type, monday, trainings, summaries) {
-  const added = trainings.filter(t => t.type === type && isDay(t.date) && dietInWeek(t.date, monday)).length;
-  const { count = 0, minutes = 0 } = summaries.find(item => item.date === monday)?.[type] || {};
-  return { count: Math.max(count, added), minutes };
+  const added = trainings.filter(t => t.type === type && isDay(t.date) && dietInWeek(t.date, monday));
+  const { count = 0, minutes = 0, kind = '' } = summaries.find(item => item.date === monday)?.[type] || {};
+  return {
+    count: Math.max(count, added.length),
+    minutes: Math.max(minutes, added.reduce((sum, item) => sum + trainingMinutes(item), 0)),
+    kind: kind || uniqueNames(added.map(item => item.description || ''))
+  };
 }
+
+// Nazwy bez powtórzeń, po przecinku.
+const uniqueNames = names => [...new Map(names.map(name => name.replace(/\s+/g, ' ').trim()).filter(Boolean).map(name => [name.toLowerCase(), name])).values()]
+  .join(', ').slice(0, REPORT_KIND_LENGTH);
+
+// W którejś kategorii podano tylko część z trzech rzeczy: rodzaj, ile razy, czas.
+const isTrainingPartial = (monday, trainings, summaries) => REPORT_TRAININGS.some(type => {
+  const { count, minutes, kind } = weekTraining(type, monday, trainings, summaries);
+  const given = [count, minutes, kind].filter(Boolean).length;
+  return given > 0 && given < 3;
+});
+
+// Treningi z tygodnia są podane: wpisane, dodane ręcznie albo zaznaczone „bez treningów”.
+const hasWeekTraining = (monday, trainings, summaries) => REPORT_TRAININGS.some(type => {
+  const { count, minutes } = weekTraining(type, monday, trainings, summaries);
+  return count || minutes;
+});
+const isWeekWithoutTraining = (monday, trainings, summaries) => !hasWeekTraining(monday, trainings, summaries) && summaries.some(item => item.date === monday && item.none);
 
 // Zwraca tabelę komórek: { cells: {'A1': {v, f, s}}, merges, widths, heights, lastCol }.
 // Tydzień pomiaru początkowego to tydzień 0, a następny (od poniedziałku) to tydzień 1.
@@ -178,13 +201,16 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   set('A21', { v: 'ILOŚĆ I RODZAJ TRENINGU W DANYM TYGODNIU', s: DIET_STYLE.orange });
   ['A22', 'A23', 'A24'].forEach(ref => set(ref, { s: DIET_STYLE.orange }));
   merges.push('A21:A24');
+  const heights = { 1: 22, 2: 22, 3: 30, 4: 30, 20: 62, 25: 30 };
   DIET_TRAININGS.forEach(([type, label], i) => {
     const row = 21 + i;
     set(`B${row}`, { v: label, s: DIET_STYLE.text });
     for (let k = 1; k <= weekCount; k++) {
-      const { count, minutes } = weekTraining(type, weekStart(k), trs, summaries);
-      const text = [count ? `${count} ×` : '', `${minutes} min`].filter(Boolean).join(' / ');
-      set(`${L(2 + k)}${row}`, { v: minutes ? text : count || '', s: DIET_STYLE.integer });
+      const { count, minutes, kind } = weekTraining(type, weekStart(k), trs, summaries);
+      const text = [kind, [count ? `${count} ×` : '', minutes ? `${minutes} min` : ''].filter(Boolean).join(' / ')].filter(Boolean).join('\n');
+      // Excel sam nie podwyższy wiersza, a w kolumnie mieści się około 11 znaków w linii.
+      if (kind) heights[row] = Math.max(heights[row] || 0, 15 * (Math.ceil(kind.length / 11) + 1));
+      set(`${L(2 + k)}${row}`, { v: minutes || kind ? text : count || (isWeekWithoutTraining(weekStart(k), trs, summaries) ? 0 : ''), s: DIET_STYLE.integer });
     }
   });
 
@@ -193,7 +219,7 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
 
   const widths = { 1: 23.66, 2: 26.33 };
   for (let col = 3; col <= lastCol; col++) widths[col] = 14.11;
-  return { cells, merges, widths, heights: { 1: 22, 2: 22, 3: 30, 4: 30, 20: 62, 25: 30 }, lastCol };
+  return { cells, merges, widths, heights, lastCol };
 }
 
 // ---------- Tabela do druku i PDF ----------
@@ -349,7 +375,7 @@ const DIET_STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="1" fontId="0" fillId="5" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="1" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
 </cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
 </styleSheet>`;

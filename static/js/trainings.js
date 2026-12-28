@@ -2,15 +2,6 @@
 
 const DAILY_MINUTES = 30;
 
-// Starsze wpisy nie mają osobnego pola z czasem, więc czytamy go z opisu: „Bieganie 30 min”, „1 godz. 15 min”, „1,5 h” albo sama liczba. 0 = nie podano.
-function minutesFromText(text) {
-  const number = match => match ? Number(match[1].replace(',', '.')) : 0;
-  const minutes = number(/(\d+(?:[.,]\d+)?)\s*min/i.exec(text)) + 60 * number(/(\d+(?:[.,]\d+)?)\s*(?:godz|h(?![a-ząćęłńóśźż]))/i.exec(text));
-  return Math.min(1440, Math.round(minutes || number(/^\s*(\d+)\s*$/.exec(text))));
-}
-
-const trainingMinutes = item => item.minutes || minutesFromText(item.description);
-
 // Alert, gdy dzisiaj jest mniej niż 30 minut ruchu, razem ze spacerami. Pusty tekst = wystarczy albo nie ma skąd wiedzieć.
 // copy: kopia ze Stravy albo null. Automat pobiera ją dwa razy dziennie, więc alert mówi, z kiedy są dane.
 function activityAlert({ trainings, copy, today = dayKey(new Date()) }) {

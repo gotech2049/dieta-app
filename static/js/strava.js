@@ -1,7 +1,7 @@
 // Treningi ze Stravy: podgląd na stronie „Treningi” i kalorie w Pomiarach (calories.js). Pobiera je automat w prywatnym repozytorium (tools/strava),
 // a tutaj czytamy gotowy plik z gałęzi „strava”.
 // Zasady Stravy: kopia najwyżej 7 dni i tylko dla właścicielki konta. Dlatego te treningi mają własny klucz,
-// spoza kopii danych (backup.js), i nie łączą się z wpisami ręcznymi ani z tabelą dla dietetyka.
+// spoza kopii danych (backup.js), i nie łączą się z wpisami ręcznymi ani z tabelą dla dietetyka. W module „Dla dietetyka” są tylko podpowiedzią na ekranie.
 
 const STRAVA_KEY = 'dieta_strava_v1'; // { fetchedAt, activities }
 const STRAVA_MAX_AGE = 7 * 86400000;
@@ -177,6 +177,7 @@ const strava = {
   },
 
   render() {
+    if (app.renderStravaHints) return app.renderStravaHints(); // podpowiedzi w „Dla dietetyka”
     if (!document.getElementById('strava-section')) return app.renderCalories(); // zakładka „Kalorie” w Pomiarach
     app.renderActivityAlert(); // trainings.js
     const data = this.read();
