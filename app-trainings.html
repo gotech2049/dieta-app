@@ -29,9 +29,6 @@
           <h1><img class="title-icon" src="static/icon-trainings.svg" alt="" width="34" height="34" />Treningi i aktywność</h1>
           <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="app-settings.html#synchronizacja">Połącz</a></span>
         </div>
-        <div class="header-actions">
-          <button class="primary" data-click="app.showTrainingDialog()">+ Dodaj trening</button>
-        </div>
       </header>
 
       <div id="message" class="message info hidden"></div>
@@ -68,7 +65,10 @@
       </div>
 
       <div class="section">
-        <h2>Dodane ręcznie</h2>
+        <div class="period-nav">
+          <h2>Dodane ręcznie</h2>
+          <button type="button" class="arrow-btn" data-click="app.showTrainingDialog()">+ Dodaj ręcznie</button>
+        </div>
         <p id="training-hint" class="field-hint">Treningi, których nie ma w Stravie. Trafiają do raportu dla dietetyka.</p>
         <div id="training-metrics" class="metrics-row"></div>
         <div id="training-list" class="measurement-list"></div>
@@ -123,6 +123,7 @@
     </div>
 
     <script src="static/js/sync.js"></script>
+    <script src="static/js/activity.js"></script>
     <script src="static/js/measurements-data.js"></script>
     <script src="static/js/trainings.js"></script>
     <script src="static/js/strava.js"></script>

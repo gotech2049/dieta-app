@@ -33,6 +33,8 @@
 
       <a id="back-to-report" class="week-status back-to-report" href="app-dietitian.html" hidden>← Wróć do sprawdzania raportu dla dietetyka</a>
 
+      <p id="measure-reminder" class="week-status send-reminder" role="status" hidden></p>
+
       <div id="message" class="message info hidden"></div>
 
       <p id="progress-comment" class="week-status is-done progress-comment" hidden></p>
@@ -153,13 +155,14 @@
           <div class="input-group">
             <label for="note-date">Tydzień</label>
             <select id="note-date"></select>
+            <p id="note-existing" class="field-hint" hidden>Ten tydzień ma już wpis, zapis go uzupełni. Aby go zmienić, kliknij przy nim „popraw”.</p>
           </div>
           <div class="input-group">
             <label for="note-text">Jak się czujesz i jak oceniasz ten czas?</label>
             <textarea id="note-text" placeholder="np. Czuję się lepiej, więcej energii, buty są luźniejsze..."></textarea>
           </div>
           <div class="input-group">
-            <div id="note-week" class="note-week"></div>
+            <div id="note-week" class="note-week">Co wystąpiło w tym tygodniu?</div>
             <div id="note-tags" class="note-tags" role="group" aria-labelledby="note-week"></div>
             <input id="note-other" class="note-other hidden" type="text" maxlength="40" autocomplete="off" placeholder="np. wyjazd" aria-label="Inne: co wystąpiło" />
             <p class="field-hint">Tydzień bez pomiarów zaznaczysz w oknie nowego pomiaru.</p>
@@ -317,6 +320,7 @@
     <script src="static/js/sync.js"></script>
     <script src="static/js/core.js"></script>
     <script src="static/js/substitutes.js"></script>
+    <script src="static/js/activity.js"></script>
     <script src="static/js/measurements-data.js"></script>
     <script src="static/js/send-reminder.js"></script>
     <script src="static/js/measurements.js"></script>

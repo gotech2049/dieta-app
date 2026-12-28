@@ -821,6 +821,7 @@ function showWeekPlan(draft) {
   weeklyPlanReady = true;
   buildPlanAndShoppingList();
   renderWeekView();
+  renderReminders();
 }
 
 function switchPlannerWeek(week) {
@@ -1043,6 +1044,7 @@ function saveCurrentWeeklyPlan(recipes) {
   // savedAt = ostatnia prawdziwa zmiana planu, a nie samo otwarcie strony. Po niej synchronizacja poznaje nowszą wersję.
   if (previous?.savedAt && previous.weekId === snapshot.weekId && weekPlanContent(previous) === weekPlanContent(snapshot)) snapshot.savedAt = previous.savedAt;
   localStorage.setItem(key, JSON.stringify(snapshot));
+  renderReminders(); // send-reminder.js
 }
 
 function restoreWeeklyPlanSelections(draft) {

@@ -111,6 +111,8 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
 
   // Daty i obwody
   const weekStart = k => dietAddDays(baseStart, 7 * k);
+  // Zaznaczony „Brak pomiarów”: w tabeli widać to wprost, zamiast pustych pól. Wzory pomijają tekst.
+  const isAway = k => isUnmeasuredWeek(weekStart(k), events, [...circ, ...wts]);
   set('A5', { v: 'DATA POMIARU', s: DIET_STYLE.yellow });
   set('B5', { v: circ[0] ? dietSerial(circ[0].date) : '', s: DIET_STYLE.date });
   const numbers = {}; // numbers[col][row] = wartość liczbowa, do wyliczenia wzorów
@@ -130,12 +132,12 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
       const start = weekStart(k);
       const entry = circ.filter(c => c[field] && dietInWeek(c.date, start)).at(-1);
       if (entry) setNumber(2 + k, row, entry[field]);
-      else set(`${L(2 + k)}${row}`, { s: DIET_STYLE.blue });
+      else set(`${L(2 + k)}${row}`, { ...(isAway(k) ? { v: '–' } : {}), s: DIET_STYLE.blue });
     }
   });
   for (let k = 1; k <= weekCount; k++) {
     const entry = lastInWeek(circ, weekStart(k));
-    set(`${L(2 + k)}5`, { v: entry ? dietSerial(entry.date) : '', s: DIET_STYLE.date });
+    set(`${L(2 + k)}5`, { v: entry ? dietSerial(entry.date) : isAway(k) ? NOTE_TAGS.nomeasure : '', s: DIET_STYLE.date });
   }
 
   // Wyliczenia jak w oryginalnym arkuszu (tydzień minus poprzedni, tydzień minus początek), ale liczą się tylko obwody
@@ -170,7 +172,7 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
     const col = 2 + k;
     const entry = lastInWeek(wts, weekStart(k));
     if (entry) numbers[col] = { ...numbers[col], 16: entry.value };
-    set(`${L(col)}16`, { v: entry ? entry.value : '', s: DIET_STYLE.blue });
+    set(`${L(col)}16`, { v: entry ? entry.value : isAway(k) ? NOTE_TAGS.nomeasure : '', s: DIET_STYLE.blue });
     set(`${L(col)}17`, { s: DIET_STYLE.blue });
   }
   set('A18', { v: 'TYGODNIOWY UBYTEK WAGI [KG]', s: DIET_STYLE.yellow });
@@ -208,11 +210,16 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
     const row = 21 + i;
     set(`B${row}`, { v: label, s: DIET_STYLE.text });
     for (let k = 1; k <= weekCount; k++) {
+      if (isWeekWithoutTraining(weekStart(k), trs, summaries)) { // jedno pole na całą kolumnę treningów
+        set(`${L(2 + k)}${row}`, { ...(i ? {} : { v: 'bez treningów' }), s: DIET_STYLE.text });
+        if (!i) merges.push(`${L(2 + k)}21:${L(2 + k)}${20 + DIET_TRAININGS.length}`);
+        continue;
+      }
       const { count, minutes, kind } = weekTraining(type, weekStart(k), trs, summaries);
       const text = [kind, [count ? `${count} ×` : '', minutes ? `${minutes} min` : ''].filter(Boolean).join(' / ')].filter(Boolean).join('\n');
       // Excel sam nie podwyższy wiersza, a w kolumnie mieści się około 11 znaków w linii.
       if (kind) heights[row] = Math.max(heights[row] || 0, 15 * (Math.ceil(kind.length / 11) + 1));
-      set(`${L(2 + k)}${row}`, { v: minutes || kind ? text : count || (isWeekWithoutTraining(weekStart(k), trs, summaries) ? 0 : ''), s: DIET_STYLE.integer });
+      set(`${L(2 + k)}${row}`, { v: minutes || kind ? text : count || '', s: DIET_STYLE.integer });
     }
   });
 

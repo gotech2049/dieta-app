@@ -31,7 +31,6 @@ const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport', 'other']; /
 const reportCategory = type => REPORT_TRAININGS.includes(type) ? type : 'other'; // elastyczność to w raporcie „Inne”
 const REPORT_LIMITS = { count: 50, minutes: 5000 };
 const REPORT_KIND_LENGTH = 80; // jaki to był trening, np. „bieganie, rower”
-const REPORT_WEEKS = 2; // raport idzie co dwa tygodnie, więc tyle tygodni widać naraz, starsze są pod strzałką
 const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
 const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa razy”, osobno na każdym urządzeniu
 const READING_LIMIT = 1; // cm: przy większej różnicy potrzebny jest trzeci pomiar
@@ -39,10 +38,6 @@ const CHART_SERIES = { weight: 'Waga', ...CIRCUMFERENCE_LABELS };
 const seriesUnit = series => series === 'weight' ? 'kg' : 'cm';
 const CHART_RANGE_MONTHS = { month: 1, quarter: 3, year: 12 };
 
-// Data lokalna. toISOString() liczy w UTC, więc po północy dawałoby poprzedni dzień.
-const dayKey = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
-const parseDay = key => new Date(key + 'T00:00:00');
-const isDay = value => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parseDay(value).getTime());
 const byDate = list => [...list].sort((a, b) => a.date.localeCompare(b.date));
 const formatKg = value => String(Math.round(value * 10) / 10).replace('.', ',');
 // Różnica ze znakiem, np. „−0,8”. Pusty tekst = bez zmian.
@@ -79,19 +74,37 @@ const weekOf = key => {
   return { start: dayKey(start), end: dayKey(end), week, year: thursday.getFullYear() };
 };
 
-// Starsze wpisy nie mają osobnego pola z czasem, więc czytamy go z opisu: „Bieganie 30 min”, „1 godz. 15 min”, „1,5 h” albo sama liczba. 0 = nie podano.
-function minutesFromText(text) {
-  const number = match => match ? Number(match[1].replace(',', '.')) : 0;
-  const minutes = number(/(\d+(?:[.,]\d+)?)\s*min/i.exec(text)) + 60 * number(/(\d+(?:[.,]\d+)?)\s*(?:godz|h(?![a-ząćęłńóśźż]))/i.exec(text));
-  return Math.min(1440, Math.round(minutes || number(/^\s*(\d+)\s*$/.exec(text))));
-}
-
-const trainingMinutes = item => item.minutes || minutesFromText(item.description);
-
 // Tydzień z zaznaczonym „Brak pomiarów”. Jeśli jednak jest w nim pomiar, liczy się pomiar.
 const isInWeek = (item, monday) => isDay(item.date) && weekOf(item.date).start === monday;
 const isUnmeasuredWeek = (monday, notes, measurements) => notes.some(note => note.tags?.includes('nomeasure') && isInWeek(note, monday))
   && !measurements.some(item => isInWeek(item, monday));
+
+// Dopisuje do wpisu samopoczucia drugi z tego samego tygodnia. Nic nie ginie i nic się nie powtarza.
+function joinNotes(note, extra) {
+  const lines = [note.text, extra.text].map(text => (text || '').trim());
+  let other = note.other || '';
+  if (extra.other && !other.split(', ').includes(extra.other)) {
+    const both = [other, extra.other].filter(Boolean).join(', ');
+    if (both.length <= NOTE_OTHER_LENGTH) other = both;
+    else lines.push(extra.other); // nie mieści się w „Inne”, więc trafia do tekstu
+  }
+  const text = lines.reduce((all, line) => !line || all.includes(line) ? all : all ? `${all}\n${line}` : line, '');
+  const tags = Object.keys(NOTE_TAGS).filter(tag => note.tags?.includes(tag) || extra.tags?.includes(tag));
+  return Object.assign(note, { text, tags, other });
+}
+
+// Jeden wpis samopoczucia na tydzień. Zostaje najstarszy, więc każde urządzenie łączy tak samo.
+function oneNotePerWeek(notes) {
+  const weeks = new Map();
+  const byAge = [...notes].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const extra = new Set(byAge.filter(note => {
+    if (!isDay(note.date)) return false;
+    const week = weekOf(note.date).start;
+    if (!weeks.has(week)) return !weeks.set(week, note);
+    return joinNotes(weeks.get(week), note);
+  }));
+  return notes.filter(note => !extra.has(note));
+}
 
 // Tylko znane pola i typy. Zwraca pola wpisu bez id i daty albo null.
 const MEASUREMENT_CLEANERS = (() => {
@@ -172,7 +185,7 @@ const sharedActions = {
     this.weights = JSON.parse(localStorage.getItem(WEIGHT_KEY) || '[]');
     this.circumferences = JSON.parse(localStorage.getItem(CIRCUMFERENCE_KEY) || '[]');
     this.trainings = JSON.parse(localStorage.getItem(TRAINING_KEY) || '[]').map(item => ({ ...item, type: trainingType(item.type) }));
-    this.notes = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]');
+    this.notes = oneNotePerWeek(JSON.parse(localStorage.getItem(NOTES_KEY) || '[]'));
     this.summaries = JSON.parse(localStorage.getItem(TRAINING_WEEKS_KEY) || '[]');
   },
 

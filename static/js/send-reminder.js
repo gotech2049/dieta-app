@@ -1,8 +1,10 @@
-// Przypomnienia: o pomiarze co tydzień, o treningach z zakończonych tygodni i o wysłaniu pomiarów dietetykowi co dwa tygodnie.
+// Przypomnienia: o planie posiłków, dzisiejszym ruchu, pomiarze co tydzień, treningach z zakończonych tygodni i wysłaniu pomiarów co dwa tygodnie.
+// Każde ma jedno miejsce: na stronie głównej i na górze swojego modułu.
 // Czyta dane prosto z pamięci przeglądarki, żeby strona główna nie musiała wczytywać całych Pomiarów.
 
 const SEND_EVERY_DAYS = 14; // jak w formularzu dietetyka
 const MEASURE_EVERY_DAYS = 7;
+const ACTIVITY_FROM_HOUR = 14; // rano „0 z 30 minut” nic nie wnosi
 
 const isReminderDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
 const reminderDate = date => new Date(`${date}T00:00:00`).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -75,12 +77,59 @@ function trainingReminder(now = new Date()) {
   return `Uzupełnij treningi dla dietetyka: ${missing.length === 1 ? last : `brakuje tygodni: ${missing.length}, ostatni to ${last}`}.`;
 }
 
-// Kafelki na stronie głównej. pageshow działa też po powrocie strzałką „wstecz”.
-window.addEventListener('pageshow', () => {
-  [['measure-reminder-tile', measureReminder], ['training-reminder-tile', trainingReminder], ['send-reminder-tile', sendReminder]].forEach(([id, reminder]) => {
-    const tile = document.getElementById(id);
-    if (!tile) return;
-    tile.textContent = reminder();
-    tile.hidden = !tile.textContent;
+// Tekst o planie posiłków albo pusty. Od poniedziałku do piątku o bieżącym tygodniu, w weekend o następnym.
+// Gdy planera na tym urządzeniu nigdy nie otwarto, nie ma o czym przypominać.
+function planReminder(now = new Date()) {
+  if (!localStorage.getItem('planner_premium_active_week_v1')) return '';
+  const isWeekend = [0, 6].includes(now.getDay());
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7 + (isWeekend ? 7 : 0));
+  const start = [monday.getFullYear(), String(monday.getMonth() + 1).padStart(2, '0'), String(monday.getDate()).padStart(2, '0')].join('-');
+  // Oba szkice: przygotowany następny tydzień staje się bieżącym dopiero po otwarciu planera.
+  const isPlanned = ['planner_premium_weekly_draft_v1', 'planner_premium_next_draft_v1'].map(reminderData)
+    .some(draft => draft?.startDate === start && Object.values(draft.meals || {}).some(day => Object.values(day || {}).some(meal => meal?.name)));
+  if (isPlanned) return '';
+  return isWeekend ? `Zaplanuj następny tydzień (${weekDates(start)}).` : `Plan na ten tydzień (${weekDates(start)}) jest pusty.`;
+}
+
+// Krótki tekst o dzisiejszym ruchu na stronę główną, od popołudnia. W „Treningach” jest pełny: activityAlert.
+function activityReminder(now = new Date()) {
+  if (now.getHours() < ACTIVITY_FROM_HOUR) return '';
+  const stored = reminderData('measurements_training_v1');
+  const copy = readStrava();
+  const today = dayKey(now);
+  const activity = activityToday({ trainings: Array.isArray(stored) ? stored : [], copy, today });
+  if (!activity || activity.minutes >= DAILY_MINUTES) return '';
+  const source = !copy ? '' : dayKey(new Date(copy.fetchedAt)) === today ? ` Strava z godz. ${stravaHour(copy)}.` : ' Dzisiejszych danych ze Stravy jeszcze nie ma.';
+  return `Dziś masz ${activity.minutes} z ${DAILY_MINUTES} minut ruchu.${source}`;
+}
+
+// Kafelki strony głównej i paski na górze modułów. Każda strona ma tylko swoje.
+function renderReminders() {
+  Object.entries({
+    'plan-reminder-tile': planReminder,
+    'plan-reminder': planReminder,
+    'activity-reminder-tile': activityReminder,
+    'measure-reminder-tile': measureReminder,
+    'measure-reminder': measureReminder,
+    'training-reminder-tile': trainingReminder,
+    'send-reminder-tile': sendReminder
+  }).forEach(([id, reminder]) => {
+    const element = document.getElementById(id);
+    if (!element) return;
+    element.textContent = reminder();
+    element.hidden = !element.textContent;
   });
+}
+
+// pageshow działa też po powrocie strzałką „wstecz”.
+window.addEventListener('pageshow', renderReminders);
+window.addEventListener('storage', renderReminders);
+
+// Strona główna sama pobiera świeżą kopię ze Stravy, żeby nie przypominała o ruchu, który już był.
+window.addEventListener('pageshow', async () => {
+  if (!document.getElementById('activity-reminder-tile')) return;
+  const config = readSyncConfig();
+  if (!config) localStorage.removeItem(STRAVA_KEY); // odłączone urządzenie nie trzyma kopii
+  else if (new Date().getHours() >= ACTIVITY_FROM_HOUR) await fetchStrava(config).catch(() => {}); // bez internetu zostaje ostatnia
+  renderReminders();
 });

@@ -576,7 +576,6 @@ textarea {
 }
 
 .note-week {
-  white-space: pre-line;
   margin-bottom: 8px;
   color: #d9fffa;
   font-size: 0.9rem;
@@ -656,11 +655,6 @@ textarea {
 
 .report-fields .input-group {
   margin-bottom: 12px;
-}
-
-.report-weeks {
-  display: grid;
-  gap: 18px;
 }
 
 .report-week {
@@ -1004,6 +998,7 @@ textarea {
 /* Dłuższy tekst: obok daty, a gdy się nie mieści, pod nią. */
 .measurement-text {
   flex: 1 1 300px;
+  white-space: pre-line;
 }
 
 .measurement-meta {
@@ -1286,15 +1281,6 @@ textarea {
   margin: 0 0 18px;
 }
 
-.report-gaps {
-  margin: 6px 0 0;
-  padding-left: 12px;
-  border-left: 2px solid rgba(142, 203, 255, 0.35);
-  font-size: 0.8rem;
-  line-height: 1.6;
-  white-space: pre-line;
-}
-
 .send-reminder[hidden] {
   display: none;
 }
@@ -1452,7 +1438,6 @@ input[type="date"] {
 .chart-tooltip.is-multiline {
   white-space: pre-line;
 }
-
 
 .calorie-legend {
   display: flex;

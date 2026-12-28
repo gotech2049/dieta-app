@@ -3,72 +3,8 @@
 // Zasady Stravy: kopia najwyżej 7 dni i tylko dla właścicielki konta. Dlatego te treningi mają własny klucz,
 // spoza kopii danych (backup.js), i nie łączą się z wpisami ręcznymi ani z tabelą dla dietetyka. W module „Dla dietetyka” są tylko podpowiedzią na ekranie.
 
-const STRAVA_KEY = 'dieta_strava_v1'; // { fetchedAt, activities }
-const STRAVA_MAX_AGE = 7 * 86400000;
 const STRAVA_LATE = 2 * 86400000; // po tylu dniach bez nowej kopii coś jest nie tak
 const STRAVA_CHECK_EVERY = 15 * 60000;
-
-const STRAVA_KINDS = {
-  strength: ['WeightTraining'],
-  interval: ['HighIntensityIntervalTraining', 'Crossfit'],
-  flexibility: ['Yoga', 'Pilates'],
-  sport: ['Dance', 'Soccer', 'Tennis', 'Padel', 'Pickleball', 'Racquetball', 'Squash', 'Badminton', 'TableTennis', 'Basketball', 'Volleyball', 'Cricket', 'Golf', 'RockClimbing'],
-  other: ['Walk', 'Workout', '']
-};
-
-// Nazwa jest dokładniejsza niż typ ze Stravy: „Zajęcia: zumba” bywa w Stravie zwykłym „Workout”.
-function stravaKind(type, name) {
-  const text = name.toLowerCase();
-  if (/interwa|interval|hiit|tabata/.test(text)) return 'interval';
-  if (/zajęcia|zumba|aerobik|aerobic|fitness/.test(text)) return 'sport';
-  if (/siłow|siłown|strength/.test(text)) return 'strength';
-  if (/spacer/.test(text)) return 'other';
-  return Object.keys(STRAVA_KINDS).find(kind => STRAVA_KINDS[kind].includes(type)) || 'cardio';
-}
-
-// Dane z sieci: tylko znane pola i typy. Zwraca null, gdy plik jest zły albo za stary.
-function cleanStrava(data, now = Date.now()) {
-  const fetched = Date.parse(data?.fetchedAt);
-  if (!Number.isFinite(fetched) || now - fetched > STRAVA_MAX_AGE || !Array.isArray(data.activities)) return null;
-  const number = value => Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
-  const activities = data.activities.flatMap(item => {
-    const start = Date.parse(item?.start);
-    const local = typeof item?.local === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(item.local) ? item.local : '';
-    if (!Number.isSafeInteger(item?.id) || !Number.isFinite(start) || !isDay(local.slice(0, 10))) return [];
-    const text = value => typeof value === 'string' ? value.slice(0, 200) : '';
-    return [{ id: item.id, name: text(item.name), type: text(item.type), start: item.start, local, elapsed: number(item.elapsed), moving: number(item.moving), distance: number(item.distance), calories: number(item.calories) }];
-  });
-  return { fetchedAt: data.fetchedAt, activities };
-}
-
-// Ten sam trening z dwóch aplikacji: zapisy nakładają się w czasie przynajmniej w połowie krótszego z nich.
-// Zostaje zapis z kaloriami, a przy równych szansach dłuższy. Brakujący dystans uzupełnia drugi zapis.
-function mergeStravaDuplicates(activities) {
-  const span = item => [Date.parse(item.start), Date.parse(item.start) + (item.elapsed || item.moving) * 1000];
-  const isSame = (a, b) => {
-    const [startA, endA] = span(a);
-    const [startB, endB] = span(b);
-    const shorter = Math.min(endA - startA, endB - startB);
-    return shorter > 0 && Math.min(endA, endB) - Math.max(startA, startB) >= shorter / 2;
-  };
-  const groups = [];
-  const unique = [...new Map(activities.map(item => [item.id, item])).values()];
-  const better = (a, b) => Boolean(b.calories) - Boolean(a.calories) || (b.moving || b.elapsed) - (a.moving || a.elapsed);
-  // Od najlepszego zapisu, więc krótkie kawałki dołączają do niego, a nie sklejają dwóch różnych treningów.
-  unique.sort(better).forEach(item => {
-    const group = groups.find(([best]) => isSame(best, item));
-    if (group) group.push(item);
-    else groups.push([item]);
-  });
-  return groups.map(([best, ...rest]) => ({
-    ...best,
-    date: best.local.slice(0, 10),
-    kind: stravaKind(best.type, best.name),
-    seconds: best.moving || best.elapsed,
-    distance: best.distance || rest.find(item => item.distance)?.distance || 0,
-    copies: rest.length + 1
-  })).sort((a, b) => b.start.localeCompare(a.start));
-}
 
 // Tygodnie od poniedziałku do niedzieli, od bieżącego wstecz. Tygodnie bez treningu też są na liście, a tygodni sprzed startu diety nie ma.
 function groupStravaWeeks(trainings, today = dayKey(new Date()), first = dietStartWeek() || '') {
@@ -87,7 +23,6 @@ function groupStravaWeeks(trainings, today = dayKey(new Date()), first = dietSta
 
 const formatMinutes = minutes => minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} godz.${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 
-const sumOf = (list, field) => list.reduce((total, item) => total + item[field], 0);
 // Sumujemy sekundy i zaokrąglamy raz, żeby wynik zgadzał się ze Stravą.
 const formatTime = list => formatMinutes(Math.round(sumOf(list, 'seconds') / 60));
 const formatKm = meters => `${(meters / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`;
@@ -132,16 +67,7 @@ const strava = {
   chosenWeek: 0, // ile tygodni wstecz, 0 = bieżący: słupek wykresu i lista pod nim
   checkedAt: 0,
 
-  read() {
-    try {
-      const data = cleanStrava(JSON.parse(localStorage.getItem(STRAVA_KEY) || 'null'));
-      if (!data) localStorage.removeItem(STRAVA_KEY); // także kopia starsza niż 7 dni
-      return data;
-    } catch {
-      localStorage.removeItem(STRAVA_KEY);
-      return null;
-    }
-  },
+  read: readStrava, // activity.js
 
   async update() {
     const config = readSyncConfig();
@@ -149,12 +75,7 @@ const strava = {
     else if (Date.now() - this.checkedAt > STRAVA_CHECK_EVERY) {
       this.checkedAt = Date.now();
       try {
-        const response = await githubRequest(config, '/contents/strava.json?ref=strava', { accept: 'application/vnd.github.raw+json' });
-        if (response.status === 404) localStorage.removeItem(STRAVA_KEY); // automat nieustawiony albo wyłączony
-        else if (response.ok) {
-          const data = cleanStrava(await response.json());
-          if (data) localStorage.setItem(STRAVA_KEY, JSON.stringify(data));
-        }
+        await fetchStrava(config);
       } catch {
         this.checkedAt = 0; // bez internetu zostaje ostatnia kopia
       }

@@ -10,33 +10,6 @@ function openMailDraft(subject, body) {
 // Imię i nazwisko, tylko na życzenie i tylko w tej przeglądarce. Nazwa klucza trzyma je poza kopią danych i synchronizacją.
 const REPORT_NAME_KEY = 'dieta_report_name_v1'; // { first, last }
 
-const GAP_LINES = 6; // dłuższa lista mogłaby nie zmieścić się w linku otwierającym pocztę
-
-// Wyjaśnienie pustych miejsc w tabeli albo pusty tekst. weeks: poniedziałki kolejnych tygodni tabeli, od tygodnia 1.
-// Przy tygodniu z zaznaczonym „Brak pomiarów” jest powód, ale tylko wyjazd: reszta samopoczucia jest w tabeli, nie w treści e-maila.
-// Bieżący tydzień jeszcze trwa, a czego w ogóle nie mierzono, tego nie brakuje.
-function missingWeeksNote({ weeks, weights, circumferences, notes = [], today = dayKey(new Date()) }) {
-  const kinds = [['wagi', weights], ['obwodów', circumferences]].filter(([, list]) => list.length);
-  const groups = [];
-  weeks.forEach((week, i) => {
-    if (dietAddDays(week, 6) >= today) return;
-    const reasons = ['vacation', 'trip'].filter(tag => notes.some(note => note.tags?.includes(tag) && dietInWeek(note.date, week))).map(tag => NOTE_TAGS[tag]);
-    const missing = kinds.length && isUnmeasuredWeek(week, notes, [...weights, ...circumferences])
-      ? ['pomiarów', ...reasons].join(', ')
-      : kinds.filter(([, list]) => !list.some(item => dietInWeek(item.date, week))).map(([name]) => name).join(' i ');
-    const last = groups[groups.length - 1];
-    if (!missing) return;
-    if (last?.missing === missing && last.to === i) Object.assign(last, { to: i + 1, end: week });
-    else groups.push({ missing, from: i + 1, to: i + 1, start: week, end: week });
-  });
-  if (!groups.length) return '';
-  const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
-  const lines = groups.slice(-GAP_LINES).map(({ missing, from, to, start, end }) =>
-    `– ${from === to ? `tydzień ${from}` : `tygodnie ${from}–${to}`} (${short(start)}–${short(dietAddDays(end, 6))}): brak ${missing}`);
-  if (groups.length > GAP_LINES) lines.unshift('– wcześniejsze przerwy widać w tabeli');
-  return `Puste miejsca w tabeli to tygodnie bez pomiaru:\n${lines.join('\n')}`;
-}
-
 // Numery tygodni w skrócie i z datami, np. „1–3 (09.11–29.11), 5 (07.12–13.12)”. mondays[numer] = poniedziałek.
 function weekRanges(numbers, mondays) {
   const ranges = [];
@@ -89,12 +62,9 @@ function reportCheck({ start, weeks, weights, circumferences, trainings, summari
   }
   if (!noCircumference.length && !partial) add('ok', 'Obwody: komplet');
 
-  const hasReason = week => notes.some(note => dietInWeek(note.date, week) && noteEvents(note).some(label => label !== NOTE_TAGS.nomeasure));
-  const explained = emptyWeeks(week => !away.has(week) || !hasReason(week));
-  const unexplained = emptyWeeks(week => !away.has(week) || hasReason(week));
+  const marked = emptyWeeks(week => !away.has(week));
   const skipped = emptyWeeks(week => week === all[0] || away.has(week) || dietAddDays(week, 6) >= today || measurements.some(item => dietInWeek(item.date, week)));
-  if (explained.length) add('ok', `Brak pomiarów zaznaczony, z powodem, ${inWeeks(explained)}`);
-  if (unexplained.length) add('info', `Brak pomiarów zaznaczony, ale bez powodu, ${inWeeks(unexplained)}`, `notes-${all[unexplained[0]]}`);
+  if (marked.length) add('ok', `Brak pomiarów zaznaczony ${inWeeks(marked)}`);
   if (skipped.length) add('info', `Ani jednego pomiaru ${inWeeks(skipped)}. Urlop albo podróż? Zaznacz „Brak pomiarów”`, `notes-${all[skipped[0]]}`);
 
   // Tydzień 0 to w tabeli tylko pomiar początkowy, bez treningów i samopoczucia.
@@ -108,6 +78,8 @@ function reportCheck({ start, weeks, weights, circumferences, trainings, summari
     const partial = emptyWeeks(week => week === all[0] || !isTrainingPartial(week, trainings, summaries));
     if (partial.length) add('missing', `Treningi: brak opisu, liczby albo czasu ${inWeeks(partial)}`, 'weeks');
     if (!noTraining.length && !partial.length) add('ok', 'Treningi: komplet');
+    const without = emptyWeeks(week => week === all[0] || !isWeekWithoutTraining(week, trainings, summaries));
+    if (without.length) add('ok', `Bez treningów zaznaczone ${inWeeks(without)}`);
     const noEvents = emptyWeeks(week => week === all[0] || notes.some(note => dietInWeek(note.date, week) && noteEvents(note).length));
     if (noEvents.length) add('info', `Samopoczucie: nic nie zaznaczono ${inWeeks(noEvents)}`, 'notes');
     else add('ok', 'Samopoczucie: zaznaczone w każdym tygodniu');
@@ -136,7 +108,7 @@ const CHECK_PAGES = ['profile', 'weight', 'circumference', 'notes']; // te rzecz
 
 let app = {
   ...sharedActions,
-  reportPage: 0, // tygodnie w formularzu treningów: 0 = najnowsza para
+  reportPage: 0, // tydzień w formularzu treningów: 0 = najnowszy, 1 = poprzedni itd.
 
   init() {
     this.loadData();
@@ -153,7 +125,6 @@ let app = {
       event.target.dataset.chosen = 'yes';
       this.reportPage = 0;
       this.renderReportWeeks();
-      this.renderGapsNote();
     });
     document.getElementById('dietitian-goal').addEventListener('change', event => { event.target.dataset.chosen = 'yes'; });
     ['first', 'last', 'remember'].forEach(name => document.getElementById(`dietitian-${name}`).addEventListener('input', () => this.saveName()));
@@ -206,7 +177,6 @@ let app = {
     if (!start.dataset.chosen) start.value = this.startDate() || dietFirstDay(this.circumferences, this.weights);
     if (!goal.dataset.chosen) goal.value = (GOALS[readProfile()?.goal] || '').toUpperCase();
     if (!document.getElementById('dietitian-weeks').contains(document.activeElement)) this.renderReportWeeks();
-    this.renderGapsNote();
     this.renderReminder();
     if (document.getElementById('report-preview').classList.contains('open')) this.renderPreview();
   },
@@ -235,7 +205,7 @@ let app = {
     const blocked = items.some(item => item.state === 'required');
     const missing = blocked || items.some(item => item.state === 'missing');
     const summary = document.getElementById('report-check-summary');
-    summary.textContent = blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „Bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo wysłać raport tak, jak jest.' : 'Wszystkie pomiary i dane są w raporcie.';
+    summary.textContent = blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „Bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo wysłać raport tak, jak jest.' : 'Raport jest kompletny, możesz go wysłać.';
     summary.classList.toggle('is-done', !missing);
     document.querySelectorAll('#report-preview .dialog-actions button:not(.report-back)').forEach(button => { button.disabled = blocked; });
     const action = target => !target ? ''
@@ -249,10 +219,10 @@ let app = {
 
   fixInForm(target) {
     this.closePreview();
-    if (target === 'weeks') { // najnowszy tydzień do uzupełnienia, także spoza widocznej pary
+    if (target === 'weeks') { // najnowszy tydzień do uzupełnienia, także ten, którego akurat nie widać
       const weeks = this.reportWeeks().reverse();
       const index = [week => this.isTrainingMissing(week), week => this.isPartial(week)].map(test => weeks.findIndex(test)).find(i => i >= 0);
-      this.reportPage = Math.floor((index || 0) / REPORT_WEEKS);
+      this.reportPage = index || 0;
       this.renderReportWeeks();
     }
     const week = ['.is-missing', '.is-partial', ''].map(state => document.querySelector(`#dietitian-weeks .report-week${state}`)).find(Boolean);
@@ -284,17 +254,6 @@ let app = {
     document.getElementById('dietitian-message').classList.toggle('hidden', !document.getElementById('dietitian-add-message').checked);
     this.refresh();
     return true;
-  },
-
-  gapsNote() {
-    return missingWeeksNote({ weeks: this.reportWeeks(), weights: this.weights, circumferences: this.circumferences, notes: this.notes });
-  },
-
-  // Pokazuje dokładnie ten tekst, który trafi do e-maila.
-  renderGapsNote() {
-    const text = this.gapsNote();
-    document.getElementById('dietitian-gaps').hidden = !text;
-    document.getElementById('dietitian-gaps-text').textContent = text;
   },
 
   renderReminder() {
@@ -338,15 +297,13 @@ let app = {
         <div class="strava-hint" data-hint="until" hidden></div>
         <label class="report-none"><input type="checkbox" data-none ${isWeekWithoutTraining(week, this.trainings, this.summaries) ? 'checked' : ''} ${hasWeekTraining(week, this.trainings, []) ? 'disabled' : ''} />Bez treningów</label>
       </div>`;
-    const lastPage = Math.max(0, Math.ceil(weeks.length / REPORT_WEEKS) - 1);
+    const lastPage = Math.max(0, weeks.length - 1);
     this.reportPage = Math.min(this.reportPage, lastPage);
-    const end = weeks.length - this.reportPage * REPORT_WEEKS;
-    const start = Math.max(0, end - REPORT_WEEKS);
     ['prev', 'today', 'next'].forEach(step => { document.getElementById(`report-weeks-${step}`).hidden = !lastPage; });
     document.getElementById('report-weeks-prev').disabled = this.reportPage === lastPage;
     ['today', 'next'].forEach(step => { document.getElementById(`report-weeks-${step}`).disabled = this.reportPage === 0; });
     document.getElementById('dietitian-weeks').innerHTML = weeks.length
-      ? `<div class="report-weeks">${weeks.slice(start, end).map(form).join('')}</div>`
+      ? form(weeks[lastPage - this.reportPage])
       : '<p>Treningi wpiszesz od tygodnia 1, czyli od poniedziałku po starcie.</p>';
     this.renderStravaHints();
     this.renderTrainingReminder();
@@ -466,9 +423,8 @@ let app = {
     const file = this.dietitianFile();
     const name = ['first', 'last'].map(field => document.getElementById(`dietitian-${field}`).value.trim()).filter(Boolean).join(' ');
     const message = document.getElementById('dietitian-add-message').checked ? document.getElementById('dietitian-message').value.trim() : '';
-    const gaps = document.getElementById('dietitian-add-gaps').checked ? this.gapsNote() : '';
     const title = `Pomiary${name ? ` – ${name}` : ''}`;
-    const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${gaps ? `\n\n${gaps}` : ''}${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`;
+    const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`;
     if (isPhoneOrTablet(navigator)) {
       try {
         await navigator.share({ files: [file], title, text });

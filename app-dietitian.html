@@ -89,19 +89,15 @@
             </ul>
           </details>
           <div class="period-nav">
-            <button type="button" id="report-weeks-prev" class="arrow-btn is-prev" data-click="app.moveReportWeeks('prev')" aria-label="Poprzednie tygodnie">Poprzednie</button>
-            <button type="button" id="report-weeks-today" class="arrow-btn is-today" data-click="app.moveReportWeeks('today')" aria-label="Dziś: najnowsze tygodnie">Dziś</button>
-            <button type="button" id="report-weeks-next" class="arrow-btn is-next" data-click="app.moveReportWeeks('next')" aria-label="Następne tygodnie">Następne</button>
+            <button type="button" id="report-weeks-prev" class="arrow-btn is-prev" data-click="app.moveReportWeeks('prev')" aria-label="Poprzedni tydzień">Poprzedni</button>
+            <button type="button" id="report-weeks-today" class="arrow-btn is-today" data-click="app.moveReportWeeks('today')" aria-label="Dziś: najnowszy tydzień">Dziś</button>
+            <button type="button" id="report-weeks-next" class="arrow-btn is-next" data-click="app.moveReportWeeks('next')" aria-label="Następny tydzień">Następny</button>
           </div>
           <div id="dietitian-weeks"></div>
         </div>
 
         <div class="section">
           <h2>Wysyłka</h2>
-          <div id="dietitian-gaps" class="report-message" hidden>
-            <div class="note-tags"><label><input id="dietitian-add-gaps" type="checkbox" checked />Dodaj do e-maila informację o tygodniach bez pomiaru</label></div>
-            <p id="dietitian-gaps-text" class="report-gaps"></p>
-          </div>
           <div class="report-message">
             <div class="note-tags"><label><input id="dietitian-add-message" type="checkbox" />Dodaj wiadomość do e-maila</label></div>
             <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="600" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
@@ -134,6 +130,7 @@
 
     <script src="static/js/files.js"></script>
     <script src="static/js/sync.js"></script>
+    <script src="static/js/activity.js"></script>
     <script src="static/js/measurements-data.js"></script>
     <script src="static/js/send-reminder.js"></script>
     <script src="static/js/dietitian-excel.js"></script>

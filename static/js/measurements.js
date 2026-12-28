@@ -578,6 +578,7 @@ let app = {
     this.renderWeights();
     this.renderCircumferences();
     this.renderNotes();
+    renderReminders(); // send-reminder.js
   },
 
   renderWeekStatus(elementId, list) {
@@ -586,12 +587,14 @@ let app = {
     const latest = byDate(list).pop();
     const due = !latest || daysBetween(latest.date, today) >= MEASURE_EVERY_DAYS; // ta sama zasada co na stronie głównej
     const element = document.getElementById(elementId);
+    element.hidden = false;
     if (isUnmeasuredWeek(weekOf(today).start, this.notes, [...this.weights, ...this.circumferences])) {
       element.classList.add('is-done');
       element.textContent = `✓ Zaznaczony brak pomiarów, ${dietWeekName(today, 'tydzień')}.`;
       return;
     }
     element.classList.toggle('is-done', !due);
+    element.hidden = due && Boolean(latest); // o tym przypomina już pasek na górze strony
     element.textContent = last
       ? `✓ Pomiar jest zapisany, ${dietWeekName(today, 'tydzień')}: ${this.formatDate(last.date)}.`
       : due
@@ -734,7 +737,8 @@ let app = {
 
   showNoteWeek() {
     const date = document.getElementById('note-date').value;
-    document.getElementById('note-week').textContent = `Co wystąpiło w tym tygodniu?${isDay(date) ? `\n${dietWeekName(date)}` : ''}`;
+    const other = isDay(date) && this.notes.some(note => note.id !== this.editedNoteId && isInWeek(note, weekOf(date).start));
+    document.getElementById('note-existing').hidden = !other;
   },
 
   showNoteOther() {
@@ -756,6 +760,7 @@ let app = {
   },
 
   renderNotes() {
+    this.showNoteWeek();
     const list = document.getElementById('notes-list');
     const sorted = [...this.notes].sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -1044,24 +1049,20 @@ let app = {
     const edited = this.notes.find(n => n.id === this.editedNoteId);
     const sameWeek = Boolean(edited) && weekOf(edited.date).start === week;
     const date = sameWeek ? edited.date : week;
-    const existing = !sameWeek && this.notes.find(n => n !== edited && weekOf(n.date).start === week);
-    if (existing && !confirm(`${dietWeekName(week)} ma już wpis:\n\n„${[existing.text, ...noteEvents(existing)].filter(Boolean).join(', ')}”\n\nZapisać kolejny? Tamten zostanie na liście. Aby go zmienić, wybierz Anuluj i kliknij przy nim „popraw”.`)) return;
-    if (edited) {
+    const existing = this.notes.find(n => n !== edited && isInWeek(n, week));
+    if (existing) { // jeden wpis na tydzień: drugi go uzupełnia
+      joinNotes(existing, { text, tags, other });
+      this.notes = this.notes.filter(n => n !== edited);
+    } else if (edited) {
       Object.assign(edited, { date, text, tags, other });
     } else {
-      this.notes.push({
-        id: this.newId('n'),
-        date,
-        text,
-        tags,
-        other
-      });
+      this.notes.push({ id: this.newId('n'), date, text, tags, other });
     }
 
     this.saveData();
     this.render();
     this.resetNoteForm();
-    this.showMessage('Zapisano', 'success');
+    this.showMessage(existing ? `Uzupełniono wpis: ${dietWeekName(week, 'tydzień')}` : 'Zapisano', 'success');
   },
 
   deleteNote(id) {

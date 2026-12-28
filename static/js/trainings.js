@@ -1,25 +1,5 @@
 // Treningi: wpisy dodane ręcznie. Podgląd ze Stravy jest w strava.js, a zapis danych w measurements-data.js.
 
-const DAILY_MINUTES = 30;
-
-// Alert, gdy dzisiaj jest mniej niż 30 minut ruchu, łącznie ze spacerami. Pusty tekst = wystarczy albo nie ma skąd wiedzieć.
-// copy: kopia ze Stravy albo null. Automat pobiera ją dwa razy dziennie, więc alert mówi, z kiedy są dane.
-function activityAlert({ trainings, copy, today = dayKey(new Date()) }) {
-  if (!copy && !trainings.length) return '';
-  const manual = trainings.filter(item => item.date === today).map(trainingMinutes);
-  const synced = copy ? mergeStravaDuplicates(copy.activities).filter(item => item.date === today) : [];
-  const minutes = Math.round(sumOf(synced, 'seconds') / 60) + manual.reduce((sum, value) => sum + value, 0);
-  if (minutes >= DAILY_MINUTES) return '';
-  const fetched = copy && new Date(copy.fetchedAt);
-  return [
-    `Dziś masz ${minutes} z ${DAILY_MINUTES} minut ruchu. Brakuje ${DAILY_MINUTES - minutes} min, wystarczy na przykład spacer.`,
-    manual.includes(0) ? 'Dzisiejszy wpis ręczny nie ma podanego czasu. Kliknij przy nim „popraw” i wpisz minuty.' : '',
-    !copy ? '' : dayKey(fetched) === today
-      ? `Dane ze Stravy są z godz. ${fetched.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}, późniejszy ruch doliczy się po następnym pobraniu.`
-      : 'Dzisiejszych danych ze Stravy jeszcze nie ma, pobierają się po południu i przed północą.'
-  ].filter(Boolean).join(' ');
-}
-
 let app = {
   ...sharedActions,
 
