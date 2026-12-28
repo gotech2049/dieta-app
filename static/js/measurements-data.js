@@ -19,8 +19,10 @@ const CIRCUMFERENCE_LABELS = {
   belly: 'Pas', hips: 'Biodra', thighs: 'Udo', calf: 'Łydka'
 };
 // Okoliczności tygodnia z formularza dietetyka, zaznaczane w „Samopoczuciu”. Własna, krótka jest w polu other.
-const NOTE_TAGS = { period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'impreza' };
+const NOTE_TAGS = { period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'spotkanie towarzyskie', vacation: 'urlop wypoczynkowy' };
 const NOTE_OTHER_LENGTH = 40;
+// Formularz raportu na czas uzupełniania pomiarów. W sessionStorage: znika po powrocie albo po zamknięciu karty.
+const REPORT_DRAFT_KEY = 'dieta_report_draft';
 const noteEvents = note => [...Object.keys(NOTE_TAGS).filter(tag => note.tags?.includes(tag)).map(tag => NOTE_TAGS[tag]), ...(note.other ? [note.other] : [])];
 const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
 const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne', walk: 'spacer' };

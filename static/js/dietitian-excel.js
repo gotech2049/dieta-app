@@ -40,7 +40,7 @@ function weekTraining(type, monday, trainings, summaries) {
 }
 
 // Zwraca tabelę komórek: { cells: {'A1': {v, f, s}}, merges, widths, heights, lastCol }.
-// Tydzień 1 to tydzień (od poniedziałku) po tygodniu pomiaru początkowego.
+// Tydzień pomiaru początkowego to tydzień 0, a następny (od poniedziałku) to tydzień 1.
 function buildDietitianSheet({ circumferences = [], weights = [], trainings = [], notes = [], summaries = [], profile = null, person = {}, today = dayKey(new Date()), start }) {
   const fields = Object.keys(CIRCUMFERENCE_LABELS);
   const from = start || dietFirstDay(circumferences, weights);
@@ -78,7 +78,7 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   // Nagłówki tygodni
   set('C3', { v: 'POMIAR OBWODÓW CIAŁA [cm]', s: DIET_STYLE.green });
   set('C4', { s: DIET_STYLE.green });
-  set('D3', { v: 'POMIARY POCZĄTKOWE [cm]', s: DIET_STYLE.green });
+  set('D3', { v: 'POMIARY POCZĄTKOWE [cm] (TYDZIEŃ 0)', s: DIET_STYLE.green });
   set('D4', { s: DIET_STYLE.green });
   set('E3', { v: 'POMIARY W KOLEJNYCH TYGODNIACH DIETY I TRENINGÓW', s: DIET_STYLE.green });
   for (let col = 6; col <= lastCol; col++) set(`${L(col)}3`, { s: DIET_STYLE.green });
@@ -167,7 +167,7 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   }
 
   // Okoliczności tygodnia (zaznaczone w „Samopoczuciu”) i treningi
-  set('A20', { v: 'Czy wystąpiła miesiączka, choroba, większy stres, problemy ze spaniem, impreza?', s: DIET_STYLE.orange });
+  set('A20', { v: 'Czy wystąpiła miesiączka, choroba, większy stres, problemy ze spaniem, spotkanie towarzyskie, urlop?', s: DIET_STYLE.orange });
   ['B20', 'C20', 'D20'].forEach(ref => set(ref, { s: DIET_STYLE.orange }));
   merges.push('A20:D20');
   for (let k = 1; k <= weekCount; k++) {

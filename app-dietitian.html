@@ -29,7 +29,7 @@
         </span>
       </div>
 
-      <form id="dietitian-form" data-submit="app.saveDietitianExcel(event)">
+      <form id="dietitian-form" data-submit="app.showPreview(event)">
         <div class="section">
           <h2>Dane do raportu</h2>
           <div class="report-fields">
@@ -57,6 +57,7 @@
           </div>
           <div class="note-tags"><label><input id="dietitian-remember" type="checkbox" />Zapamiętaj imię i nazwisko na tym urządzeniu</label></div>
           <p class="field-hint">Imię i nazwisko trafiają tylko do raportu i wiadomości. Zapamiętane zostają w tej przeglądarce: nie ma ich na GitHubie ani w kopii danych. Odznaczenie je usuwa.</p>
+          <p class="field-hint">Tydzień, w którym jest start pomiarów, to w tabeli tydzień 0. Od następnego poniedziałku liczy się tydzień 1.</p>
           <p class="field-hint">Waga, obwody i okoliczności tygodnia (np. choroba, stres) wezmą się same z <a href="app-measurements.html">Pomiarów</a>.</p>
         </div>
 
@@ -77,12 +78,26 @@
           </div>
           <div id="message" class="message info hidden" role="status"></div>
           <div class="dialog-actions">
-            <button type="button" data-saves-file class="report-pdf" data-click="app.printDietitian()">Drukuj / PDF</button>
-            <button type="submit" data-saves-file>Pobierz Excel</button>
-            <button type="button" id="dietitian-email" class="primary" data-click="app.emailDietitian()">Wyślij e-mailem</button>
+            <button type="submit" class="primary">Sprawdź i wyślij</button>
           </div>
         </div>
       </form>
+    </div>
+
+    <div id="report-preview" class="dialog-backdrop report-preview" role="dialog" aria-modal="true" aria-labelledby="report-preview-title">
+      <div class="dialog">
+        <h3 id="report-preview-title" tabindex="-1">Sprawdź przed wysłaniem</h3>
+        <p id="report-check-summary" class="week-status"></p>
+        <ul id="report-check" class="report-check"></ul>
+        <p>Tak wygląda tabela, którą dostanie dietetyk. Możesz ją przesuwać na boki.</p>
+        <div id="report-table" class="report-table" tabindex="0" role="region" aria-label="Podgląd tabeli dla dietetyka"></div>
+        <div class="dialog-actions">
+          <button type="button" class="report-back" data-click="app.closePreview()">Wróć</button>
+          <button type="button" data-saves-file data-click="app.printDietitian()">Drukuj / PDF</button>
+          <button type="button" data-saves-file data-click="app.saveDietitianExcel()">Pobierz Excel</button>
+          <button type="button" id="dietitian-email" class="primary" data-click="app.emailDietitian()">Wyślij e-mailem</button>
+        </div>
+      </div>
     </div>
 
     <div id="dietitian-print"></div>

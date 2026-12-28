@@ -22,12 +22,15 @@
         </div>
       </header>
 
+      <a id="back-to-report" class="week-status back-to-report" href="app-dietitian.html" hidden>← Wróć do sprawdzania raportu dla dietetyka</a>
+
       <div id="message" class="message info hidden"></div>
 
       <div class="profile-row">
         <span id="profile-info"></span>
         <button type="button" id="profile-edit" data-click="app.showProfileDialog()">Moje dane</button>
       </div>
+      <p id="tone-hint" class="tone-hint"></p>
 
       <p id="progress-comment" class="week-status is-done progress-comment" hidden></p>
 
@@ -142,8 +145,8 @@
         <div class="section">
           <h2>Samopoczucie i samoocena</h2>
           <div class="input-group">
-            <label for="note-date">Data</label>
-            <input id="note-date" type="date" />
+            <label for="note-date">Tydzień</label>
+            <select id="note-date"></select>
           </div>
           <div class="input-group">
             <label for="note-text">Jak się czujesz i jak oceniasz ten czas?</label>

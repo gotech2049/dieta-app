@@ -384,15 +384,19 @@ button.primary:hover {
   color: #ffd699;
 }
 
-.metric-change {
-  display: block;
-  font-size: 12px;
-  color: #4a9f7f;
-  margin-top: 4px;
+/* Zmiana zgodna z celem i w drugą stronę */
+.tone-good {
+  color: #89f0ca;
 }
 
-.metric-change.negative {
+.tone-watch {
   color: #ffb74d;
+}
+
+.tone-hint {
+  margin: -8px 0 14px;
+  color: var(--muted);
+  font-size: 0.78rem;
 }
 
 .tabs {
@@ -663,35 +667,117 @@ textarea {
   margin: 16px 0;
 }
 
-#dietitian-form .dialog-actions button {
+#dietitian-form .dialog-actions button,
+.report-preview .dialog-actions button {
   padding: 10px 14px;
   font-size: 0.82rem;
   white-space: nowrap;
   box-shadow: none;
 }
 
-/* Główny przycisk to e-mail, Excel ma ramkę, a PDF jest zwykłym linkiem po lewej. */
-#dietitian-form .dialog-actions button:not(.primary) {
+.report-preview .dialog-actions button:not(.primary) {
   border-color: rgba(142, 203, 255, 0.6);
   background: rgba(142, 203, 255, 0.12);
   color: var(--text);
 }
 
-#dietitian-form .dialog-actions button.report-pdf:not(.primary) {
+.report-preview .dialog-actions .report-back {
   margin-right: auto;
-  padding-left: 0;
-  border-color: transparent;
-  background: none;
+}
+
+/* Podgląd raportu przed wysłaniem */
+.dialog-backdrop.report-preview {
+  width: min(1180px, calc(100vw - 16px));
+}
+
+.report-preview h3:focus {
+  outline: none;
+}
+
+.report-check {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.report-check li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid rgba(142, 203, 255, 0.12);
+  color: var(--text);
+  font-size: 0.86rem;
+}
+
+.report-check .report-mark {
+  flex: none;
+  width: 1em;
   color: var(--muted);
+  font-weight: 700;
+  text-align: center;
+}
+
+.report-check .is-ok .report-mark {
+  color: #89f0ca;
+}
+
+.report-check .is-missing .report-mark {
+  color: #ffb74d;
+}
+
+.report-check a,
+.report-check button {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  margin-left: auto;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+  font: inherit;
   letter-spacing: 0;
   text-decoration: underline;
   text-transform: none;
-  text-underline-offset: 4px;
+  text-shadow: none;
+}
+
+.back-to-report {
+  display: block;
+}
+
+.back-to-report[hidden] {
+  display: none;
+}
+
+.report-table {
+  max-height: 60vh;
+  overflow: auto;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.report-table table {
+  min-width: 1100px;
+  font: 11px Calibri, Arial, sans-serif;
 }
 
 #dietitian-print {
   display: none;
 }
+
+/* Tabela dla dietetyka: te same kolory w podglądzie i na wydruku */
+:is(#dietitian-print, .report-table) table { border-collapse: collapse; color: #000; }
+:is(#dietitian-print, .report-table) td { border: 1px solid #a6a6a6; padding: 3px 2px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+:is(#dietitian-print, .report-table) td:not([class]) { border: 0; }
+:is(#dietitian-print, .report-table) .diet-1 { background: #d9d9d9; font-weight: bold; }
+:is(#dietitian-print, .report-table) .diet-2 { background: #a9d08e; font-weight: bold; }
+:is(#dietitian-print, .report-table) .diet-3 { background: #ffff00; font-weight: bold; }
+:is(#dietitian-print, .report-table) .diet-4, :is(#dietitian-print, .report-table) .diet-5, :is(#dietitian-print, .report-table) .diet-10 { background: #bdd7ee; }
+:is(#dietitian-print, .report-table) .diet-6 { background: #f8cbad; font-weight: bold; }
+:is(#dietitian-print, .report-table) .diet-7 { background: #ff0000; color: #fff; font-weight: bold; }
 
 /* Na wydruku i w PDF jest tylko tabela dla dietetyka. */
 @media print {
@@ -699,15 +785,7 @@ textarea {
   html, body { background: #fff !important; }
   body > * { display: none !important; }
   body > #dietitian-print { display: block !important; }
-  #dietitian-print table { width: 100%; border-collapse: collapse; font: 6.5pt Calibri, Arial, sans-serif; color: #000; }
-  #dietitian-print td { border: 1px solid #a6a6a6; padding: 3px 2px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  #dietitian-print td:not([class]) { border: 0; }
-  #dietitian-print .diet-1 { background: #d9d9d9; font-weight: bold; }
-  #dietitian-print .diet-2 { background: #a9d08e; font-weight: bold; }
-  #dietitian-print .diet-3 { background: #ffff00; font-weight: bold; }
-  #dietitian-print .diet-4, #dietitian-print .diet-5, #dietitian-print .diet-10 { background: #bdd7ee; }
-  #dietitian-print .diet-6 { background: #f8cbad; font-weight: bold; }
-  #dietitian-print .diet-7 { background: #ff0000; color: #fff; font-weight: bold; }
+  #dietitian-print table { width: 100%; font: 6.5pt Calibri, Arial, sans-serif; }
 }
 
 .form-row {

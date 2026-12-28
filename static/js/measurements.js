@@ -11,6 +11,24 @@ function circumferenceDifference(entry, earlier) {
 }
 
 const daysBetween = (from, to) => Math.round((parseDay(to) - parseDay(from)) / 86400000);
+// Kolor zmiany według celu: 'good' = zgodnie z celem, 'watch' = w drugą stronę, '' = bez oceny (brak celu albo zmiana w granicy błędu).
+// kind: 'kg', 'cm' (jeden obwód) albo 'cmTotal' (suma obwodów).
+const LOW_BMI = 18.5;
+const STEADY_WEIGHT = 0.02; // przy utrzymaniu wagi: do 2% wagi to zwykłe wahanie
+const TONE_LIMITS = { kg: 0.1, cm: CM_ERROR, cmTotal: CM_TOTAL_ERROR };
+const STEADY_CM = { cm: 2, cmTotal: 4 };
+function goalTone(value, kind, { goal, height, weight }) {
+  if (!goal) return '';
+  if (goal === 'maintain') return Math.abs(value) <= (kind === 'kg' ? (weight || 0) * STEADY_WEIGHT : STEADY_CM[kind]) ? 'good' : 'watch';
+  if (isNoise(value, TONE_LIMITS[kind])) return '';
+  if (goal === 'gain') return value > 0 ? 'good' : 'watch';
+  // Przy zbyt niskiej wadze dalszy ubytek nie jest sukcesem, choćby celem była redukcja.
+  const tooLow = weight && height && weight / (height / 100) ** 2 < LOW_BMI;
+  return (value < 0) !== Boolean(tooLow) ? 'good' : 'watch';
+}
+
+const NOTE_WEEKS = 26; // tyle tygodni do wyboru w „Samopoczuciu”
+
 // Ile tygodni dzieli dwa pomiary, licząc tygodnie od poniedziałku. 2 i więcej = był tydzień bez pomiaru.
 const weeksBetween = (from, to) => daysBetween(weekOf(from).start, weekOf(to).start) / 7;
 const gapText = (from, to) => weeksBetween(from, to) > 1 ? ` w ${weeksBetween(from, to)} tyg.` : '';
@@ -164,7 +182,7 @@ function progressSituation({ weights, circumferences, notes = [], profile, today
   const { goal, height } = profile || {};
 
   // Najpierw zdrowie, niezależnie od celu.
-  if (weight && height && goal !== 'gain' && weight.value / (height / 100) ** 2 < 18.5) return situation('low');
+  if (weight && height && goal !== 'gain' && weight.value / (height / 100) ** 2 < LOW_BMI) return situation('low');
   const reference = weight && [...weights].reverse().find(item => daysBetween(item.date, weight.date) >= 14);
   if (reference && daysBetween(reference.date, weight.date) <= 42) {
     const weekly = (weight.value - reference.value) / reference.value / (daysBetween(reference.date, weight.date) / 7);
@@ -176,7 +194,7 @@ function progressSituation({ weights, circumferences, notes = [], profile, today
 
   const down = (value, limit) => value !== null && value <= -limit;
   const up = (value, limit) => value !== null && value >= limit;
-  if (goal === 'maintain') return situation(weight && Math.abs(totalKg) > weights[0].value * 0.02 ? 'drifted' : 'steady');
+  if (goal === 'maintain') return situation(weight && Math.abs(totalKg) > weights[0].value * STEADY_WEIGHT ? 'drifted' : 'steady');
   if (goal === 'gain') return situation(up(kg, 0.1) ? 'gaining' : 'notGaining');
 
   if (up(kg, 0.1)) {
@@ -234,8 +252,18 @@ let app = {
       if (event.target.checked) document.getElementById('note-other').focus();
     });
     document.getElementById('note-date').addEventListener('change', () => this.showNoteWeek());
-    this.setTodayDate(['weight', 'circumference', 'note']);
+    this.setTodayDate(['weight', 'circumference']);
+    this.fillNoteWeeks();
     this.showNoteWeek();
+    this.openFromReport();
+  },
+
+  // Wejście z listy braków w raporcie dla dietetyka, np. app-measurements.html#circumference.
+  openFromReport() {
+    document.getElementById('back-to-report').hidden = !sessionStorage.getItem(REPORT_DRAFT_KEY);
+    const target = location.hash.slice(1);
+    if (['weight', 'circumference', 'notes'].includes(target)) this.switchTab(target);
+    if (target === 'profile') this.showProfileDialog();
   },
 
   refresh() {
@@ -332,7 +360,7 @@ let app = {
           <span class="mini-name">${CHART_SERIES[series]}</span>
           <span class="mini-value">${last ? `${formatKg(last.value)} ${unit}` : '–'}</span>
           <svg aria-hidden="true"></svg>
-          <span class="mini-change">${!last ? 'brak w tym okresie' : data.length > 1 ? formatChange(last.value - data[0].value, unit) : 'jeden pomiar'}</span>
+          <span class="mini-change">${!last ? 'brak w tym okresie' : data.length > 1 ? this.toned(last.value - data[0].value, unit, formatChange(last.value - data[0].value, unit)) : 'jeden pomiar'}</span>
         </button>`;
     }).join('');
 
@@ -391,8 +419,8 @@ let app = {
 
     if (data.length) {
       const last = data[data.length - 1];
-      const change = data.length > 1 ? ` | Zmiana w tym okresie: ${formatChange(last.value - data[0].value, unit)}` : '';
-      preview.textContent = `${isWeight ? 'Ostatnia' : `${seriesName}, ostatni pomiar`}: ${formatKg(last.value)} ${unit}${change}${data.some((d, i) => i && weeksBetween(data[i - 1].date, d.date) > 1) ? ' | Linia przerywana: tygodnie bez pomiaru' : ''}`;
+      const change = data.length > 1 ? ` | Zmiana w tym okresie: ${this.toned(last.value - data[0].value, unit, formatChange(last.value - data[0].value, unit))}` : '';
+      preview.innerHTML = `${isWeight ? 'Ostatnia' : `${seriesName}, ostatni pomiar`}: ${formatKg(last.value)} ${unit}${change}${data.some((d, i) => i && weeksBetween(data[i - 1].date, d.date) > 1) ? ' | Linia przerywana: tygodnie bez pomiaru' : ''}`;
     } else {
       preview.textContent = '';
     }
@@ -576,7 +604,7 @@ let app = {
     const sorted = byDate(this.weights);
     document.getElementById('weight-list').innerHTML = sorted.map((w, i) => this.renderEntry(w.id, 'Weight', `
       <div class="measurement-date">${this.formatWeekAndDate(w.date)}</div>
-      <div class="measurement-value">${formatKg(w.value)} kg${i ? ` (${formatChange(w.value - sorted[i - 1].value)}${gapText(sorted[i - 1].date, w.date)})` : ''}</div>
+      <div class="measurement-value">${formatKg(w.value)} kg${i ? ` ${this.toned(w.value - sorted[i - 1].value, 'kg', `(${formatChange(w.value - sorted[i - 1].value)}${gapText(sorted[i - 1].date, w.date)})`)}` : ''}</div>
       ${w.note ? `<div class="measurement-meta">${this.escapeHtml(w.note)}</div>` : ''}
     `, w.date)).reverse().join('');
   },
@@ -587,9 +615,10 @@ let app = {
     const previous = {}; // ostatnia znana wartość każdego obwodu, bo nie każdy pomiar ma wszystkie
     document.getElementById('circumference-list').innerHTML = sorted.map(c => {
       const values = Object.entries(CIRCUMFERENCE_LABELS).filter(([field]) => c[field]).map(([field, label]) => {
-        const difference = previous[field] ? formatDifference(c[field] - previous[field]) : '';
+        const change = previous[field] ? c[field] - previous[field] : 0;
+        const difference = formatDifference(change);
         previous[field] = c[field];
-        return `${label}: ${formatKg(c[field])} cm${difference ? ` (${difference})` : ''}`;
+        return `${label}: ${formatKg(c[field])} cm${difference ? ` ${this.toned(change, 'cm', `(${difference})`)}` : ''}`;
       });
       return this.renderEntry(c.id, 'Circumference', `
         <div class="measurement-date">${this.formatWeekAndDate(c.date)}</div>
@@ -599,15 +628,24 @@ let app = {
     this.renderCircumferenceMetrics(this.sinceStart(this.circumferences));
   },
 
-  // Najpierw łączny ubytek lub przyrost, potem kafelek dla każdego mierzonego obwodu.
-  // Etykieta ze zmianą obwodu. Kolor zależy od celu, a strzałka pokazuje kierunek także bez koloru.
-  changeBadge(value, limit) {
-    const goal = readProfile()?.goal;
-    const direction = isNoise(value, limit) ? 'same' : value < 0 ? 'down' : 'up';
-    const wanted = { loss: 'down', gain: 'up' }[goal];
-    const tone = direction === 'same' || !wanted ? '' : direction === wanted ? 'is-good' : 'is-watch';
-    return `<span class="change-badge is-${direction} ${tone}">${describeCm(value, limit)}</span>`;
+  toneOf(value, kind) {
+    return goalTone(value, kind, { ...readProfile(), weight: byDate(this.weights).pop()?.value });
   },
+
+  // Zmiana w tekście. Znak albo słowo zostaje, więc kolor to tylko dodatek.
+  toned(value, kind, text) {
+    const tone = this.toneOf(value, kind);
+    return tone ? `<span class="tone-${tone}">${text}</span>` : text;
+  },
+
+  // Etykieta ze zmianą. Strzałka pokazuje kierunek także bez koloru.
+  changeBadge(value, kind, extra = '') {
+    const direction = isNoise(value, TONE_LIMITS[kind]) ? 'same' : value < 0 ? 'down' : 'up';
+    const tone = this.toneOf(value, kind);
+    return `<span class="change-badge is-${direction} ${tone && `is-${tone}`}">${kind === 'kg' ? describeLoss(value, 'kg') : describeCm(value, TONE_LIMITS[kind])}${extra}</span>`;
+  },
+
+  // Najpierw łączny ubytek lub przyrost, potem kafelek dla każdego mierzonego obwodu.
 
   renderCircumferenceMetrics(sorted) {
     const latest = sorted[sorted.length - 1];
@@ -616,9 +654,9 @@ let app = {
     const summary = total === null ? '' : `
         <div class="metric-tile">
           <span class="metric-label">${isNoise(total, CM_TOTAL_ERROR) ? 'Zmiana centymetrów' : lossTitle(total, 'centymetrów')}</span>
-          <span class="metric-value">${isNoise(total, CM_TOTAL_ERROR) ? formatChange(total, 'cm') : `${formatKg(Math.abs(total))} cm`}</span>
+          <span class="metric-value">${this.toned(total, 'cmTotal', isNoise(total, CM_TOTAL_ERROR) ? formatChange(total, 'cm') : `${formatKg(Math.abs(total))} cm`)}</span>
           <span class="metric-sub">wszystkie obwody razem, ${this.sinceText()}${isNoise(total, CM_TOTAL_ERROR) ? ' (w granicy błędu taśmy)' : ''}</span>
-          ${recent === null ? '' : `<span class="metric-sub">ostatnio: ${this.changeBadge(recent, CM_TOTAL_ERROR)}</span>`}
+          ${recent === null ? '' : `<span class="metric-sub">ostatnio: ${this.changeBadge(recent, 'cmTotal')}</span>`}
         </div>
       `;
     document.getElementById('circumference-metrics').innerHTML = summary + Object.entries(CIRCUMFERENCE_LABELS).map(([field, label]) => {
@@ -630,7 +668,7 @@ let app = {
         <div class="metric-tile">
           <span class="metric-label">${label}</span>
           <span class="metric-value">${formatKg(last[field])} cm</span>
-          ${entries.length > 1 ? this.changeBadge(last[field] - first[field], CM_ERROR) : ''}
+          ${entries.length > 1 ? this.changeBadge(last[field] - first[field], 'cm') : ''}
           <span class="metric-sub">${entries.length > 1 ? this.sinceText() : 'jeden pomiar'}</span>
         </div>
       `;
@@ -644,7 +682,21 @@ let app = {
     return `Tydzień ${week} (${short(start)} – ${short(end)})`;
   },
 
-  // Rodzaj zdarzenia dotyczy całego tygodnia, więc przy wyborze widać tydzień, a nie dzień.
+  // Wpis dotyczy całego tygodnia. Lista: ten tydzień i wcześniejsze, a także tydzień poprawianego wpisu, jeśli jest spoza niej.
+  fillNoteWeeks(date = dayKey(new Date())) {
+    const current = weekOf(dayKey(new Date())).start;
+    const chosen = weekOf(date).start;
+    const monday = parseDay(current);
+    const weeks = new Set([chosen]);
+    for (let i = 0; i < NOTE_WEEKS; i++) {
+      weeks.add(dayKey(monday));
+      monday.setDate(monday.getDate() - 7);
+    }
+    const select = document.getElementById('note-date');
+    select.replaceChildren(...[...weeks].sort().reverse().map(week => new Option(`${this.formatWeek(week)}${week === current ? ', bieżący' : ''}`, week)));
+    select.value = chosen;
+  },
+
   showNoteWeek() {
     const date = document.getElementById('note-date').value;
     document.getElementById('note-week').textContent = `Co wystąpiło w tym tygodniu?${isDay(date) ? `\n${this.formatWeek(date)}` : ''}`;
@@ -669,7 +721,7 @@ let app = {
     const sorted = [...this.notes].sort((a, b) => new Date(b.date) - new Date(a.date));
 
     list.innerHTML = sorted.map(n => this.renderEntry(n.id, 'Note', `
-      <div class="measurement-date">${noteEvents(n).length ? this.formatWeek(n.date) : this.formatDate(n.date)}</div>
+      <div class="measurement-date">${this.formatWeek(n.date)}</div>
       ${n.text ? `<div class="measurement-value measurement-text">${this.escapeHtml(n.text)}</div>` : ''}
       ${noteEvents(n).length ? `<div class="measurement-value">${this.escapeHtml(noteEvents(n).join(', '))}</div>` : ''}
     `)).join('');
@@ -689,6 +741,9 @@ let app = {
   renderProfile() {
     const goal = readProfile()?.goal;
     document.getElementById('profile-info').textContent = goal ? `Cel: ${GOALS[goal]}` : 'Cel: nie wybrano';
+    document.getElementById('tone-hint').innerHTML = goal
+      ? 'Kolory zmian: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>.'
+      : 'Wybierz cel w „Moich danych”, a ubytki i przyrosty dostaną kolory.';
   },
 
   showProfileDialog() {
@@ -842,7 +897,7 @@ let app = {
     const text = document.getElementById('note-text');
     if (!note || (text.value.trim() && !this.editedNoteId && !confirm('W polu jest niezapisany tekst. Porzucić go?'))) return;
     this.editedNoteId = id;
-    document.getElementById('note-date').value = note.date;
+    this.fillNoteWeeks(note.date);
     this.fillNoteForm(note);
     document.getElementById('note-save').textContent = 'Zapisz zmiany';
     document.getElementById('note-cancel').classList.remove('hidden');
@@ -851,14 +906,14 @@ let app = {
 
   resetNoteForm() {
     this.editedNoteId = null;
-    this.setTodayDate(['note']);
+    this.fillNoteWeeks();
     this.fillNoteForm();
     document.getElementById('note-save').textContent = 'Zapisz';
     document.getElementById('note-cancel').classList.add('hidden');
   },
 
   saveNote() {
-    const date = document.getElementById('note-date').value;
+    const week = document.getElementById('note-date').value;
     const text = document.getElementById('note-text').value.trim();
 
     const tags = this.noteTagInputs().filter(input => input.checked).map(input => input.value);
@@ -876,13 +931,12 @@ let app = {
     }
 
     const edited = this.notes.find(n => n.id === this.editedNoteId);
-    const existing = this.notes.find(n => n.date === date && n !== edited);
-    if (existing && !confirm(`Na dzień ${this.formatDate(date)} masz już wpis:\n\n„${[existing.text, ...noteEvents(existing)].filter(Boolean).join(', ')}”\n\nZastąpić go nowym?`)) return;
+    const sameWeek = Boolean(edited) && weekOf(edited.date).start === week;
+    const date = sameWeek ? edited.date : week;
+    const existing = !sameWeek && this.notes.find(n => n !== edited && weekOf(n.date).start === week);
+    if (existing && !confirm(`${this.formatWeek(week)} ma już wpis:\n\n„${[existing.text, ...noteEvents(existing)].filter(Boolean).join(', ')}”\n\nZapisać kolejny? Tamten zostanie na liście. Aby go zmienić, wybierz Anuluj i kliknij przy nim „popraw”.`)) return;
     if (edited) {
-      this.notes = this.notes.filter(n => n !== existing);
       Object.assign(edited, { date, text, tags, other });
-    } else if (existing) {
-      Object.assign(existing, { text, tags, other });
     } else {
       this.notes.push({
         id: this.newId('n'),
@@ -928,21 +982,19 @@ let app = {
     const counted = this.sinceStart(this.weights);
     const total = counted.length > 1 ? last.value - counted[0].value : null;
     const previous = sorted[sorted.length - 2];
-    const goal = readProfile()?.goal;
     const min = sorted.reduce((a, b) => a.value < b.value ? a : b);
 
     document.getElementById('last-weight').textContent = `${formatKg(last.value)} kg`;
     document.getElementById('last-weight-date').textContent = this.formatDate(last.date);
 
     const changeEl = document.getElementById('weight-change');
-    changeEl.textContent = previous ? `${describeLoss(last.value - previous.value, 'kg')} od poprzedniego${gapText(previous.date, last.date)}` : '';
-    changeEl.className = 'metric-change' + (previous && ((goal === 'loss' && last.value > previous.value) || (goal === 'gain' && last.value < previous.value)) ? ' negative' : '');
+    changeEl.innerHTML = previous ? this.changeBadge(last.value - previous.value, 'kg', ` od poprzedniego${gapText(previous.date, last.date)}`) : '';
 
     document.getElementById('min-weight').textContent = `${formatKg(min.value)} kg`;
     document.getElementById('min-weight-date').textContent = this.formatDate(min.date);
 
     document.getElementById('total-change-label').textContent = total === null ? 'Zmiana wagi' : lossTitle(total, 'wagi');
-    document.getElementById('total-change').textContent = total === null ? '--' : `${formatKg(Math.abs(total))} kg`;
+    document.getElementById('total-change').innerHTML = total === null ? '--' : this.toned(total, 'kg', `${formatKg(Math.abs(total))} kg`);
     document.getElementById('total-change-since').textContent = this.sinceText();
     document.getElementById('measurement-count').textContent = this.weights.length;
     document.getElementById('measurement-span').textContent = `od ${this.formatDate(first.date)}`;
