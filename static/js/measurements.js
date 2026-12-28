@@ -426,9 +426,18 @@ let app = {
     return byDate(list).filter(item => !start || item.date >= start);
   },
 
-  sinceText() {
-    const start = this.startDate();
-    return start ? `od ${parseDay(start).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' })}` : 'od pierwszego pomiaru';
+  // Dwa porównania ostatniego pomiaru z listy od startu: z pierwszym (tydzień 0) i z ostatnim z wcześniejszego tygodnia.
+  // Gdy to ten sam pomiar, zostaje tylko pierwsze. Nazwa mówi, z którego tygodnia jest pomiar, także po przerwie.
+  comparisons(sorted) {
+    if (sorted.length < 2) return [];
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    const previous = sorted.filter(item => item.date < weekOf(last.date).start).pop();
+    const name = (date, word) => dietWeekName(date, word).replace('–', '\u2060–\u2060'); // daty nie łamią się w kafelku
+    return [
+      { entry: first, name: name(first.date) },
+      ...(previous && previous !== first ? [{ entry: previous, name: `Poprzedni: ${name(previous.date, 'tydzień')}` }] : [])
+    ];
   },
 
   toggleStart(date) {
@@ -492,31 +501,29 @@ let app = {
     return `<span class="change-badge is-${direction} ${tone && `is-${tone}`}">${describeCm(value, TONE_LIMITS[kind])}</span>`;
   },
 
-  // Najpierw łączny ubytek lub przyrost, potem kafelek dla każdego mierzonego obwodu.
-
+  // Najpierw wszystkie obwody razem, potem kafelek dla każdego mierzonego. W każdym te same dwa porównania.
   renderCircumferenceMetrics(sorted) {
     const latest = sorted[sorted.length - 1];
-    const total = sorted.length > 1 ? circumferenceDifference(latest, sorted[0]) : null;
-    const recent = sorted.length > 2 ? circumferenceDifference(latest, sorted[sorted.length - 2]) : null;
-    const summary = total === null ? '' : `
+    const rows = (list, difference, kind) => this.comparisons(list)
+      .map(({ entry, name }) => ({ name, change: difference(entry) }))
+      .filter(({ change }) => change !== null)
+      .map(({ name, change }) => `<div class="metric-compare"><span class="metric-sub">${name}</span>${this.changeBadge(change, kind)}</div>`).join('');
+    const total = rows(sorted, entry => circumferenceDifference(latest, entry), 'cmTotal');
+    const summary = !total ? '' : `
         <div class="metric-tile">
-          <span class="metric-label">${isNoise(total, CM_TOTAL_ERROR) ? 'Zmiana centymetrów' : lossTitle(total, 'centymetrów')}</span>
-          <span class="metric-value">${this.toned(total, 'cmTotal', isNoise(total, CM_TOTAL_ERROR) ? formatChange(total, 'cm') : `${formatKg(Math.abs(total))} cm`)}</span>
-          <span class="metric-sub">wszystkie obwody razem, ${this.sinceText()}${isNoise(total, CM_TOTAL_ERROR) ? ' (w granicy błędu taśmy)' : ''}</span>
-          ${recent === null ? '' : `<span class="metric-sub">ostatnio: ${this.changeBadge(recent, 'cmTotal')}</span>`}
+          <span class="metric-label">Wszystkie obwody razem</span>
+          ${total}
         </div>
       `;
     document.getElementById('circumference-metrics').innerHTML = summary + Object.entries(CIRCUMFERENCE_LABELS).map(([field, label]) => {
       const entries = sorted.filter(c => c[field]);
       if (!entries.length) return '';
-      const first = entries[0];
       const last = entries[entries.length - 1];
       return `
         <div class="metric-tile">
           <span class="metric-label">${label}</span>
           <span class="metric-value">${formatKg(last[field])} cm</span>
-          ${entries.length > 1 ? this.changeBadge(last[field] - first[field], 'cm') : ''}
-          <span class="metric-sub">${entries.length > 1 ? this.sinceText() : 'jeden pomiar'}</span>
+          ${rows(entries, entry => last[field] - entry[field], 'cm') || '<span class="metric-sub">jeden pomiar</span>'}
         </div>
       `;
     }).join('');
@@ -864,8 +871,8 @@ let app = {
       document.getElementById('last-weight-date').textContent = '--';
       document.getElementById('min-weight').textContent = '--';
       document.getElementById('min-weight-date').textContent = '--';
-      document.getElementById('total-change').textContent = '--';
-      document.getElementById('total-change-label').textContent = 'Zmiana wagi';
+      this.renderWeightChange('total', null);
+      this.renderWeightChange('recent', null);
       document.getElementById('measurement-count').textContent = '0';
       document.getElementById('measurement-span').textContent = '--';
       return;
@@ -874,8 +881,7 @@ let app = {
     const sorted = byDate(this.weights);
     const last = sorted[sorted.length - 1];
     const first = sorted[0];
-    const counted = this.sinceStart(this.weights);
-    const total = counted.length > 1 ? last.value - counted[0].value : null;
+    const [total, recent] = this.comparisons(this.sinceStart(this.weights));
     const min = sorted.reduce((a, b) => a.value < b.value ? a : b);
 
     document.getElementById('last-weight').textContent = `${formatKg(last.value)} kg`;
@@ -884,11 +890,19 @@ let app = {
     document.getElementById('min-weight').textContent = `${formatKg(min.value)} kg`;
     document.getElementById('min-weight-date').textContent = this.formatDate(min.date);
 
-    document.getElementById('total-change-label').textContent = total === null ? 'Zmiana wagi' : lossTitle(total, 'wagi');
-    document.getElementById('total-change').innerHTML = total === null ? '--' : this.toned(total, 'kg', `${formatKg(Math.abs(total))} kg`);
-    document.getElementById('total-change-since').textContent = this.sinceText();
+    this.renderWeightChange('total', total, last);
+    this.renderWeightChange('recent', recent, last);
     document.getElementById('measurement-count').textContent = this.weights.length;
     document.getElementById('measurement-span').textContent = `od ${this.formatDate(first.date)}`;
+  },
+
+  // Kafelek zmiany wagi: 'total' = do tygodnia 0, 'recent' = do poprzedniego tygodnia. Bez drugiego porównania nie ma drugiego kafelka.
+  renderWeightChange(id, comparison, last) {
+    const change = comparison ? last.value - comparison.entry.value : null;
+    document.getElementById(`${id}-change-label`).textContent = comparison ? lossTitle(change, 'wagi') : 'Zmiana wagi';
+    document.getElementById(`${id}-change`).innerHTML = comparison ? this.toned(change, 'kg', `${formatKg(Math.abs(change))} kg`) : '--';
+    document.getElementById(`${id}-change-since`).textContent = comparison ? comparison.name : 'od drugiego pomiaru';
+    if (id === 'recent') document.getElementById('recent-change-tile').hidden = !comparison;
   },
 
   // Zwykły przycisk, a nie drugi submit: Enter w formularzu ma tylko zapisać i zamknąć okno.

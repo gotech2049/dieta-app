@@ -342,6 +342,20 @@ button.primary:hover {
   font-size: 0.66rem;
 }
 
+/* Dwa porównania w kafelku obwodu: do tygodnia 0 i do poprzedniego */
+.metric-compare {
+  margin-top: 8px;
+}
+
+.metric-compare + .metric-compare {
+  padding-top: 6px;
+  border-top: 1px solid rgba(142, 203, 255, 0.16);
+}
+
+.metric-compare .change-badge {
+  margin-top: 4px;
+}
+
 /* Wyjaśnienie kafelka: po najechaniu, dotknięciu albo klawiszem Tab */
 .metric-tile.has-hint {
   overflow: visible;
@@ -1052,7 +1066,8 @@ textarea {
   font-size: 0.92rem;
 }
 
-#strava-metrics .chart-filter-btn {
+#strava-metrics .chart-filter-btn,
+#strava-periods .chart-filter-btn {
   flex: 0 1 auto;
   min-width: 0;
 }
@@ -1117,6 +1132,25 @@ textarea {
   font-size: 0.7rem;
   font-weight: 400;
   line-height: 1.3;
+}
+
+/* Więcej słupków: na wąskim ekranie mniejsze napisy, a pod słupkiem sam numer tygodnia */
+.strava-chart.is-dense .strava-value {
+  font-size: 0.7rem;
+}
+
+@media (max-width: 600px) {
+  .strava-chart.is-dense {
+    gap: 2px;
+  }
+
+  .strava-chart.is-dense .strava-value {
+    font-size: 0.6rem;
+  }
+
+  .strava-chart.is-dense .strava-word {
+    display: none;
+  }
 }
 
 .strava-chart + .strava-readout {
@@ -1615,6 +1649,11 @@ input[type="date"] {
   .metrics-row {
     grid-template-columns: repeat(2, 1fr);
     gap: 10px;
+  }
+
+  /* Pięć kafelków: ostatni na całą szerokość */
+  #recent-change-tile:not([hidden]) + .metric-tile {
+    grid-column: 1 / -1;
   }
 
   .section {

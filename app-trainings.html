@@ -41,13 +41,14 @@
 
       <div id="strava-section" hidden>
         <div class="section">
-          <h2>Ostatnie 7 dni</h2>
+          <h2>Ostatnie 7 dni <span id="strava-recent-range" class="week-name"></span></h2>
           <div id="strava-recent" class="metrics-row"></div>
           <p id="strava-status" class="measurement-meta"></p>
         </div>
 
         <div class="section">
-          <h2>Tydzień po tygodniu <span id="strava-chart-range" class="week-name">Ostatnie 7 tygodni</span></h2>
+          <h2>Tydzień po tygodniu <span id="strava-chart-range" class="week-name"></span></h2>
+          <div id="strava-periods" class="chart-controls" role="group" aria-label="Okres na wykresie"></div>
           <div id="strava-metrics" class="chart-controls" role="group" aria-label="Co pokazać na wykresie"></div>
           <p id="strava-chart-title" class="strava-readout"></p>
           <div id="strava-chart" class="strava-chart"></div>
