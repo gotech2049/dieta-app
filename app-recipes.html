@@ -992,6 +992,20 @@ button:hover {
   color: #b7f5dd;
 }
 
+.day-over {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 3px solid #ffd54f;
+  border-radius: 6px;
+  background: rgba(255, 213, 79, 0.1);
+  color: #ffe58a;
+  font-size: 0.8rem;
+}
+
+.day-over[hidden] {
+  display: none;
+}
+
 .water-dialog {
   width: min(360px, calc(100vw - 32px));
   padding: 0;
@@ -1413,17 +1427,16 @@ button:hover {
   border-top: 1px solid rgba(123, 223, 242, 0.18);
 }
 
-/* Dodatkowe pozycje dnia: jedna ramka jak przy posiłku */
+/* Dodatkowe pozycje dnia: jedna pomarańczowa ramka, żeby różniła się od posiłków z planu */
 .extras-box {
   margin: 8px 0;
   padding: 4px 10px;
-  border: 1px solid rgba(123, 223, 242, 0.18);
+  border: 1px solid #ffb74d;
   border-radius: 10px;
   background: rgba(8, 14, 24, 0.62);
 }
 
 .extras-box.is-eaten {
-  border-color: rgba(137, 240, 202, 0.6);
   background: rgba(10, 30, 32, 0.72);
 }
 

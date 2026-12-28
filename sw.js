@@ -1,5 +1,5 @@
 // Service worker: najpierw sieć (świeże przepisy i kod), a bez połączenia - kopia z pamięci podręcznej.
-const CACHE_NAME = 'planner-v41';
+const CACHE_NAME = 'planner-v42';
 const APP_SHELL = [
   'index.html',
   'app-settings.html',

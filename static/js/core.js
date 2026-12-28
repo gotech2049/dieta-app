@@ -21,7 +21,7 @@ const RECIPE_TYPE_LABELS = {
 };
 const MACRO_FIELDS = ['protein', 'fat', 'carbs'];
 const MACRO_LABELS = { protein: 'B', fat: 'T', carbs: 'W' };
-const PORTION_OPTIONS = [0.5, 1, 1.5, 2, 3];
+const PORTION_OPTIONS = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 7];
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));

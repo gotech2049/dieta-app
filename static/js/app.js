@@ -1611,6 +1611,11 @@ function renderDayCalories(selectedByDay, portions = readPortions()) {
     output.classList.toggle('is-deficit', balance < 0 && !isNextWeek());
     output.classList.toggle('is-balanced', totalCalories > 0 && balance === 0);
 
+    // Żółty komunikat, gdy odhaczone i dodatkowe jedzenie ma więcej kalorii niż plan dnia.
+    const over = document.querySelector(`.day-over[data-day="${day}"]`);
+    over.hidden = isNextWeek() || !totalCalories || balance <= 0;
+    over.textContent = over.hidden ? '' : `O ${balance} kcal więcej, niż było w planie na ten dzień.`;
+
     const macrosOutput = document.querySelector(`.day-macros[data-day="${day}"]`);
     if (macrosOutput) {
       const showMacros = MACRO_FIELDS.some(field => planned[field] > 0);
@@ -1891,6 +1896,7 @@ function renderMealSelectors(recipes) {
             </span>
           </div>
         </div>
+        <p class="day-over" data-day="${day}" role="status" hidden></p>
         ${selectors}
         <div class="day-extras">
           <details class="extras-box" data-day="${day}" ${openExtras.has(day) ? 'open' : ''} hidden>
