@@ -79,23 +79,28 @@
 
           <p id="weight-week-status" class="week-status"></p>
 
-          <div class="chart-controls">
-            <button class="chart-filter-btn" data-weight-range="month" data-click="app.updateChartRange('month')">Miesiąc</button>
-            <button class="chart-filter-btn is-active" data-weight-range="quarter" data-click="app.updateChartRange('quarter')">3 miesiące</button>
-            <button class="chart-filter-btn" data-weight-range="year" data-click="app.updateChartRange('year')">Rok</button>
-            <button class="chart-filter-btn" data-weight-range="all" data-click="app.updateChartRange('all')">Całość</button>
+          <!-- Jeden wykres dla obu zakładek: switchTab przenosi go do otwartej (Waga albo Obwody). -->
+          <div id="weight-chart-slot" class="chart-slot">
+            <div id="chart-block">
+              <div class="chart-controls">
+                <button class="chart-filter-btn" data-weight-range="month" data-click="app.updateChartRange('month')">Miesiąc</button>
+                <button class="chart-filter-btn is-active" data-weight-range="quarter" data-click="app.updateChartRange('quarter')">3 miesiące</button>
+                <button class="chart-filter-btn" data-weight-range="year" data-click="app.updateChartRange('year')">Rok</button>
+                <button class="chart-filter-btn" data-weight-range="all" data-click="app.updateChartRange('all')">Całość</button>
+              </div>
+
+              <p id="chart-series-label" class="series-label">Pokaż na wykresie</p>
+              <div id="chart-series" class="chart-series" role="group" aria-labelledby="chart-series-label"></div>
+
+              <div class="weight-chart-wrap">
+                <div id="weight-chart" class="weight-chart"></div>
+                <div id="all-charts" class="all-charts" hidden></div>
+                <div id="chart-tooltip" class="chart-tooltip" hidden></div>
+              </div>
+
+              <p id="chart-preview" class="chart-preview" aria-live="polite"></p>
+            </div>
           </div>
-
-          <p id="chart-series-label" class="series-label">Pokaż na wykresie</p>
-          <div id="chart-series" class="chart-series" role="group" aria-labelledby="chart-series-label"></div>
-
-          <div class="weight-chart-wrap">
-            <div id="weight-chart" class="weight-chart"></div>
-            <div id="all-charts" class="all-charts" hidden></div>
-            <div id="chart-tooltip" class="chart-tooltip" hidden></div>
-          </div>
-
-          <p id="chart-preview" class="chart-preview" aria-live="polite"></p>
 
           <div id="weight-list" class="measurement-list"></div>
         </div>
@@ -111,6 +116,8 @@
           </div>
 
           <p id="circumference-week-status" class="week-status"></p>
+
+          <div id="circumference-chart-slot" class="chart-slot"></div>
 
           <div id="circumference-list" class="measurement-list"></div>
         </div>

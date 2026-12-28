@@ -60,7 +60,8 @@ let app = {
   editedNoteId: null,
   profileEdited: false, // „Moje dane” mają niezapisane zmiany
   currentChartRange: 'quarter',
-  chartSeries: 'weight', // albo pole obwodu, np. 'waist', albo 'all'
+  chartSeries: 'weight', // w zakładce Obwody: pole obwodu, np. 'waist', albo 'all'
+  circumferenceSeries: 'all', // ostatni wybór w zakładce Obwody
 
   init() {
     this.loadData();
@@ -180,13 +181,15 @@ let app = {
 
   showSeries(series) {
     this.chartSeries = series;
+    if (series !== 'weight') this.circumferenceSeries = series;
     this.drawChart();
   },
 
-  // Przyciski wyboru: waga i tylko te obwody, które mają pomiary.
+  // Przyciski wyboru w zakładce Obwody: tylko te, które mają pomiary. Waga ma jeden wykres, więc bez przycisków.
   renderSeriesButtons() {
-    const shown = Object.keys(CHART_SERIES).filter(series => series === 'weight' || series === this.chartSeries || this.seriesEntries(series).length);
-    document.getElementById('chart-series').innerHTML = [...shown, ...(shown.length > 1 ? ['all'] : [])].map(series =>
+    const shown = this.chartSeries === 'weight' ? [] : Object.keys(CIRCUMFERENCE_LABELS).filter(series => series === this.chartSeries || this.seriesEntries(series).length);
+    ['chart-series', 'chart-series-label'].forEach(id => { document.getElementById(id).hidden = !shown.length; });
+    document.getElementById('chart-series').innerHTML = [...shown, ...(shown.length ? ['all'] : [])].map(series =>
       `<button type="button" class="chart-filter-btn series-btn ${series === this.chartSeries ? 'is-active' : ''}" aria-pressed="${series === this.chartSeries}" data-click="app.showSeries('${series}')">${series === 'all' ? 'Wszystkie' : CHART_SERIES[series]}</button>`).join('');
   },
 
@@ -197,14 +200,14 @@ let app = {
       : this.circumferences.filter(c => c[series]).map(c => ({ id: c.id, date: c.date, value: c[series] }));
   },
 
-  // Mały wykres dla każdego parametru. Wspólny czas i ta sama wysokość 1 cm lub 1 kg, więc nachylenia można porównywać.
+  // Mały wykres dla każdego obwodu. Wspólny czas i ta sama wysokość 1 cm, więc nachylenia można porównywać.
   drawAllCharts() {
     const area = document.getElementById('all-charts');
-    const all = Object.keys(CHART_SERIES)
+    const all = Object.keys(CIRCUMFERENCE_LABELS)
       .filter(series => this.seriesEntries(series).length)
       .map(series => ({ series, data: this.getFilteredEntries(this.seriesEntries(series)) }));
     document.getElementById('chart-preview').textContent = all.length
-      ? 'Zmiana w wybranym okresie. Kliknij parametr, aby go powiększyć.'
+      ? 'Zmiana w wybranym okresie. Kliknij obwód, aby go powiększyć.'
       : 'Dodaj pierwszy pomiar, a pojawią się tu wykresy.';
     area.innerHTML = all.map(({ series, data }) => {
       const last = data[data.length - 1];
@@ -582,7 +585,10 @@ let app = {
     document.querySelectorAll('.tab-btn').forEach(e => e.classList.remove('active'));
     document.getElementById(tab + '-tab').classList.add('active');
     document.querySelector(`[data-click="app.switchTab('${tab}')"]`).classList.add('active');
-    if (tab === 'weight') this.drawChart();
+    if (tab === 'weight' || tab === 'circumference') {
+      document.getElementById(`${tab}-chart-slot`).append(document.getElementById('chart-block'));
+      this.showSeries(tab === 'weight' ? 'weight' : this.circumferenceSeries);
+    }
     this.renderCalories();
   },
 

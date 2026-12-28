@@ -1242,6 +1242,8 @@ textarea {
   gap: 10px;
 }
 
+.chart-series[hidden],
+.series-label[hidden],
 .all-charts[hidden],
 .weight-chart[hidden] {
   display: none;
@@ -1360,7 +1362,7 @@ input[type="date"] {
   color-scheme: dark;
 }
 
-.chart-preview + .measurement-list {
+.chart-slot + .measurement-list {
   margin-top: 14px;
 }
 
