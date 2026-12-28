@@ -5,7 +5,8 @@ const DIET_TRAININGS = [
   ['strength', 'TRENING SIŁOWY'],
   ['cardio', 'TRENING CARDIO'],
   ['interval', 'TRENING INTERWAŁOWY'],
-  ['sport', 'ZAJĘCIA ZORGANIZOWANE']
+  ['sport', 'ZAJĘCIA ZORGANIZOWANE'],
+  ['other', 'INNE (NP. SPACERY)'] // tego wiersza nie ma w arkuszu dietetyka
 ];
 const DIET_MIN_WEEKS = 12;
 
@@ -35,7 +36,7 @@ const dietFirstDay = (circumferences, weights) => [...circumferences, ...weights
 // Treningi jednej kategorii w tygodniu: wpisane w module „Dla dietetyka”, ale nie mniej niż dodanych ręcznie w module Treningi.
 // kind to rodzaj, np. „bieganie, rower”: wpisany albo z opisów treningów dodanych ręcznie.
 function weekTraining(type, monday, trainings, summaries) {
-  const added = trainings.filter(t => t.type === type && isDay(t.date) && dietInWeek(t.date, monday));
+  const added = trainings.filter(t => reportCategory(t.type) === type && isDay(t.date) && dietInWeek(t.date, monday));
   const { count = 0, minutes = 0, kind = '' } = summaries.find(item => item.date === monday)?.[type] || {};
   return {
     count: Math.max(count, added.length),
@@ -190,18 +191,19 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   }
 
   // Okoliczności tygodnia (zaznaczone w „Samopoczuciu”) i treningi
-  set('A20', { v: 'Czy wystąpiła miesiączka, choroba, większy stres, problemy ze spaniem, spotkanie towarzyskie, urlop?', s: DIET_STYLE.orange });
+  set('A20', { v: 'Czy wystąpiła miesiączka, choroba, większy stres, problemy ze spaniem, spotkanie towarzyskie, urlop, podróż służbowa?', s: DIET_STYLE.orange });
   set('B20', { s: DIET_STYLE.orange });
   merges.push('A20:B20');
   for (let k = 1; k <= weekCount; k++) {
     const happened = new Set(events.filter(n => dietInWeek(n.date, weekStart(k))).flatMap(noteEvents));
+    if ([...circ, ...wts].some(item => dietInWeek(item.date, weekStart(k)))) happened.delete(NOTE_TAGS.nomeasure);
     set(`${L(2 + k)}20`, { v: [...Object.values(NOTE_TAGS).filter(label => happened.delete(label)), ...happened].join(', '), s: DIET_STYLE.text });
   }
 
   set('A21', { v: 'ILOŚĆ I RODZAJ TRENINGU W DANYM TYGODNIU', s: DIET_STYLE.orange });
-  ['A22', 'A23', 'A24'].forEach(ref => set(ref, { s: DIET_STYLE.orange }));
-  merges.push('A21:A24');
-  const heights = { 1: 22, 2: 22, 3: 30, 4: 30, 20: 62, 25: 30 };
+  ['A22', 'A23', 'A24', 'A25'].forEach(ref => set(ref, { s: DIET_STYLE.orange }));
+  merges.push('A21:A25');
+  const heights = { 1: 22, 2: 22, 3: 30, 4: 30, 20: 62, 26: 30 };
   DIET_TRAININGS.forEach(([type, label], i) => {
     const row = 21 + i;
     set(`B${row}`, { v: label, s: DIET_STYLE.text });
@@ -215,7 +217,7 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   });
 
   // Przypomnienie: wysyłka pomiarów co dwa tygodnie
-  for (let k = 2; k <= weekCount; k += 2) set(`${L(2 + k)}25`, { v: 'WYŚLIJ POMIARY', s: DIET_STYLE.red });
+  for (let k = 2; k <= weekCount; k += 2) set(`${L(2 + k)}26`, { v: 'WYŚLIJ POMIARY', s: DIET_STYLE.red });
 
   const widths = { 1: 23.66, 2: 26.33 };
   for (let col = 3; col <= lastCol; col++) widths[col] = 14.11;
@@ -244,7 +246,7 @@ function dietitianTableHtml(sheet) {
     return formatKg(cell.v);
   };
   let rows = '';
-  for (let row = 1; row <= 25; row++) {
+  for (let row = 1; row <= 26; row++) {
     rows += '<tr>';
     for (let col = 1; col <= sheet.lastCol; col++) {
       const ref = `${dietColName(col)}${row}`;
@@ -397,7 +399,7 @@ function buildDietitianXlsx(sheet) {
   const cols = Object.entries(sheet.widths).map(([col, width]) => `<col min="${col}" max="${col}" width="${width}" customWidth="1"/>`).join('');
   const merges = sheet.merges.map(ref => `<mergeCell ref="${ref}"/>`).join('');
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${L(sheet.lastCol)}25"/><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rowXml}</sheetData><mergeCells count="${sheet.merges.length}">${merges}</mergeCells><pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${L(sheet.lastCol)}26"/><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rowXml}</sheetData><mergeCells count="${sheet.merges.length}">${merges}</mergeCells><pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>`;
 
   const files = [
     { name: '[Content_Types].xml', text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

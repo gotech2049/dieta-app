@@ -7,7 +7,6 @@ const STRAVA_KEY = 'dieta_strava_v1'; // { fetchedAt, activities }
 const STRAVA_MAX_AGE = 7 * 86400000;
 const STRAVA_LATE = 2 * 86400000; // po tylu dniach bez nowej kopii coś jest nie tak
 const STRAVA_CHECK_EVERY = 15 * 60000;
-const STRAVA_FIRST_WEEKS = 4; // tyle tygodni przed „pokaż wcześniejsze”
 
 const STRAVA_KINDS = {
   strength: ['WeightTraining'],
@@ -141,9 +140,8 @@ function stravaRecent(trainings, today = dayKey(new Date())) {
 }
 
 const strava = {
-  showAll: false,
   metric: 'time',
-  chosenWeek: 0, // słupek wykresu: 0 = bieżący tydzień
+  chosenWeek: 0, // ile tygodni wstecz, 0 = bieżący: słupek wykresu i lista pod nim
   checkedAt: 0,
 
   read() {
@@ -195,12 +193,11 @@ const strava = {
     status.className = late ? 'week-status' : 'measurement-meta';
     this.renderRecent(trainings);
     const weeks = groupStravaWeeks(trainings);
-    this.renderChart(weeks.slice(0, STRAVA_CHART_WEEKS));
-    const shown = this.showAll ? weeks : weeks.slice(0, STRAVA_FIRST_WEEKS);
-    document.getElementById('strava-list').innerHTML = shown.map((week, index) => this.renderWeek(week, index)).join('');
-    const more = document.getElementById('strava-more');
-    more.hidden = weeks.length <= STRAVA_FIRST_WEEKS;
-    more.textContent = this.showAll ? 'Pokaż mniej' : `Pokaż wcześniejsze tygodnie (${weeks.length - STRAVA_FIRST_WEEKS})`;
+    this.renderChart(weeks);
+    document.getElementById('strava-week-name').textContent = this.weekTitle(weeks[this.chosenWeek], this.chosenWeek);
+    document.getElementById('strava-week-prev').disabled = this.chosenWeek === weeks.length - 1;
+    document.getElementById('strava-week-next').disabled = this.chosenWeek === 0;
+    document.getElementById('strava-list').innerHTML = this.renderWeek(weeks[this.chosenWeek]);
   },
 
   renderRecent(trainings) {
@@ -227,7 +224,13 @@ const strava = {
 
   shortDay: day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' }),
 
-  renderChart(weeks) {
+  // Osiem tygodni, wśród których jest wybrany. Starsze pokazują się, gdy wybrany wyjdzie poza wykres.
+  renderChart(allWeeks) {
+    this.chosenWeek = Math.min(this.chosenWeek, allWeeks.length - 1);
+    const first = Math.floor(this.chosenWeek / STRAVA_CHART_WEEKS) * STRAVA_CHART_WEEKS;
+    const weeks = allWeeks.slice(first, first + STRAVA_CHART_WEEKS);
+    const chosen = this.chosenWeek - first;
+    document.getElementById('strava-chart-range').textContent = first ? `Tygodnie ${this.shortDay(weeks[weeks.length - 1].start)}–${this.shortDay(weeks[0].end)}` : 'Ostatnie 8 tygodni';
     const metric = STRAVA_METRICS[this.metric];
     document.getElementById('strava-metrics').innerHTML = Object.entries(STRAVA_METRICS).map(([key, { label }]) =>
       `<button type="button" class="chart-filter-btn ${key === this.metric ? 'is-active' : ''}" aria-pressed="${key === this.metric}" data-click="app.showStravaMetric('${key}')">${label}</button>`).join('');
@@ -237,20 +240,18 @@ const strava = {
     const describe = index => lists[index].length ? metric.show(lists[index]) : none;
     const values = lists.map(metric.value);
     const max = Math.max(...values, 1);
-    if (this.chosenWeek >= weeks.length) this.chosenWeek = 0;
-    document.getElementById('strava-readout').innerHTML = `${this.weekTitle(weeks[this.chosenWeek], this.chosenWeek)}: <strong>${describe(this.chosenWeek)}</strong>`;
+    document.getElementById('strava-readout').innerHTML = `${this.weekTitle(weeks[chosen], this.chosenWeek)}: <strong>${describe(chosen)}</strong>`;
     // Od najstarszego. Pod słupkiem jest poniedziałek, od którego zaczął się tydzień.
     document.getElementById('strava-chart').innerHTML = weeks.map((week, index) => `
-      <button type="button" class="${index ? '' : 'is-current'}" data-click="app.chooseStravaWeek('${index}')" aria-pressed="${index === this.chosenWeek}" aria-label="${this.weekTitle(week, index)}: ${describe(index)}">
+      <button type="button" class="${first + index ? '' : 'is-current'}" data-click="app.chooseStravaWeek('${first + index}')" aria-pressed="${index === chosen}" aria-label="${this.weekTitle(week, first + index)}: ${describe(index)}">
         <span class="strava-value">${values[index] ? metric.short(values[index]) : '–'}</span>
         <span class="strava-bar" style="height: ${values[index] ? Math.max(3, Math.round(values[index] / max * 140)) : 0}px"></span>
-        <span class="strava-day">${this.shortDay(week.start)}${index ? '' : '<br />trwa'}</span>
+        <span class="strava-day">${this.shortDay(week.start)}${first + index ? '' : '<br />trwa'}</span>
       </button>`).reverse().join('');
   },
 
-  renderWeek({ start, end, items }, index) {
-    const title = `<strong>${this.weekTitle({ start, end }, index)}</strong>`;
-    if (!items.length) return `<div class="strava-week is-empty">${title}<span class="strava-sum">bez treningu</span></div>`;
+  renderWeek({ items }) {
+    if (!items.length) return '<div class="strava-week is-empty"><span class="strava-sum">bez treningu</span></div>';
     const trainings = withoutWalks(items);
     const walks = onlyWalks(items);
     const distance = sumOf(trainings, 'distance');
@@ -269,11 +270,11 @@ const strava = {
       return some.length ? `<li>${some.length} × ${label}: ${formatTime(some)}${km ? `, ${formatKm(km)}` : ''}</li>` : '';
     }).join('');
     return `
-      <details class="strava-week" ${index < 2 ? 'open' : ''}>
-        <summary>${title}<span class="strava-sum">${sum}</span></summary>
+      <div class="strava-week">
+        <span class="strava-sum">${sum}</span>
         <ul>${kinds}</ul>
         <div class="measurement-list">${items.map(item => this.renderTraining(item)).join('')}</div>
-      </details>`;
+      </div>`;
   },
 
   renderTraining(item) {
@@ -293,8 +294,8 @@ const strava = {
   }
 };
 
-app.toggleStrava = () => {
-  strava.showAll = !strava.showAll;
+app.moveStravaWeek = step => {
+  strava.chosenWeek = Math.max(0, strava.chosenWeek + (step === 'prev' ? 1 : -1));
   strava.render();
 };
 

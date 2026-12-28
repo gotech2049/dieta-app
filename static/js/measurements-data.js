@@ -19,18 +19,19 @@ const CIRCUMFERENCE_LABELS = {
   belly: 'Pas', hips: 'Biodra', thighs: 'Udo', calf: 'Łydka'
 };
 // Okoliczności tygodnia z formularza dietetyka, zaznaczane w „Samopoczuciu”. Własna, krótka jest w polu other.
-const NOTE_TAGS = { period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'spotkanie towarzyskie', vacation: 'urlop wypoczynkowy' };
+const NOTE_TAGS = { nomeasure: 'brak pomiarów', period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'spotkanie towarzyskie', vacation: 'urlop wypoczynkowy', trip: 'podróż służbowa' };
 const NOTE_OTHER_LENGTH = 40;
 // Formularz raportu na czas uzupełniania pomiarów. W sessionStorage: znika po powrocie albo po zamknięciu karty.
 const REPORT_DRAFT_KEY = 'dieta_report_draft';
 const noteEvents = note => [...Object.keys(NOTE_TAGS).filter(tag => note.tags?.includes(tag)).map(tag => NOTE_TAGS[tag]), ...(note.other ? [note.other] : [])];
 const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
 const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne', walk: 'spacer' };
-const isWalk = type => type === 'walk'; // spacery są widoczne, ale nie wchodzą do sumy treningów ani do raportu
-const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport']; // te rodzaje są w tabeli dietetyka
+const isWalk = type => type === 'walk'; // spacery są widoczne, ale nie wchodzą do sumy treningów, a w raporcie są w kategorii „inne”
+const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport', 'other']; // kategorie w tabeli dietetyka
+const reportCategory = type => REPORT_TRAININGS.includes(type) ? type : 'other'; // spacery i elastyczność to w raporcie „inne”
 const REPORT_LIMITS = { count: 50, minutes: 5000 };
 const REPORT_KIND_LENGTH = 80; // rodzaj treningu, np. „bieganie, rower”
-const REPORT_WEEKS = 2; // raport idzie co dwa tygodnie, więc tyle tygodni widać od razu, starsze są zwinięte
+const REPORT_WEEKS = 2; // raport idzie co dwa tygodnie, więc tyle tygodni widać naraz, starsze są pod strzałką
 const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
 const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa razy”, osobno na każdym urządzeniu
 const READING_LIMIT = 1; // cm: przy większej różnicy potrzebny jest trzeci pomiar
@@ -86,6 +87,11 @@ function minutesFromText(text) {
 }
 
 const trainingMinutes = item => item.minutes || minutesFromText(item.description);
+
+// Tydzień z zaznaczonym „brak pomiarów”. Jeśli jednak jest w nim pomiar, liczy się pomiar.
+const isInWeek = (item, monday) => isDay(item.date) && weekOf(item.date).start === monday;
+const isUnmeasuredWeek = (monday, notes, measurements) => notes.some(note => note.tags?.includes('nomeasure') && isInWeek(note, monday))
+  && !measurements.some(item => isInWeek(item, monday));
 
 // Tylko znane pola i typy. Zwraca pola wpisu bez id i daty albo null.
 const MEASUREMENT_CLEANERS = (() => {

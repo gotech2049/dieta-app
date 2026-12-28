@@ -59,6 +59,14 @@ function suspiciousChange(entries, date, value, unit) {
 const COMMENTS = {
   low: () => ['Waga jest poniżej zakresu uznawanego za prawidłowy przy tym wzroście. Zanim będziesz dalej ją obniżać, porozmawiaj z dietetykiem lub lekarzem.'],
   fast: () => ['Waga spada dość szybko, ponad 1% tygodniowo. Daj o tym znać dietetykowi. Spokojniejsze tempo jest łatwiejsze do utrzymania i lepiej chroni mięśnie.'],
+  away: () => [
+    'Przerwa w pomiarach jest zaznaczona, więc nic Cię nie goni. Zmierz się po powrocie, najlepiej po 2–3 dniach zwykłego jedzenia.',
+    'Masz zaznaczony tydzień bez pomiarów. Po powrocie wystarczy jeden pomiar, żeby wrócić na bieżąco.'
+  ],
+  backAway: ({ change, weeks }) => [
+    `To pierwszy pomiar po zaznaczonej przerwie (${weeks} tyg.): ${change}. Inne jedzenie, sen i podróż chwilowo zmieniają wagę, więc porównaj go z następnym.`,
+    `Po przerwie, którą masz zaznaczoną: ${change}. Potraktuj ten wynik jako nowy start, a kierunek pokaże kolejny tydzień.`
+  ],
   first: () => ['Pierwszy pomiar jest zapisany, to dobry początek. Następny za tydzień pokaże kierunek.'],
   old: ({ days }) => [
     `Ostatni pomiar jest sprzed ${days} dni. Bez wyrzutów: nowy pokaże, gdzie teraz jesteś.`,
@@ -189,6 +197,10 @@ function progressSituation({ weights, circumferences, notes = [], profile, today
     if (weekly < -0.01) return situation('fast');
   }
   if (kg === null && cm === null) return situation('first');
+  const isAway = date => notes.some(n => n.tags?.includes('nomeasure') && isInWeek(n, weekOf(date).start));
+  const beforeWeek = parseDay(today);
+  beforeWeek.setDate(beforeWeek.getDate() - 7);
+  if (values.days > 7 && (isAway(today) || isAway(dayKey(beforeWeek)))) return situation('away');
   if (values.days > 14) return situation('old');
   if (!goal) return situation('noGoal');
 
@@ -203,6 +215,8 @@ function progressSituation({ weights, circumferences, notes = [], profile, today
     if (tags.has('period')) return situation('period');
     if (tags.has('illness') || tags.has('stress') || tags.has('sleep')) return situation('hardWeek');
   }
+  const awayBetween = weeks > 1 && notes.some(n => n.tags?.includes('nomeasure') && weekOf(n.date).start > earlierWeight.date && weekOf(n.date).end < weight.date);
+  if (awayBetween) return situation('backAway');
   if (weeks > 1) return situation(down(kg, 0.1) ? 'backDown' : up(kg, 0.1) ? 'backUp' : 'backFlat');
   if (kg === null && down(freshCm, CM_TOTAL_ERROR)) return situation('cmOnlyDown');
   if (down(kg, 0.1) && down(freshCm, CM_TOTAL_ERROR)) return situation('bothDown');
@@ -264,6 +278,18 @@ let app = {
     const target = location.hash.slice(1);
     if (['weight', 'circumference', 'notes'].includes(target)) this.switchTab(target);
     if (target === 'profile') this.showProfileDialog();
+    // „Zaznacz” przy tygodniu bez pomiarów: wybrany tydzień i zaznaczony „brak pomiarów”, powód wybiera się samemu.
+    const week = target.startsWith('notes-') ? target.slice(6) : '';
+    if (!isDay(week)) return;
+    this.switchTab('notes');
+    const note = this.notes.find(item => isInWeek(item, weekOf(week).start));
+    if (note) this.editNote(note.id);
+    else {
+      this.fillNoteWeeks(week);
+      this.showNoteWeek();
+    }
+    document.querySelector('#note-tags input[value="nomeasure"]').checked = true;
+    document.getElementById('note-tags').scrollIntoView({ block: 'center' });
   },
 
   refresh() {
@@ -924,6 +950,11 @@ let app = {
     }
     if (!text && !tags.length && !other) {
       this.showMessage('Napisz coś albo zaznacz, co wystąpiło', 'error');
+      return;
+    }
+
+    if (tags.includes('nomeasure') && [...this.weights, ...this.circumferences].some(item => isInWeek(item, week))) {
+      this.showMessage('W tym tygodniu jest zapisany pomiar. Odznacz „brak pomiarów”.', 'error');
       return;
     }
 

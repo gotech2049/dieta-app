@@ -595,6 +595,10 @@ textarea {
   padding: 0;
 }
 
+#note-tags label:first-child {
+  flex-basis: 100%;
+}
+
 /* Strona „Dla dietetyka” */
 #dietitian-form label {
   font-size: 0.85rem;
@@ -614,17 +618,6 @@ textarea {
 
 .report-fields .input-group {
   margin-bottom: 12px;
-}
-
-.report-weeks + details {
-  margin-top: 12px;
-}
-
-#dietitian-weeks summary {
-  padding: 10px 0;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 0.88rem;
 }
 
 .report-weeks {
@@ -916,24 +909,52 @@ textarea {
   background: rgba(9, 13, 24, 0.45);
 }
 
-.strava-week summary,
-.strava-week.is-empty {
-  padding: 11px 14px;
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 12px 0;
   font-size: 0.88rem;
+  text-align: center;
 }
 
-.strava-week summary {
-  margin: 0 -14px;
-  cursor: pointer;
+.week-nav[hidden] {
+  display: none;
 }
 
-.strava-week strong {
-  font-weight: 600;
+.week-nav button {
+  flex: none;
+  width: auto;
+  min-width: 0;
+  padding: 10px 12px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.week-nav button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .week-nav {
+    flex-wrap: wrap;
+  }
+
+  .week-nav strong {
+    flex: 1 0 100%;
+    order: -1;
+  }
+}
+
+.measurement-meta a {
+  color: var(--accent);
 }
 
 .strava-sum {
   display: block;
-  margin-top: 3px;
+  padding: 11px 0;
   color: #89f0ca;
   font-size: 0.82rem;
 }
@@ -1456,6 +1477,11 @@ input[type="date"] {
 
 #calorie-list .measurement-item.is-partial {
   opacity: 0.65;
+}
+
+#calorie-list .measurement-item.is-chosen {
+  border-color: #52e5d1;
+  opacity: 1;
 }
 
 #calorie-metrics,

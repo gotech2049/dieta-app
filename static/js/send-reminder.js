@@ -18,8 +18,20 @@ function measuredDates(key) {
   return (Array.isArray(list) ? list : []).map(item => item?.date).filter(isReminderDate).sort();
 }
 
+// Bieżący tydzień ma w „Samopoczuciu” zaznaczony „brak pomiarów”.
+function isMeasurementSkipped(now) {
+  const back = (now.getDay() + 6) % 7;
+  const day = offset => {
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - back + offset);
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  };
+  const notes = reminderData('measurements_notes_v1');
+  return Array.isArray(notes) && notes.some(note => Array.isArray(note?.tags) && note.tags.includes('nomeasure') && note.date >= day(0) && note.date <= day(6));
+}
+
 // Tekst przypomnienia o pomiarze albo pusty. Waga i obwody osobno; czego nigdy nie mierzono, o tym nie przypomina.
 function measureReminder(now = new Date()) {
+  if (isMeasurementSkipped(now)) return '';
   const due = [['wagi', 'measurements_weight_v1'], ['obwodów', 'measurements_circumference_v1']]
     .map(([name, key]) => ({ name, last: measuredDates(key).pop() }))
     .filter(({ last }) => last && reminderAge(last, now) >= MEASURE_EVERY_DAYS);
@@ -40,7 +52,7 @@ function sendReminder(now = new Date()) {
 // Zakończone tygodnie bez treningów dla dietetyka, albo pusty tekst. Zasady jak w dietitian.js: liczy się od poniedziałku
 // po starcie pomiarów, a tydzień jest gotowy, gdy ma wpis, trening dodany ręcznie albo zaznaczone „bez treningów”.
 function trainingReminder(now = new Date()) {
-  const types = ['strength', 'cardio', 'interval', 'sport'];
+  const types = ['strength', 'cardio', 'interval', 'sport', 'other'];
   const list = key => { const data = reminderData(key); return Array.isArray(data) ? data : []; };
   const day = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   const plus = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
@@ -55,7 +67,7 @@ function trainingReminder(now = new Date()) {
     const [from, to] = [day(week), day(plus(week, 6))];
     const summary = summaries.find(item => item?.date === from);
     const isDone = summary?.none || types.some(type => summary?.[type]?.count || summary?.[type]?.minutes)
-      || trainings.some(item => types.includes(item?.type) && item.date >= from && item.date <= to);
+      || trainings.some(item => item?.date >= from && item.date <= to);
     if (!isDone) missing.push(week);
   }
   if (!missing.length) return '';

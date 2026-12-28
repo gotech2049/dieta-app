@@ -127,7 +127,7 @@ function mergeRecipeMaps(base, local, remote, conflicts, choice) {
   });
 }
 
-// Plan: { weeks: { id: { savedAt, days: { dzień: { posiłek: { name, portion, eaten, skipped, swaps } } }, bought, extras: { dzień: { id: { name, calories } } } } }, substitutes }.
+// Plan: { weeks: { id: { savedAt, days: { dzień: { posiłek: { name, portion, eaten, skipped, swaps } } }, bought, extras: { dzień: { id: { name, calories, portion, meal, eaten } } } } }, substitutes }.
 function cleanSyncPlan(plan) {
   const nutrition = value => (Array.isArray(value) && value.length === 4 && value.every(item => Number.isFinite(item) && item >= 0) ? value : null);
   const entries = value => (isMap(value) ? Object.entries(value).filter(([key]) => !UNSAFE_KEYS.has(key)) : []);
@@ -153,7 +153,16 @@ function cleanSyncPlan(plan) {
       .filter(([, mark]) => mark === true || isMap(mark)));
     const extras = Object.fromEntries(DAYS.map(day => [day, Object.fromEntries(entries(week?.extras?.[day])
       .filter(([key, extra]) => /^\w{1,40}$/.test(key) && typeof extra?.name === 'string' && extra.name.trim())
-      .map(([key, extra]) => [key, { name: extra.name.trim().slice(0, 60), ...(Number.isFinite(extra.calories) && extra.calories >= 0 ? { calories: extra.calories } : {}) }]))])
+      .map(([key, extra]) => {
+        const portion = normalizePortion(extra.portion ?? 1);
+        return [key, {
+          name: extra.name.trim().slice(0, 60),
+          ...(Number.isFinite(extra.calories) && extra.calories >= 0 ? { calories: extra.calories } : {}),
+          ...(portion !== 1 ? { portion } : {}),
+          ...(MEAL_TYPES.includes(extra.meal) ? { meal: extra.meal } : {}),
+          ...(extra.eaten === false ? { eaten: false } : {})
+        }];
+      }))])
       .filter(([, list]) => Object.keys(list).length));
     const hasExtras = Object.keys(extras).length > 0;
     if (!Object.keys(days).length && !Object.keys(bought).length && !hasExtras) return;
@@ -187,6 +196,7 @@ function mergePlanNode(base, local, remote, path, conflicts, choice) {
     });
     return merged;
   }
+  if (path[2] === 'extras') return local; // to samo jedzenie poprawione w dwóch miejscach: bez pytania
   const [, week, , day, meal] = path;
   const label = `${day}, ${MEAL_LABELS[meal] || meal} (tydzień ${Number(week.slice(-2))})`;
   if (!conflicts.includes(label)) conflicts.push(label);

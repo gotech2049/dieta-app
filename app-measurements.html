@@ -114,7 +114,7 @@
         <div class="section">
           <h2>Bilans kaloryczny</h2>
           <div id="calorie-ranges" class="chart-controls" role="group" aria-label="Okres bilansu"></div>
-          <p id="calorie-period" class="field-hint">Średnio z ostatnich 7 dni, bez dzisiejszego</p>
+          <p id="calorie-period" class="field-hint">Średnio dziennie. Dzisiejszy dzień się nie liczy, bo jeszcze trwa.</p>
           <div id="calorie-day-nav" class="calorie-day-nav">
             <button type="button" id="calorie-day-prev" data-click="app.moveCalorieDay('prev')" aria-label="Poprzedni dzień">‹</button>
             <strong id="calorie-day-name" aria-live="polite"></strong>
@@ -127,20 +127,16 @@
           </div>
           <p id="calorie-advice" class="week-status"></p>
           <p id="calorie-note" class="field-hint"></p>
+          <p class="field-hint">Posiłki odhaczasz w <a href="app-recipes.html">Przepisach i planie</a>. Tam też zaznaczysz posiłek pominięty i dodasz jedzenie spoza bazy przepisów. Jeśli odhaczasz je na innym urządzeniu, otwórz tę stronę też tutaj, żeby się pobrały.</p>
         </div>
 
         <div class="section" id="calorie-chart-section" hidden>
-          <h2>Ostatnie 7 dni</h2>
+          <h2 id="calorie-chart-title">Dzień po dniu</h2>
           <div class="weight-chart-wrap">
             <div class="calorie-legend"><span class="is-eaten">posiłki</span><span id="calorie-legend-burned" class="is-burned">zużycie</span></div>
             <div id="calorie-chart" class="weight-chart"></div>
             <div id="calorie-tooltip" class="chart-tooltip is-multiline" hidden></div>
           </div>
-        </div>
-
-        <div class="section">
-          <h2>Dzień po dniu</h2>
-          <p class="field-hint">Posiłki odhaczasz w <a href="app-recipes.html">Przepisach i planie</a>. Tam też zaznaczysz posiłek pominięty i dodasz jedzenie spoza planu. Jeśli odhaczasz je na innym urządzeniu, otwórz tę stronę też tutaj, żeby się pobrały.</p>
           <div id="calorie-list" class="measurement-list"></div>
         </div>
       </div>
@@ -160,6 +156,7 @@
             <div id="note-week" class="note-week"></div>
             <div id="note-tags" class="note-tags" role="group" aria-labelledby="note-week"></div>
             <input id="note-other" class="note-other hidden" type="text" maxlength="40" autocomplete="off" placeholder="np. wyjazd" aria-label="Inne: co wystąpiło" />
+            <p class="field-hint">„Brak pomiarów” zaznacz, gdy w całym tygodniu nie było ani ważenia, ani mierzenia. Dodaj też powód, np. urlop lub podróż służbową.</p>
             <p class="field-hint">Zaznaczone rzeczy i „inne” trafią do tabeli dla dietetyka. Tekstu powyżej dietetyk nie dostaje.</p>
           </div>
           <button id="note-save" class="primary" data-click="app.saveNote()" style="width: 100%;">Zapisz</button>

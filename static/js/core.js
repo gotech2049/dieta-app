@@ -358,13 +358,25 @@ function hasMacros(recipe) {
   return MACRO_FIELDS.some(field => Number(recipe?.[field]) > 0);
 }
 
-// Jedzenie spoza planu z jednego dnia: { id: { name, calories } }. Bez calories = nie wiadomo ile.
+// Jedzenie spoza bazy przepisów z jednego dnia: { id: { name, calories, portion, meal, eaten } }.
+// calories są na jedną porcję, a ich brak znaczy „nie wiadomo ile”. meal: zamiast którego posiłku (brak = dodatkowo).
+// Zapisane jest od razu odhaczone, dlatego w danych jest tylko eaten: false.
+const isExtraEaten = extra => extra.eaten !== false;
+const extraCalories = extra => (Number(extra.calories) || 0) * normalizePortion(extra.portion ?? 1);
+const mealExtras = (extras, meal) => Object.values(extras || {}).filter(extra => extra.meal === meal);
+// Danie z planu jest zastąpione, więc samo już się nie liczy.
+const isMealReplaced = (extras, meal) => mealExtras(extras, meal).length > 0;
+// Posiłek jest zjedzony: danie z planu albo wszystko, co było zamiast niego.
+const isMealEaten = (meal, eatenMeals, extras) => isMealReplaced(extras, meal) ? mealExtras(extras, meal).every(isExtraEaten) : Boolean(eatenMeals?.[meal]);
+
 function sumExtras(extras) {
   const list = Object.values(extras || {});
+  const eaten = list.filter(isExtraEaten);
   return {
     count: list.length,
-    calories: list.reduce((sum, item) => sum + (Number(item.calories) || 0), 0),
-    unknown: list.filter(item => !Number.isFinite(item.calories)).length
+    eaten: eaten.length,
+    calories: Math.round(eaten.reduce((sum, item) => sum + extraCalories(item), 0)),
+    unknown: eaten.filter(item => !Number.isFinite(item.calories)).length
   };
 }
 
@@ -377,7 +389,7 @@ function summarizeDay(meals, eatenMeals = {}, portions = {}, extras = {}) {
     const nutrition = recipeNutrition(recipe, normalizePortion(portions?.[meal]));
     Object.keys(planned).forEach(field => {
       planned[field] += nutrition[field];
-      if (eatenMeals?.[meal]) eaten[field] += nutrition[field];
+      if (eatenMeals?.[meal] && !isMealReplaced(extras, meal)) eaten[field] += nutrition[field];
     });
   });
   eaten.calories += sumExtras(extras).calories;
@@ -396,9 +408,10 @@ function summarizeWeek(selectedByDay, eaten = {}, portions = {}, { skipped = {},
     const meals = Object.keys(selectedByDay?.[day] || {}).filter(meal => selectedByDay[day][meal]);
     const summary = summarizeDay(selectedByDay?.[day], eaten?.[day], portions?.[day], extras[day]);
     if (meals.length) days++;
-    week.plannedMeals += meals.length;
-    week.eatenMeals += meals.filter(meal => eaten?.[day]?.[meal]).length;
-    week.skippedMeals += meals.filter(meal => skipped[day]?.[meal]).length;
+    const slots = MEAL_TYPES.filter(meal => meals.includes(meal) || isMealReplaced(extras[day], meal));
+    week.plannedMeals += slots.length;
+    week.eatenMeals += slots.filter(meal => isMealEaten(meal, eaten?.[day], extras[day])).length;
+    week.skippedMeals += meals.filter(meal => skipped[day]?.[meal] && !isMealReplaced(extras[day], meal)).length;
     week.plannedCalories += summary.planned.calories;
     week.eatenCalories += summary.eaten.calories;
   });
