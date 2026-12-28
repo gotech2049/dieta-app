@@ -63,14 +63,6 @@ body {
   margin: 0 auto;
 }
 
-.home-link {
-  position: relative;
-  z-index: 1;
-  color: #7ef9c6;
-  font-size: 0.76rem;
-  text-decoration: none;
-}
-
 .sync-status {
   display: block;
   margin-top: 6px;
@@ -108,10 +100,6 @@ body {
 .sync-question .water-dialog-actions {
   display: grid;
   gap: 8px;
-}
-
-.home-link:hover {
-  text-decoration: underline;
 }
 
 header {
@@ -973,11 +961,11 @@ textarea {
   background: rgba(9, 13, 24, 0.45);
 }
 
-/* Nazwa okresu i dwie lekkie strzałki po prawej */
+/* Nazwa okresu i dwa małe przyciski po prawej */
 .period-nav {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
@@ -997,47 +985,77 @@ textarea {
 }
 
 .period-nav .arrow-btn {
-  display: grid;
+  display: flex;
   flex: none;
-  place-items: center;
-  width: 40px;
-  min-width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(142, 203, 255, 0.45);
+  border-radius: 10px;
+  background: rgba(142, 203, 255, 0.1);
   box-shadow: none;
-  color: var(--muted);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
 }
 
 .period-nav .arrow-btn[hidden] {
   display: none;
 }
 
-.arrow-btn::before {
+.arrow-btn.is-prev::before,
+.arrow-btn.is-next::after {
   content: "";
-  width: 9px;
-  height: 9px;
-  border: solid currentColor;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: solid #7ef9c6;
   border-width: 0 0 2px 2px;
-  transform: translateX(2px) rotate(45deg);
+  transform: rotate(45deg);
 }
 
-.arrow-btn.is-next::before {
-  transform: translateX(-2px) rotate(225deg);
+.arrow-btn.is-next::after {
+  transform: rotate(225deg);
 }
 
 .period-nav .arrow-btn:hover:not(:disabled) {
-  background: rgba(142, 203, 255, 0.12);
+  border-color: rgba(142, 203, 255, 0.8);
+  background: rgba(142, 203, 255, 0.2);
   box-shadow: none;
-  color: var(--text);
   transform: none;
 }
 
 .period-nav .arrow-btn:disabled {
-  opacity: 0.3;
+  opacity: 0.4;
   cursor: default;
+}
+
+/* Telefon: nazwa okresu nad przyciskami, każdy na pół szerokości */
+@media (max-width: 600px) {
+  .period-nav {
+    flex-wrap: wrap;
+  }
+
+  .section > .period-nav:first-child {
+    padding-right: 0;
+  }
+
+  .period-nav h2,
+  .period-nav h3 {
+    flex: 1 0 100%;
+    margin-bottom: 6px;
+  }
+
+  .period-nav .arrow-btn {
+    flex: 1;
+  }
 }
 
 .measurement-meta a {

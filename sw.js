@@ -1,5 +1,5 @@
 // Service worker: najpierw sieć (świeże przepisy i kod), a bez połączenia - kopia z pamięci podręcznej.
-const CACHE_NAME = 'planner-v39';
+const CACHE_NAME = 'planner-v40';
 const APP_SHELL = [
   'index.html',
   'app-settings.html',
@@ -16,6 +16,7 @@ const APP_SHELL = [
   'static/js/recipe-import.js',
   'static/js/sync.js',
   'static/measurements.css',
+  'static/module-nav.css',
   'static/js/measurements-data.js',
   'static/js/measurements.js',
   'static/js/trainings.js',

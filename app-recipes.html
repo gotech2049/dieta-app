@@ -11,7 +11,7 @@
     <link rel="apple-touch-icon" href="static/icon-180.png" />
     <meta name="theme-color" content="#090d18" />
     <link rel="icon" href="static/icon.svg" type="image/svg+xml" />
-    <title>Planer żywieniowy</title>
+    <title>Przepisy i plan</title>
     <style>
 :root {
   --bg: #090d18;
@@ -154,19 +154,27 @@ body {
 .toolbar-status h1 {
   margin: 2px 0 0;
   color: var(--text);
-  font-size: 1.05rem;
+  font-size: 1.4rem;
   font-weight: 500;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
-.home-link {
-  color: #7ef9c6;
-  font-size: 0.76rem;
-  text-decoration: none;
+/* Nagłówek jak w pozostałych modułach */
+.toolbar-status h1::after {
+  content: "";
+  display: block;
+  max-width: 330px;
+  height: 2px;
+  margin: 10px 0 8px;
+  background: linear-gradient(90deg, rgba(0, 245, 212, 0.8), rgba(255, 79, 216, 0.8));
+  box-shadow: 0 0 14px rgba(0, 245, 212, 0.5);
 }
 
-.home-link:hover {
-  text-decoration: underline;
+@media (max-width: 768px) {
+  .toolbar-status h1 {
+    font-size: 1.1rem;
+  }
 }
 
 .autosave-status {
@@ -2154,10 +2162,6 @@ button:hover {
     gap: 8px;
   }
 
-  #copy-previous-week-btn {
-    grid-column: 1 / -1;
-  }
-
   .toolbar-actions .toggle-btn {
     width: 100%;
     min-width: 0;
@@ -2268,19 +2272,26 @@ button:hover {
   }
 }
     </style>
+    <link rel="stylesheet" href="static/module-nav.css" />
   </head>
   <body>
+    <nav class="module-nav" aria-label="Moduły">
+      <a href="index.html" class="nav-home" aria-label="Dieta, strona główna"><img src="static/icon.svg" alt="" width="28" height="28" />← Dieta</a>
+      <a href="app-recipes.html" class="nav-module" title="Przepisy i plan" aria-label="Przepisy i plan" aria-current="page"><img src="static/icon-recipes.svg" alt="" width="28" height="28" /><span>Przepisy</span></a>
+      <a href="app-trainings.html" class="nav-module" title="Treningi i aktywność" aria-label="Treningi i aktywność"><img src="static/icon-trainings.svg" alt="" width="28" height="28" /><span>Treningi</span></a>
+      <a href="app-measurements.html" class="nav-module" title="Pomiary i postępy" aria-label="Pomiary i postępy"><img src="static/icon-measurements.svg" alt="" width="28" height="28" /><span>Pomiary</span></a>
+      <a href="app-dietitian.html" class="nav-module" title="Dla dietetyka" aria-label="Dla dietetyka"><img src="static/icon-dietitian.svg" alt="" width="28" height="28" /><span>Dietetyk</span></a>
+      <a href="app-settings.html" class="nav-module" title="Ustawienia" aria-label="Ustawienia"><img src="static/icon-settings.svg" alt="" width="28" height="28" /><span>Ustawienia</span></a>
+    </nav>
     <div class="container">
       <div class="toolbar">
         <div class="toolbar-status">
-          <a href="index.html" class="home-link">← <img src="static/icon.svg" alt="" width="20" height="20" style="vertical-align: -5px; border-radius: 5px;" /> Dieta</a>
-          <h1><img class="title-icon" src="static/icon-recipes.svg" alt="" width="34" height="34" />Planer żywieniowy</h1>
+          <h1><img class="title-icon" src="static/icon-recipes.svg" alt="" width="34" height="34" />Przepisy i plan</h1>
           <span id="sync-status" class="autosave-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="app-settings.html#synchronizacja">Połącz</a></span>
         </div>
         <div class="toolbar-actions">
           <button type="button" id="refresh-week-btn" class="toggle-btn" title="Usuń wszystkie posiłki z pokazanego tygodnia">↻ Wyczyść tydzień</button>
           <button type="button" id="generate-week-btn" class="toggle-btn" title="Wylosuj posiłki z bazy przepisów na cały tydzień">🎲 Losuj tydzień</button>
-          <button type="button" id="copy-previous-week-btn" class="toggle-btn" title="Skopiuj plan i porcje z tygodnia przed pokazanym">⧉ Poprzedni tydzień</button>
         </div>
       </div>
 

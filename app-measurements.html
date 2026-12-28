@@ -9,15 +9,23 @@
     <meta name="apple-mobile-web-app-title" content="Dieta" />
     <link rel="apple-touch-icon" href="static/icon-180.png" />
     <meta name="theme-color" content="#090d18" />
-    <title>Pomiary i Postępy</title>
+    <title>Pomiary i postępy</title>
     <link rel="stylesheet" href="static/measurements.css" />
+    <link rel="stylesheet" href="static/module-nav.css" />
   </head>
   <body>
+    <nav class="module-nav" aria-label="Moduły">
+      <a href="index.html" class="nav-home" aria-label="Dieta, strona główna"><img src="static/icon.svg" alt="" width="28" height="28" />← Dieta</a>
+      <a href="app-recipes.html" class="nav-module" title="Przepisy i plan" aria-label="Przepisy i plan"><img src="static/icon-recipes.svg" alt="" width="28" height="28" /><span>Przepisy</span></a>
+      <a href="app-trainings.html" class="nav-module" title="Treningi i aktywność" aria-label="Treningi i aktywność"><img src="static/icon-trainings.svg" alt="" width="28" height="28" /><span>Treningi</span></a>
+      <a href="app-measurements.html" class="nav-module" title="Pomiary i postępy" aria-label="Pomiary i postępy" aria-current="page"><img src="static/icon-measurements.svg" alt="" width="28" height="28" /><span>Pomiary</span></a>
+      <a href="app-dietitian.html" class="nav-module" title="Dla dietetyka" aria-label="Dla dietetyka"><img src="static/icon-dietitian.svg" alt="" width="28" height="28" /><span>Dietetyk</span></a>
+      <a href="app-settings.html" class="nav-module" title="Ustawienia" aria-label="Ustawienia"><img src="static/icon-settings.svg" alt="" width="28" height="28" /><span>Ustawienia</span></a>
+    </nav>
     <div class="container">
       <header>
         <div>
-          <a href="index.html" class="home-link">← <img src="static/icon.svg" alt="" width="20" height="20" style="vertical-align: -5px; border-radius: 5px;" /> Dieta</a>
-          <h1><img class="title-icon" src="static/icon-measurements.svg" alt="" width="34" height="34" />Pomiary i Postępy</h1>
+          <h1><img class="title-icon" src="static/icon-measurements.svg" alt="" width="34" height="34" />Pomiary i postępy</h1>
           <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="app-settings.html#synchronizacja">Połącz</a></span>
         </div>
       </header>
@@ -112,8 +120,8 @@
           <div id="calorie-ranges" class="chart-controls" role="group" aria-label="Okres bilansu"></div>
           <div id="calorie-day-nav" class="period-nav">
             <h3 id="calorie-day-name" aria-live="polite"></h3>
-            <button type="button" id="calorie-day-prev" class="arrow-btn is-prev" data-click="app.moveCalorieDay('prev')" aria-label="Poprzedni dzień"></button>
-            <button type="button" id="calorie-day-next" class="arrow-btn is-next" data-click="app.moveCalorieDay('next')" aria-label="Następny dzień"></button>
+            <button type="button" id="calorie-day-prev" class="arrow-btn is-prev" data-click="app.moveCalorieDay('prev')" aria-label="Poprzedni dzień">Poprzedni</button>
+            <button type="button" id="calorie-day-next" class="arrow-btn is-next" data-click="app.moveCalorieDay('next')" aria-label="Następny dzień">Następny</button>
           </div>
           <p id="calorie-period" class="field-hint">Średnio dziennie, bez dzisiejszego dnia.</p>
           <div id="calorie-metrics" class="metrics-row"></div>

@@ -11,12 +11,20 @@
     <meta name="theme-color" content="#090d18" />
     <title>Treningi i aktywność</title>
     <link rel="stylesheet" href="static/measurements.css" />
+    <link rel="stylesheet" href="static/module-nav.css" />
   </head>
   <body>
+    <nav class="module-nav" aria-label="Moduły">
+      <a href="index.html" class="nav-home" aria-label="Dieta, strona główna"><img src="static/icon.svg" alt="" width="28" height="28" />← Dieta</a>
+      <a href="app-recipes.html" class="nav-module" title="Przepisy i plan" aria-label="Przepisy i plan"><img src="static/icon-recipes.svg" alt="" width="28" height="28" /><span>Przepisy</span></a>
+      <a href="app-trainings.html" class="nav-module" title="Treningi i aktywność" aria-label="Treningi i aktywność" aria-current="page"><img src="static/icon-trainings.svg" alt="" width="28" height="28" /><span>Treningi</span></a>
+      <a href="app-measurements.html" class="nav-module" title="Pomiary i postępy" aria-label="Pomiary i postępy"><img src="static/icon-measurements.svg" alt="" width="28" height="28" /><span>Pomiary</span></a>
+      <a href="app-dietitian.html" class="nav-module" title="Dla dietetyka" aria-label="Dla dietetyka"><img src="static/icon-dietitian.svg" alt="" width="28" height="28" /><span>Dietetyk</span></a>
+      <a href="app-settings.html" class="nav-module" title="Ustawienia" aria-label="Ustawienia"><img src="static/icon-settings.svg" alt="" width="28" height="28" /><span>Ustawienia</span></a>
+    </nav>
     <div class="container">
       <header>
         <div>
-          <a href="index.html" class="home-link">← <img src="static/icon.svg" alt="" width="20" height="20" style="vertical-align: -5px; border-radius: 5px;" /> Dieta</a>
           <h1><img class="title-icon" src="static/icon-trainings.svg" alt="" width="34" height="34" />Treningi i aktywność</h1>
           <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="app-settings.html#synchronizacja">Połącz</a></span>
         </div>
@@ -49,8 +57,8 @@
         <div class="section">
           <div class="period-nav">
             <h2 id="strava-week-name" aria-live="polite"></h2>
-            <button type="button" id="strava-week-prev" class="arrow-btn is-prev" data-click="app.moveStravaWeek('prev')" aria-label="Poprzedni tydzień"></button>
-            <button type="button" id="strava-week-next" class="arrow-btn is-next" data-click="app.moveStravaWeek('next')" aria-label="Następny tydzień"></button>
+            <button type="button" id="strava-week-prev" class="arrow-btn is-prev" data-click="app.moveStravaWeek('prev')" aria-label="Poprzedni tydzień">Poprzedni</button>
+            <button type="button" id="strava-week-next" class="arrow-btn is-next" data-click="app.moveStravaWeek('next')" aria-label="Następny tydzień">Następny</button>
           </div>
           <div id="strava-list"></div>
           <p class="measurement-meta">Treningi ze Stravy widzisz tylko Ty. Liczbę i czas dla dietetyka wpisujesz w module <a href="app-dietitian.html">Dla dietetyka</a>.</p>

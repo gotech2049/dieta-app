@@ -2085,22 +2085,6 @@ function copyDayToSelectedDays() {
   showPlannerMessage(`Skopiowano ${fromDay} na: ${targets.join(', ')}.`);
 }
 
-function copyPreviousWeek() {
-  const archive = previousWeekPlan();
-  if (!archive) {
-    showPlannerMessage('Brak planu z poprzedniego tygodnia.');
-    return;
-  }
-  const { plan, skipped } = planFromArchive(archive, readRecipes());
-  if (!Object.keys(plan).length) {
-    showPlannerMessage(`${dietWeekName(archive.startDate)} nie zawiera przepisów, które nadal istnieją.`);
-    return;
-  }
-  if (hasPlannedMeals(DAYS) && !confirm(`Zastąpić ${isNextWeek() ? 'plan następnego tygodnia' : 'bieżący plan'} planem z ${dietWeekName(archive.startDate, 'tygodnia')}?${isNextWeek() ? '' : ' Znaczniki ✓ przy posiłkach zostaną usunięte.'}`)) return;
-  applyPlanToDays(plan, DAYS);
-  showPlannerMessage(`Skopiowano plan z ${dietWeekName(archive.startDate, 'tygodnia')}.${skipped ? ` Pominięto usunięte przepisy: ${skipped}.` : ''}`);
-}
-
 // Ostatni stan planu zapisujemy też przy przełączeniu karty i zamykaniu strony.
 function setupSaveOnLeave() {
   document.addEventListener('visibilitychange', () => {
@@ -2228,7 +2212,6 @@ function setupForm() {
 
   setupExtraForms();
 
-  document.getElementById('copy-previous-week-btn').addEventListener('click', copyPreviousWeek);
 
   const copyDayDialog = document.getElementById('copy-day-dialog');
   document.getElementById('copy-day-confirm-btn').addEventListener('click', copyDayToSelectedDays);

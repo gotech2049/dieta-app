@@ -1,0 +1,102 @@
+/* Pasek modułów: ten sam na każdej stronie oprócz głównej, zostaje na górze przy przewijaniu. */
+html {
+  scroll-padding-top: 76px; /* miejsce skoku nie chowa się pod paskiem */
+}
+
+.module-nav {
+  position: sticky;
+  z-index: 18; /* pod oknami i panelami */
+  top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 1220px;
+  margin: 0 auto 18px;
+  padding: 6px;
+  border: 1px solid rgba(123, 223, 242, 0.3);
+  border-radius: 14px;
+  background: #0b1220;
+  box-shadow: 0 8px 22px rgba(3, 7, 15, 0.6);
+}
+
+.module-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #c3d5eb;
+  font-size: 0.86rem;
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.module-nav img {
+  flex: none;
+  border-radius: 7px;
+}
+
+.module-nav .nav-home {
+  margin-right: auto;
+  padding: 0 14px 0 8px;
+  border-color: rgba(126, 249, 198, 0.55);
+  background: rgba(126, 249, 198, 0.12);
+  color: #d9fffa;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.module-nav a:hover {
+  background: rgba(142, 203, 255, 0.12);
+  color: #edf7ff;
+}
+
+.module-nav .nav-home:hover {
+  background: rgba(126, 249, 198, 0.22);
+}
+
+.module-nav a:focus-visible {
+  outline: 2px solid #7ef9c6;
+  outline-offset: 1px;
+}
+
+.module-nav .nav-module[aria-current] {
+  border-color: #52e5d1;
+  background: rgba(82, 229, 209, 0.2);
+  color: #c9fff6;
+}
+
+/* Telefon i pionowy iPad: same ikony */
+@media (max-width: 860px) {
+  .module-nav .nav-module {
+    flex: 0 1 48px;
+    min-width: 0;
+    padding: 0 4px;
+  }
+
+  .module-nav .nav-module span {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .module-nav {
+    gap: 2px;
+    margin-bottom: 14px;
+  }
+
+  .module-nav .nav-home {
+    gap: 6px;
+    padding: 0 9px 0 6px;
+  }
+}
+
+@media print {
+  .module-nav {
+    display: none;
+  }
+}

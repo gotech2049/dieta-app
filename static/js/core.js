@@ -443,26 +443,6 @@ function pickMealRecipe(recipes, meal, { week = new Set(), day = new Set(), avoi
   return candidates.length ? candidates[Math.floor(random() * candidates.length)] : null;
 }
 
-function planFromArchive(archive, recipes) {
-  const plan = {};
-  let skipped = 0;
-  DAYS.forEach(day => {
-    MEAL_TYPES.forEach(meal => {
-      const name = archive?.meals?.[day]?.[meal]?.name;
-      if (!name) return;
-      const recipe = recipes.find(item => sameRecipeName(item, name));
-      if (!recipe) {
-        skipped++;
-        return;
-      }
-      if (!plan[day]) plan[day] = {};
-      const swaps = archive.swaps?.[day]?.[meal];
-      plan[day][meal] = { name: recipe.name, portion: getPortion(archive.portions, day, meal), ...(swaps ? { swaps } : {}) };
-    });
-  });
-  return { plan, skipped };
-}
-
 function copyDayPlan(plan, fromDay, toDays) {
   const result = JSON.parse(JSON.stringify(plan || {}));
   const source = result[fromDay] || {};
