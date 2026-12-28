@@ -1,6 +1,6 @@
 /* Pasek modułów: ten sam na każdej stronie oprócz głównej, zostaje na górze przy przewijaniu. */
 html {
-  scroll-padding-top: 76px; /* miejsce skoku nie chowa się pod paskiem */
+  scroll-padding-top: 110px; /* miejsce skoku nie chowa się pod paskiem */
 }
 
 .module-nav {
@@ -41,7 +41,6 @@ html {
 }
 
 .module-nav .nav-home {
-  margin-right: auto;
   padding: 0 14px 0 8px;
   border-color: rgba(126, 249, 198, 0.55);
   background: rgba(126, 249, 198, 0.12);
@@ -70,8 +69,32 @@ html {
   color: #c9fff6;
 }
 
-/* Telefon i pionowy iPad: same ikony */
-@media (max-width: 860px) {
+/* Cel na różowo, prowadzi do „Moich danych” */
+.module-nav .nav-goal {
+  min-height: 32px;
+  margin-left: 6px;
+  padding: 0 12px;
+  border-color: rgba(255, 110, 219, 0.6);
+  background: rgba(255, 110, 219, 0.14);
+  color: #ffb3e8;
+  font-weight: 600;
+}
+
+.module-nav .nav-goal:hover {
+  background: rgba(255, 110, 219, 0.24);
+  color: #ffd6f3;
+}
+
+.module-nav .nav-goal[hidden] {
+  display: none;
+}
+
+.module-nav .nav-goal + .nav-module {
+  margin-left: auto;
+}
+
+/* Telefon i iPad: same ikony */
+@media (max-width: 960px) {
   .module-nav .nav-module {
     flex: 0 1 48px;
     min-width: 0;
@@ -80,6 +103,25 @@ html {
 
   .module-nav .nav-module span {
     display: none;
+  }
+}
+
+/* Telefon: cel w drugim, wąskim rzędzie */
+@media (max-width: 560px) {
+  .module-nav {
+    display: grid;
+    grid-template-columns: auto repeat(5, minmax(0, 1fr));
+  }
+
+  .module-nav .nav-goal {
+    grid-column: 1 / -1;
+    order: 1;
+    min-height: 30px;
+    margin: 4px 0 0;
+  }
+
+  .module-nav .nav-goal + .nav-module {
+    margin-left: 0;
   }
 }
 

@@ -18,7 +18,7 @@ function measuredDates(key) {
   return (Array.isArray(list) ? list : []).map(item => item?.date).filter(isReminderDate).sort();
 }
 
-// Bieżący tydzień ma w „Samopoczuciu” zaznaczony „brak pomiarów”.
+// Bieżący tydzień ma zaznaczony „Brak pomiarów”.
 function isMeasurementSkipped(now) {
   const back = (now.getDay() + 6) % 7;
   const day = offset => {
@@ -50,7 +50,7 @@ function sendReminder(now = new Date()) {
 }
 
 // Zakończone tygodnie bez treningów dla dietetyka, albo pusty tekst. Zasady jak w dietitian.js: liczy się od poniedziałku
-// po starcie pomiarów, a tydzień jest gotowy, gdy ma wpis, trening dodany ręcznie albo zaznaczone „bez treningów”.
+// po starcie pomiarów, a tydzień jest gotowy, gdy ma wpis, trening dodany ręcznie albo zaznaczone „Bez treningów”.
 function trainingReminder(now = new Date()) {
   const types = ['strength', 'cardio', 'interval', 'sport', 'other'];
   const list = key => { const data = reminderData(key); return Array.isArray(data) ? data : []; };

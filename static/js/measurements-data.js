@@ -20,15 +20,15 @@ const CIRCUMFERENCE_LABELS = {
 };
 // Okoliczności tygodnia z formularza dietetyka, zaznaczane w „Samopoczuciu”. Własna, krótka jest w polu other.
 const NOTE_TAGS = { nomeasure: 'brak pomiarów', period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'spotkanie towarzyskie', vacation: 'urlop wypoczynkowy', trip: 'podróż służbowa' };
+const SKIP_REASONS = ['vacation', 'trip', 'illness']; // powody do wyboru przy „Brak pomiarów”
 const NOTE_OTHER_LENGTH = 40;
 // Formularz raportu na czas uzupełniania pomiarów. W sessionStorage: znika po powrocie albo po zamknięciu karty.
 const REPORT_DRAFT_KEY = 'dieta_report_draft';
 const noteEvents = note => [...Object.keys(NOTE_TAGS).filter(tag => note.tags?.includes(tag)).map(tag => NOTE_TAGS[tag]), ...(note.other ? [note.other] : [])];
-const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
 const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne' };
-const trainingType = type => type === 'walk' ? 'other' : type; // dawny osobny typ „spacer” to teraz „inne”
+const trainingType = type => type === 'walk' ? 'other' : type; // dawny osobny typ „spacer” to teraz „Inne”
 const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport', 'other']; // typy w tabeli dietetyka
-const reportCategory = type => REPORT_TRAININGS.includes(type) ? type : 'other'; // elastyczność to w raporcie „inne”
+const reportCategory = type => REPORT_TRAININGS.includes(type) ? type : 'other'; // elastyczność to w raporcie „Inne”
 const REPORT_LIMITS = { count: 50, minutes: 5000 };
 const REPORT_KIND_LENGTH = 80; // jaki to był trening, np. „bieganie, rower”
 const REPORT_WEEKS = 2; // raport idzie co dwa tygodnie, więc tyle tygodni widać naraz, starsze są pod strzałką
@@ -88,7 +88,7 @@ function minutesFromText(text) {
 
 const trainingMinutes = item => item.minutes || minutesFromText(item.description);
 
-// Tydzień z zaznaczonym „brak pomiarów”. Jeśli jednak jest w nim pomiar, liczy się pomiar.
+// Tydzień z zaznaczonym „Brak pomiarów”. Jeśli jednak jest w nim pomiar, liczy się pomiar.
 const isInWeek = (item, monday) => isDay(item.date) && weekOf(item.date).start === monday;
 const isUnmeasuredWeek = (monday, notes, measurements) => notes.some(note => note.tags?.includes('nomeasure') && isInWeek(note, monday))
   && !measurements.some(item => isInWeek(item, monday));
@@ -127,7 +127,7 @@ const MEASUREMENT_CLEANERS = (() => {
         if (name) clean.kind = name;
         if (clean.count || clean.minutes || name) fields[type] = clean;
       });
-      if (!Object.keys(fields).length && item.none === true) fields.none = true; // zaznaczone „bez treningów”
+      if (!Object.keys(fields).length && item.none === true) fields.none = true; // zaznaczone „Bez treningów”
       return Object.keys(fields).length && weekOf(item.date).start === item.date ? fields : null;
     }
   };
@@ -156,6 +156,7 @@ function readProfile() {
 function saveProfile(profile) {
   if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
   else localStorage.removeItem(PROFILE_KEY);
+  renderNavGoal(); // sync.js
 }
 
 const sharedActions = {

@@ -16,6 +16,7 @@
   <body>
     <nav class="module-nav" aria-label="Moduły">
       <a href="index.html" class="nav-home" aria-label="Dieta, strona główna"><img src="static/icon.svg" alt="" width="28" height="28" />← Dieta</a>
+      <a href="app-measurements.html#profile" class="nav-goal" title="Zmień cel w Moich danych" hidden></a>
       <a href="app-recipes.html" class="nav-module" title="Przepisy i plan" aria-label="Przepisy i plan"><img src="static/icon-recipes.svg" alt="" width="28" height="28" /><span>Przepisy</span></a>
       <a href="app-trainings.html" class="nav-module" title="Treningi i aktywność" aria-label="Treningi i aktywność"><img src="static/icon-trainings.svg" alt="" width="28" height="28" /><span>Treningi</span></a>
       <a href="app-measurements.html" class="nav-module" title="Pomiary i postępy" aria-label="Pomiary i postępy" aria-current="page"><img src="static/icon-measurements.svg" alt="" width="28" height="28" /><span>Pomiary</span></a>
@@ -121,6 +122,7 @@
           <div id="calorie-day-nav" class="period-nav">
             <h3 id="calorie-day-name" aria-live="polite"></h3>
             <button type="button" id="calorie-day-prev" class="arrow-btn is-prev" data-click="app.moveCalorieDay('prev')" aria-label="Poprzedni dzień">Poprzedni</button>
+            <button type="button" id="calorie-day-today" class="arrow-btn is-today" data-click="app.moveCalorieDay('today')" aria-label="Dziś: wróć do bieżącego okresu">Dziś</button>
             <button type="button" id="calorie-day-next" class="arrow-btn is-next" data-click="app.moveCalorieDay('next')" aria-label="Następny dzień">Następny</button>
           </div>
           <p id="calorie-period" class="field-hint">Średnio dziennie, bez dzisiejszego dnia.</p>
@@ -160,8 +162,8 @@
             <div id="note-week" class="note-week"></div>
             <div id="note-tags" class="note-tags" role="group" aria-labelledby="note-week"></div>
             <input id="note-other" class="note-other hidden" type="text" maxlength="40" autocomplete="off" placeholder="np. wyjazd" aria-label="Inne: co wystąpiło" />
-            <p class="field-hint">„Brak pomiarów” zaznacz, gdy w całym tygodniu nie było ani ważenia, ani mierzenia. Dodaj też powód, np. urlop lub podróż służbową.</p>
-            <p class="field-hint">Zaznaczone rzeczy i „inne” trafią do tabeli dla dietetyka. Tekstu powyżej dietetyk nie dostaje.</p>
+            <p class="field-hint">Tydzień bez pomiarów zaznaczysz w oknie nowego pomiaru.</p>
+            <p class="field-hint">Dietetyk zobaczy tylko to, co zaznaczysz, i „Inne”, bez tekstu powyżej.</p>
           </div>
           <button id="note-save" class="primary" data-click="app.saveNote()" style="width: 100%;">Zapisz</button>
           <button id="note-cancel" class="hidden" data-click="app.resetNoteForm()" style="width: 100%; margin-top: 8px;">Anuluj poprawianie</button>
@@ -185,15 +187,15 @@
             <div class="input-group">
               <label for="profile-sex">Płeć (nieobowiązkowo, do obliczania zużycia kalorii)</label>
               <select id="profile-sex">
-                <option value="">nie wybrano</option>
-                <option value="female">kobieta</option>
-                <option value="male">mężczyzna</option>
+                <option value="">Nie wybrano</option>
+                <option value="female">Kobieta</option>
+                <option value="male">Mężczyzna</option>
               </select>
             </div>
-            <div class="input-group">
+            <div class="input-group goal-field">
               <label for="profile-goal">Cel</label>
               <select id="profile-goal" aria-describedby="tone-hint"></select>
-              <p id="tone-hint" class="field-hint">Od celu zależą kolory ubytków i przyrostów: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>. Bez celu nie ma kolorów.</p>
+              <p id="tone-hint" class="field-hint">Kolory zmian: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>.</p>
             </div>
             <button type="submit" class="primary">Zapisz</button>
           </form>
@@ -209,7 +211,16 @@
           <div class="input-group">
             <label for="weight-date">Data pomiaru (może być wcześniejsza)</label>
             <input id="weight-date" type="date" required />
+            <p id="weight-week" class="entry-week" aria-live="polite"></p>
           </div>
+          <div id="weight-skip-row" class="input-group">
+            <div class="note-tags"><label><input id="weight-skip" type="checkbox" />Brak pomiarów w tym tygodniu</label></div>
+            <div id="weight-reasons" hidden>
+              <p class="field-hint">Powód (nieobowiązkowo), zobaczy go dietetyk:</p>
+              <div class="note-tags" role="group" aria-label="Powód braku pomiarów"></div>
+            </div>
+          </div>
+          <fieldset id="weight-fields" class="entry-fields">
           <div class="input-group">
             <label>Waga (kg)</label>
             <input id="weight-value" type="number" step="0.1" min="30" max="300" required />
@@ -218,6 +229,7 @@
             <label>Notatka</label>
             <textarea id="weight-note" placeholder="np. Poranny pomiar"></textarea>
           </div>
+          </fieldset>
           <div class="dialog-actions">
             <button type="button" data-click="app.closeDialog('weight-dialog')">Zamknij</button>
             <button type="button" value="next" data-click="app.submitAndContinue('weight-form')">Zapisz i dodaj kolejny</button>
@@ -236,8 +248,17 @@
           <div class="input-group">
             <label for="circumference-date">Data pomiaru (może być wcześniejsza)</label>
             <input id="circumference-date" type="date" required />
+            <p id="circumference-week" class="entry-week" aria-live="polite"></p>
           </div>
-          <p class="field-hint">Taśma poziomo, bez ściskania, zawsze po tej samej stronie ciała.</p>
+          <div id="circumference-skip-row" class="input-group">
+            <div class="note-tags"><label><input id="circumference-skip" type="checkbox" />Brak pomiarów w tym tygodniu</label></div>
+            <div id="circumference-reasons" hidden>
+              <p class="field-hint">Powód (nieobowiązkowo), zobaczy go dietetyk:</p>
+              <div class="note-tags" role="group" aria-label="Powód braku pomiarów"></div>
+            </div>
+          </div>
+          <fieldset id="circumference-fields" class="entry-fields">
+          <p class="field-hint">Taśma poziomo, bez ściskania, zawsze ta sama strona ciała.</p>
           <div class="input-group note-tags"><label><input id="circumference-double" type="checkbox" />Mierzę dwa razy (aplikacja policzy średnią)</label></div>
           <div id="circumference-grid" class="circumference-grid">
             <div class="input-group">
@@ -281,6 +302,7 @@
               <p id="hint-calf" class="field-hint">w najgrubszym miejscu</p>
             </div>
           </div>
+          </fieldset>
           <div class="dialog-actions">
             <button type="button" data-click="app.closeDialog('circumference-dialog')">Zamknij</button>
             <button type="button" value="next" data-click="app.submitAndContinue('circumference-form')">Zapisz i dodaj kolejny</button>

@@ -967,8 +967,10 @@ button:hover {
 }
 
 .weekly-plan-period {
+  display: block;
+  margin-top: 6px;
   color: var(--muted);
-  font-size: 0.6rem;
+  font-size: 0.78rem;
   font-weight: 400;
 }
 
@@ -2255,10 +2257,6 @@ button:hover {
     letter-spacing: 0;
   }
 
-  .weekly-plan-period {
-    display: inline-block;
-  }
-
   #pdf-import-title {
     font-size: 1rem;
   }
@@ -2277,6 +2275,7 @@ button:hover {
   <body>
     <nav class="module-nav" aria-label="Moduły">
       <a href="index.html" class="nav-home" aria-label="Dieta, strona główna"><img src="static/icon.svg" alt="" width="28" height="28" />← Dieta</a>
+      <a href="app-measurements.html#profile" class="nav-goal" title="Zmień cel w Moich danych" hidden></a>
       <a href="app-recipes.html" class="nav-module" title="Przepisy i plan" aria-label="Przepisy i plan" aria-current="page"><img src="static/icon-recipes.svg" alt="" width="28" height="28" /><span>Przepisy</span></a>
       <a href="app-trainings.html" class="nav-module" title="Treningi i aktywność" aria-label="Treningi i aktywność"><img src="static/icon-trainings.svg" alt="" width="28" height="28" /><span>Treningi</span></a>
       <a href="app-measurements.html" class="nav-module" title="Pomiary i postępy" aria-label="Pomiary i postępy"><img src="static/icon-measurements.svg" alt="" width="28" height="28" /><span>Pomiary</span></a>
@@ -2370,7 +2369,7 @@ button:hover {
             </select>
           </div>
           <p id="recipe-list-summary" class="data-recipe-status hub-summary" aria-live="polite"></p>
-          <p class="editor-hint">Kliknij przepis, żeby go zobaczyć, edytować, dodać do planu lub usunąć.</p>
+          <p class="editor-hint">Kliknij przepis, żeby go otworzyć.</p>
           <ul id="saved-recipe-list" class="recipe-list"></ul>
         </section>
 
@@ -2427,7 +2426,7 @@ button:hover {
               <span class="field-label">Składniki (nazwa i ilość w g, kg, ml, l lub szt.)</span>
               <ul id="pdf-ingredients" class="pdf-ingredients"></ul>
               <button type="button" id="pdf-add-ingredient-btn" class="collapse-btn">+ Dodaj składnik</button>
-              <p class="editor-hint">Możesz wkleić całą listę (np. „mąka - 250 g" w każdej linii) do pola nazwy składnika. Enter w polu ilości dodaje kolejny składnik.</p>
+              <p class="editor-hint">Możesz wkleić całą listę, np. „mąka - 250 g" w każdej linii.</p>
               <datalist id="ingredient-suggestions"></datalist>
             </div>
 
@@ -2456,7 +2455,7 @@ button:hover {
         </section>
 
         <section id="hub-panel-import" class="hub-panel" role="tabpanel" aria-labelledby="hub-tab-import" hidden>
-          <p id="pdf-import-status" class="data-recipe-status hub-summary" aria-live="polite">Dodaj przepisy z pliku PDF lub JSON - przed zapisem każdy przepis zobaczysz w edytorze.</p>
+          <p id="pdf-import-status" class="data-recipe-status hub-summary" aria-live="polite">Każdy przepis sprawdzisz przed zapisem.</p>
           <div class="hub-actions">
             <button type="button" id="pdf-import-btn" class="collapse-btn" title="Odczytaj przepisy z pliku PDF (także skanu) i dodaj je do bazy">📄 Import z PDF</button>
             <button type="button" id="pdf-scan-btn" class="collapse-btn" title="Odczytaj nowe pliki PDF z folderu app/data/pdf">📁 Skanuj folder PDF</button>
@@ -2466,9 +2465,9 @@ button:hover {
           <input type="file" id="pdf-scan-input" webkitdirectory multiple hidden />
           <input type="file" id="json-import-input" accept="application/json,.json" multiple hidden />
           <ul class="hub-help">
-            <li><strong>PDF</strong> - jadłospisy i przepisy, także skany (OCR po polsku, lokalnie).</li>
+            <li><strong>PDF</strong> - jadłospisy i przepisy, także skany.</li>
             <li><strong>Folder PDF</strong> - odczytuje tylko nowe pliki z <code>app/data/pdf</code>.</li>
-            <li><strong>JSON</strong> - przepisy pobrane przyciskiem „Pobierz JSON”, np. z innego komputera.</li>
+            <li><strong>JSON</strong> - przepisy pobrane przyciskiem „Pobierz JSON”.</li>
           </ul>
         </section>
       </dialog>
@@ -2573,7 +2572,7 @@ button:hover {
       <dialog id="ingredient-swap-dialog" class="water-dialog" aria-labelledby="ingredient-swap-title">
         <div class="water-dialog-content">
           <h3 id="ingredient-swap-title">Zamień składnik</h3>
-          <p>Ilość zostaje ta sama. Zmiana dotyczy tylko tego dania w tym dniu.</p>
+          <p>Zmiana tylko w tym daniu i dniu, ilość ta sama.</p>
           <div id="ingredient-swap-list" class="meal-replacement-list"></div>
           <details id="ingredient-swap-other" class="ingredient-swap-other">
             <summary>Inny produkt</summary>

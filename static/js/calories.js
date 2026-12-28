@@ -134,7 +134,8 @@ Object.assign(app, {
     const archive = read(CALORIE_WEEK_KEYS.archive);
     const copy = strava.read();
     const weeks = [...(Array.isArray(archive) ? archive : []), read(CALORIE_WEEK_KEYS.draft)]; // szkic jest nowszy niż historia
-    const oldest = weeks.map(week => week?.startDate).filter(isDay).sort()[0];
+    const saved = weeks.map(week => week?.startDate).filter(isDay).sort()[0];
+    const oldest = saved && [saved, dietStartWeek() || ''].sort()[1]; // nie wcześniej niż tydzień 0
     return {
       hasStrava: Boolean(copy),
       lastWeek: oldest ? Math.min(CALORIE_MAX_WEEKS, Math.max(0, Math.floor((daysBetween(oldest, dayKey(new Date())) - 1) / CALORIE_DAYS))) : 0,
@@ -191,8 +192,8 @@ Object.assign(app, {
     const unknown = recent.reduce((sum, day) => sum + day.trainingUnknown, 0);
     document.getElementById('calorie-note').textContent = [
       weightAge > CALORIE_OLD_WEIGHT ? `Ostatnia waga jest sprzed ${weightAge} dni. Nowy pomiar poprawi dokładność.` : '',
-      hasBurned && !profile.sex ? 'Płeć nie jest wybrana, więc liczony jest środek między wzorem dla kobiet i dla mężczyzn.' : '',
-      hasStrava ? '' : 'Teraz nie ma danych ze Stravy, więc treningi nie są doliczone.',
+      hasBurned && !profile.sex ? 'Bez wybranej płci zużycie jest uśrednione.' : '',
+      hasStrava ? '' : 'Bez treningów: nie ma danych ze Stravy.',
       unknown ? `Treningi z ${this.calorieWeek && isWeek ? 'tych' : 'ostatnich'} 7 dni bez podanych kalorii: ${unknown}.` : ''
     ].filter(Boolean).join(' ');
 
@@ -211,9 +212,10 @@ Object.assign(app, {
     const dates = `${short(shown[shown.length - 1].date)}\u2060–\u2060${short(shown[0].date)}`; // \u2060: daty nie łamią się na telefonie
     const [position, last, unit, names] = isWeek
       ? [this.calorieWeek, lastWeek, 'tydzień', ['Ostatnie 7 dni, ', 'Poprzednie 7 dni, ']]
-      : [this.calorieDay, CALORIE_DAYS, 'dzień', ['Dzisiaj, ', 'Wczoraj, ']];
+      : [this.calorieDay, this.oldestCalorieDay(), 'dzień', ['Dzisiaj, ', 'Wczoraj, ']];
     document.getElementById('calorie-day-name').textContent = `${names[position] || ''}${isWeek ? dates : this.formatDate(shown[0].date)}`;
     document.getElementById('calorie-chart-title').textContent = `Dzień po dniu, ${dates}`;
+    document.getElementById('calorie-day-today').disabled = position === 0;
     [['prev', 'Poprzedni', position >= last], ['next', 'Następny', position === 0]].forEach(([step, label, disabled]) => {
       const button = document.getElementById(`calorie-day-${step}`);
       button.disabled = disabled;
@@ -231,12 +233,18 @@ Object.assign(app, {
       + tile('Odhaczone', `${day.ticked} z ${day.planned}`, day.skipped ? `pominięte: ${day.skipped}` : 'posiłki i dodatki');
   },
 
+  // Najwyżej tydzień wstecz i nie wcześniej niż tydzień 0.
+  oldestCalorieDay() {
+    const start = dietStartWeek();
+    return start ? Math.min(CALORIE_DAYS, daysBetween(start, dayKey(new Date()))) : CALORIE_DAYS;
+  },
+
   hasBalance: day => day.balance !== null && day.eaten > 0,
 
   moveCalorieDay(step) {
-    const change = step === 'prev' ? 1 : -1;
+    const change = step === 'today' ? -Infinity : step === 'prev' ? 1 : -1;
     if (this.calorieRange === 'week') this.calorieWeek = Math.max(0, this.calorieWeek + change); // koniec historii pilnuje renderCalories
-    else this.calorieDay = Math.min(CALORIE_DAYS, Math.max(0, this.calorieDay + change));
+    else this.calorieDay = Math.min(this.oldestCalorieDay(), Math.max(0, this.calorieDay + change));
     this.renderCalories();
   },
 

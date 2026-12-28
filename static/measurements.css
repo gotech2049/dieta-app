@@ -615,8 +615,26 @@ textarea {
   padding: 0;
 }
 
-#note-tags label:first-child {
-  flex-basis: 100%;
+.note-tags label[hidden] {
+  display: none;
+}
+
+/* Okno pomiaru: tydzień diety pod datą i pola, które znikają przy „Brak pomiarów” */
+.entry-week {
+  margin: 8px 0 0;
+  color: #89f0ca;
+  font-size: 0.9rem;
+}
+
+.entry-week:empty {
+  display: none;
+}
+
+.entry-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* Strona „Dla dietetyka” */
@@ -660,6 +678,11 @@ textarea {
 .report-week strong {
   grid-column: 1 / -1;
   font-weight: 600;
+}
+
+.report-week .report-type::first-letter,
+.report-week span:not(.report-type)::first-letter {
+  text-transform: uppercase;
 }
 
 .report-week span.report-type,
@@ -716,8 +739,43 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-#training-reminder {
-  margin-top: 12px;
+/* Dłuższe objaśnienie, zwinięte do jednej linijki */
+.more-info {
+  margin: 4px 0 14px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.more-info summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: #89f0ca;
+  list-style: none;
+  cursor: pointer;
+}
+
+.more-info summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-info summary::before {
+  content: "▸";
+  margin-right: 6px;
+}
+
+.more-info[open] summary::before {
+  content: "▾";
+}
+
+.more-info ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+
+.more-info a {
+  color: var(--accent);
 }
 
 .strava-hint b {
@@ -1037,7 +1095,27 @@ textarea {
   cursor: default;
 }
 
-/* Telefon: nazwa okresu nad przyciskami, każdy na pół szerokości */
+/* „Dziś” wyróżnia się, gdy oglądasz starszy okres. W bieżącym zostaje sama obwódka. */
+.period-nav .arrow-btn.is-today {
+  border-color: #7ef9c6;
+  background: #7ef9c6;
+  color: #06251c;
+  font-weight: 700;
+}
+
+.period-nav .arrow-btn.is-today:hover:not(:disabled) {
+  border-color: #a9ffdc;
+  background: #a9ffdc;
+}
+
+.period-nav .arrow-btn.is-today:disabled {
+  opacity: 1;
+  border-color: rgba(126, 249, 198, 0.5);
+  background: transparent;
+  color: #89f0ca;
+}
+
+/* Telefon: nazwa okresu nad przyciskami, trzy przyciski w jednym rzędzie */
 @media (max-width: 600px) {
   .period-nav {
     flex-wrap: wrap;
@@ -1054,7 +1132,8 @@ textarea {
   }
 
   .period-nav .arrow-btn {
-    flex: 1;
+    flex: 1 1 auto;
+    padding: 0 8px;
   }
 }
 
@@ -1071,15 +1150,6 @@ textarea {
 
 .strava-week.is-empty .strava-sum {
   color: var(--muted);
-}
-
-.strava-week ul {
-  margin: 0 0 10px;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 0.78rem;
-  line-height: 1.6;
 }
 
 .strava-week .measurement-list {
@@ -1478,6 +1548,24 @@ input[type="date"] {
 
 .profile-form {
   max-width: 460px;
+}
+
+.goal-field {
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 110, 219, 0.55);
+  border-radius: 12px;
+  background: rgba(255, 110, 219, 0.1);
+}
+
+.goal-field label {
+  color: #ffb3e8;
+  font-weight: 600;
+}
+
+.goal-field select {
+  border-color: rgba(255, 110, 219, 0.6);
+  color: #ffd6f3;
+  font-weight: 600;
 }
 
 .circumference-grid {

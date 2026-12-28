@@ -17,6 +17,9 @@ const LOW_BMI = 18.5;
 const STEADY_WEIGHT = 0.02; // przy utrzymaniu wagi: do 2% wagi to zwykłe wahanie
 const TONE_LIMITS = { kg: 0.1, cm: CM_ERROR, cmTotal: CM_TOTAL_ERROR };
 const STEADY_CM = { cm: 2, cmTotal: 4 };
+// Pozycje na listach zaczynają się wielką literą, a w środku zdań te same słowa małą.
+const capital = text => text[0].toLocaleUpperCase('pl-PL') + text.slice(1);
+
 function goalTone(value, kind, { goal, height, weight }) {
   if (!goal) return '';
   if (goal === 'maintain') return Math.abs(value) <= (kind === 'kg' ? (weight || 0) * STEADY_WEIGHT : STEADY_CM[kind]) ? 'good' : 'watch';
@@ -247,11 +250,16 @@ let app = {
     this.loadData();
     this.importLegacyData();
     this.fixIds();
-    document.getElementById('profile-goal').innerHTML = `<option value="">nie wybrano</option>${Object.entries(GOALS).map(([goal, label]) => `<option value="${goal}">${label}</option>`).join('')}`;
+    document.getElementById('profile-goal').innerHTML = `<option value="">Nie wybrano</option>${Object.entries(GOALS).map(([goal, label]) => `<option value="${goal}">${capital(label)}</option>`).join('')}`;
     document.getElementById('profile-form').addEventListener('input', () => { this.profileEdited = true; });
     this.refresh();
     this.addExtraReadings();
     window.addEventListener('resize', () => this.drawChart());
+    document.querySelector('.nav-goal').addEventListener('click', event => { // cel na pasku modułów: tu wystarczy zmienić zakładkę
+      event.preventDefault();
+      this.switchTab('profile');
+      window.scrollTo(0, 0);
+    });
     // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
     window.addEventListener('storage', () => {
       this.loadData();
@@ -261,16 +269,21 @@ let app = {
     chart.addEventListener('pointermove', event => this.showChartPoint(event));
     chart.addEventListener('pointerdown', event => this.showChartPoint(event));
     chart.addEventListener('pointerleave', () => this.hideChartPoint());
-    document.getElementById('note-tags').innerHTML = Object.entries(NOTE_TAGS).map(([tag, label]) => `<label><input type="checkbox" value="${tag}" />${label}</label>`).join('')
-      + '<label><input type="checkbox" id="note-other-check" />inne</label>';
+    document.getElementById('note-tags').innerHTML = Object.entries(NOTE_TAGS).map(([tag, label]) => `<label><input type="checkbox" value="${tag}" />${capital(label)}</label>`).join('')
+      + '<label><input type="checkbox" id="note-other-check" />Inne</label>';
     document.getElementById('note-other-check').addEventListener('change', event => {
       this.showNoteOther();
       if (event.target.checked) document.getElementById('note-other').focus();
     });
     document.getElementById('note-date').addEventListener('change', () => this.showNoteWeek());
     this.setTodayDate(['weight', 'circumference']);
+    ['weight', 'circumference'].forEach(kind => {
+      document.querySelector(`#${kind}-reasons .note-tags`).innerHTML = SKIP_REASONS.map(tag => `<label><input type="checkbox" value="${tag}" />${capital(NOTE_TAGS[tag])}</label>`).join('');
+      document.getElementById(`${kind}-date`).addEventListener('change', () => this.showEntryWeek(kind));
+      document.getElementById(`${kind}-skip`).addEventListener('change', () => this.showSkipFields(kind));
+    });
     this.fillNoteWeeks();
-    this.showNoteWeek();
+    this.fillNoteForm();
     this.openFromReport();
   },
 
@@ -279,18 +292,15 @@ let app = {
     document.getElementById('back-to-report').hidden = !sessionStorage.getItem(REPORT_DRAFT_KEY);
     const target = location.hash.slice(1);
     if (['weight', 'circumference', 'notes', 'profile'].includes(target)) this.switchTab(target);
-    // „Zaznacz” przy tygodniu bez pomiarów: wybrany tydzień i zaznaczony „brak pomiarów”, powód wybiera się samemu.
+    // „Zaznacz” przy tygodniu bez pomiarów: wybrany tydzień i zaznaczony „Brak pomiarów” w oknie pomiaru, powód wybiera się samemu.
     const week = target.startsWith('notes-') ? target.slice(6) : '';
     if (!isDay(week)) return;
-    this.switchTab('notes');
-    const note = this.notes.find(item => isInWeek(item, weekOf(week).start));
-    if (note) this.editNote(note.id);
-    else {
-      this.fillNoteWeeks(week);
-      this.showNoteWeek();
-    }
-    document.querySelector('#note-tags input[value="nomeasure"]').checked = true;
-    document.getElementById('note-tags').scrollIntoView({ block: 'center' });
+    this.switchTab('weight');
+    this.showWeightDialog();
+    document.getElementById('weight-date').value = week;
+    this.showEntryWeek('weight');
+    document.getElementById('weight-skip').checked = true;
+    this.showSkipFields('weight');
   },
 
   refresh() {
@@ -576,6 +586,11 @@ let app = {
     const latest = byDate(list).pop();
     const due = !latest || daysBetween(latest.date, today) >= MEASURE_EVERY_DAYS; // ta sama zasada co na stronie głównej
     const element = document.getElementById(elementId);
+    if (isUnmeasuredWeek(weekOf(today).start, this.notes, [...this.weights, ...this.circumferences])) {
+      element.classList.add('is-done');
+      element.textContent = `✓ Zaznaczony brak pomiarów, ${dietWeekName(today, 'tydzień')}.`;
+      return;
+    }
     element.classList.toggle('is-done', !due);
     element.textContent = last
       ? `✓ Pomiar jest zapisany, ${dietWeekName(today, 'tydzień')}: ${this.formatDate(last.date)}.`
@@ -623,8 +638,7 @@ let app = {
   },
 
   formatWeekAndDate(date) {
-    const number = dietWeekNumber(date);
-    return `${number === null ? '' : `Tydzień ${number} diety · `}${this.formatDate(date)}`;
+    return `${dietWeekName(date)}<br /> ${this.formatDate(date)}`;
   },
 
   renderWeights() {
@@ -703,18 +717,18 @@ let app = {
     }).join('');
   },
 
-  // Wpis dotyczy całego tygodnia. Lista: ten tydzień i wcześniejsze, a także tydzień poprawianego wpisu, jeśli jest spoza niej.
+  // Wpis dotyczy całego tygodnia. Lista: ten tydzień i wcześniejsze, najdalej do tygodnia 0, a także tydzień poprawianego wpisu, jeśli jest spoza niej.
   fillNoteWeeks(date = dayKey(new Date())) {
     const current = weekOf(dayKey(new Date())).start;
     const chosen = weekOf(date).start;
     const monday = parseDay(current);
     const weeks = new Set([chosen]);
-    for (let i = 0; i < NOTE_WEEKS; i++) {
+    for (let i = 0; i < NOTE_WEEKS && dayKey(monday) >= (dietStartWeek() || ''); i++) {
       weeks.add(dayKey(monday));
       monday.setDate(monday.getDate() - 7);
     }
     const select = document.getElementById('note-date');
-    select.replaceChildren(...[...weeks].sort().reverse().map(week => new Option(`${dietWeekName(week)}${week === current ? ', bieżący' : ''}`, week)));
+    select.replaceChildren(...[...weeks].sort().reverse().map(week => new Option(`${dietWeekName(week)}`, week)));
     select.value = chosen;
   },
 
@@ -730,7 +744,11 @@ let app = {
   // Wypełnia formularz wpisem albo czyści go, gdy entry jest puste.
   fillNoteForm(entry = {}) {
     document.getElementById('note-text').value = entry.text || '';
-    this.noteTagInputs().forEach(input => { input.checked = Boolean(entry.tags?.includes(input.value)); });
+    this.noteTagInputs().forEach(input => {
+      input.checked = Boolean(entry.tags?.includes(input.value));
+      // „Brak pomiarów” zaznacza się w oknie pomiaru. Tu jest tylko po to, żeby dało się go zdjąć.
+      if (input.value === 'nomeasure') input.closest('label').hidden = !input.checked;
+    });
     document.getElementById('note-other-check').checked = Boolean(entry.other);
     document.getElementById('note-other').value = entry.other || '';
     this.showNoteOther();
@@ -781,10 +799,81 @@ let app = {
 
   showWeightDialog(id) {
     this.openEntryDialog('weight', this.weights.find(w => w.id === id), ['Nowy pomiar wagi', 'Popraw pomiar wagi']);
+    this.showEntryWeek('weight');
+  },
+
+  // Pod datą: który to tydzień diety. Tydzień oznaczony wcześniej jako „Brak pomiarów” ma to od razu zaznaczone.
+  showEntryWeek(kind) {
+    const date = document.getElementById(`${kind}-date`).value;
+    document.getElementById(`${kind}-week`).textContent = isDay(date) ? dietWeekName(date) : '';
+    document.getElementById(`${kind}-skip-row`).hidden = Boolean(this.editedId);
+    const skip = document.getElementById(`${kind}-skip`);
+    const marked = !this.editedId && isDay(date) && isUnmeasuredWeek(weekOf(date).start, this.notes, [...this.weights, ...this.circumferences]);
+    if (marked || this.skipFromNote) {
+      const tags = marked ? this.skipNote(date).tags : [];
+      skip.checked = marked;
+      this.skipReasons(kind).forEach(input => { input.checked = tags.includes(input.value); });
+    }
+    this.skipFromNote = marked;
+    this.showSkipFields(kind);
+  },
+
+  showSkipFields(kind) {
+    const skipped = document.getElementById(`${kind}-skip`).checked;
+    const fields = document.getElementById(`${kind}-fields`);
+    fields.hidden = fields.disabled = skipped; // wyłączone, żeby wymagane pola nie blokowały zapisu
+    document.getElementById(`${kind}-reasons`).hidden = !skipped;
+    document.getElementById(`${kind}-dialog-feedback`).textContent = '';
+  },
+
+  skipReasons(kind) {
+    return [...document.querySelectorAll(`#${kind}-reasons input`)];
+  },
+
+  // Wpis tygodnia, w którym jest albo ma się znaleźć „Brak pomiarów”.
+  skipNote(date) {
+    const notes = this.notes.filter(note => isInWeek(note, weekOf(date).start));
+    return notes.find(note => note.tags?.includes('nomeasure')) || notes[0];
+  },
+
+  saveSkippedWeek(kind) {
+    const date = document.getElementById(`${kind}-date`).value;
+    const week = weekOf(date).start;
+    const start = dietStartWeek();
+    const problem = [...this.weights, ...this.circumferences].some(item => isInWeek(item, week)) ? 'W tym tygodniu jest zapisany pomiar. Odznacz „Brak pomiarów”.'
+      : start && week < start ? 'To tydzień sprzed początku diety. Wybierz późniejszą datę.' : '';
+    if (problem) {
+      document.getElementById(`${kind}-dialog-feedback`).textContent = problem;
+      return;
+    }
+    let note = this.skipNote(date);
+    if (!note) this.notes.push(note = { id: this.newId('n'), date: week, text: '', tags: [], other: '' });
+    const reasons = this.skipReasons(kind).filter(input => input.checked).map(input => input.value);
+    note.tags = ['nomeasure', ...(note.tags || []).filter(tag => tag !== 'nomeasure' && !SKIP_REASONS.includes(tag)), ...reasons];
+    // Ten sam wpis otwarty do poprawy w Samopoczuciu nie może potem cofnąć zaznaczenia.
+    if (this.editedNoteId === note.id) {
+      this.noteTagInputs().filter(input => ['nomeasure', ...SKIP_REASONS].includes(input.value)).forEach(input => {
+        input.checked = note.tags.includes(input.value);
+        if (input.value === 'nomeasure') input.closest('label').hidden = false;
+      });
+    }
+    this.saveData();
+    this.refresh();
+    this.finishMeasurement(kind, date, `Zapisano brak pomiarów, ${dietWeekName(date, 'tydzień')}`);
+  },
+
+  // Jest pomiar, więc „Brak pomiarów” w tym tygodniu przestaje być prawdą. Reszta wpisu zostaje.
+  clearSkippedWeek(date) {
+    this.notes = this.notes.filter(note => {
+      if (!note.tags?.includes('nomeasure') || !isInWeek(note, weekOf(date).start)) return true;
+      note.tags = note.tags.filter(tag => tag !== 'nomeasure');
+      return note.text || note.other || note.tags.length;
+    });
   },
 
   saveWeight(event) {
     event.preventDefault();
+    if (document.getElementById('weight-skip').checked) return this.saveSkippedWeek('weight');
 
     const weight = {
       id: this.newId('w'),
@@ -796,6 +885,7 @@ let app = {
     if (!this.confirmPlausible(weight.date, [{ label: 'Waga', value: weight.value, unit: 'kg', entries: this.weights }])) return;
     if (!this.confirmSameWeek(this.weights, weight.date, w => `, ${formatKg(w.value)} kg`)) return;
     this.storeEntry(this.weights, weight);
+    this.clearSkippedWeek(weight.date);
     if (!this.getFilteredEntries(this.weights).some(w => w.date === weight.date)) this.updateChartRange('all');
     this.saveData();
     this.refresh();
@@ -858,10 +948,12 @@ let app = {
   showCircumferenceDialog(id) {
     this.openEntryDialog('circumference', this.circumferences.find(c => c.id === id), ['Pomiary obwodów', 'Popraw pomiar obwodów']);
     this.showReadingMode();
+    this.showEntryWeek('circumference');
   },
 
   saveCircumference(event) {
     event.preventDefault();
+    if (document.getElementById('circumference-skip').checked) return this.saveSkippedWeek('circumference');
 
     const unclear = Object.keys(CIRCUMFERENCE_LABELS).filter(field => {
       this.updateThirdReading(field);
@@ -888,6 +980,7 @@ let app = {
     if (!this.confirmPlausible(circ.date, Object.entries(CIRCUMFERENCE_LABELS).filter(([field]) => circ[field]).map(([field, label]) => ({ label, value: circ[field], unit: 'cm', entries: this.seriesEntries(field) })))) return;
     if (!this.confirmSameWeek(this.circumferences, circ.date, () => '')) return;
     this.storeEntry(this.circumferences, circ);
+    this.clearSkippedWeek(circ.date);
     this.saveData();
     this.render();
     this.finishMeasurement('circumference', circ.date, 'Pomiary zapisane');
@@ -934,7 +1027,7 @@ let app = {
     const other = hasOther ? document.getElementById('note-other').value.trim().slice(0, NOTE_OTHER_LENGTH) : '';
 
     if (hasOther && !other) {
-      this.showMessage('Wpisz krótko, co wystąpiło, albo odznacz „inne”', 'error');
+      this.showMessage('Wpisz krótko, co wystąpiło, albo odznacz „Inne”', 'error');
       document.getElementById('note-other').focus();
       return;
     }
@@ -944,7 +1037,7 @@ let app = {
     }
 
     if (tags.includes('nomeasure') && [...this.weights, ...this.circumferences].some(item => isInWeek(item, week))) {
-      this.showMessage('W tym tygodniu jest zapisany pomiar. Odznacz „brak pomiarów”.', 'error');
+      this.showMessage('W tym tygodniu jest zapisany pomiar. Odznacz „Brak pomiarów”.', 'error');
       return;
     }
 
@@ -1030,6 +1123,7 @@ let app = {
     if (this.keepDialogOpen) {
       document.getElementById(`${kind}-form`).reset();
       if (kind === 'circumference') this.showReadingMode();
+      this.showEntryWeek(kind);
       document.getElementById(`${kind}-dialog-feedback`).textContent = `✓ Zapisano: ${this.formatDate(date)}. Podaj kolejną datę.`;
       document.getElementById(`${kind}-date`).focus();
       return;

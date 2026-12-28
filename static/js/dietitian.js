@@ -13,7 +13,7 @@ const REPORT_NAME_KEY = 'dieta_report_name_v1'; // { first, last }
 const GAP_LINES = 6; // dłuższa lista mogłaby nie zmieścić się w linku otwierającym pocztę
 
 // Wyjaśnienie pustych miejsc w tabeli albo pusty tekst. weeks: poniedziałki kolejnych tygodni tabeli, od tygodnia 1.
-// Przy tygodniu z zaznaczonym „brak pomiarów” jest powód, ale tylko wyjazd: reszta samopoczucia jest w tabeli, nie w treści e-maila.
+// Przy tygodniu z zaznaczonym „Brak pomiarów” jest powód, ale tylko wyjazd: reszta samopoczucia jest w tabeli, nie w treści e-maila.
 // Bieżący tydzień jeszcze trwa, a czego w ogóle nie mierzono, tego nie brakuje.
 function missingWeeksNote({ weeks, weights, circumferences, notes = [], today = dayKey(new Date()) }) {
   const kinds = [['wagi', weights], ['obwodów', circumferences]].filter(([, list]) => list.length);
@@ -37,7 +37,7 @@ function missingWeeksNote({ weeks, weights, circumferences, notes = [], today = 
   return `Puste miejsca w tabeli to tygodnie bez pomiaru:\n${lines.join('\n')}`;
 }
 
-// Numery tygodni w skrócie i z datami, np. „1–3 (09.11–29.11), 5 (07.12–13.12)”. mondays[numer] = poniedziałek.
+// Numery tygodni w skrócie i z datami, np. „1–3 diety (09.11–29.11), 5 diety (07.12–13.12)”. mondays[numer] = poniedziałek.
 function weekRanges(numbers, mondays) {
   const ranges = [];
   numbers.forEach(number => {
@@ -46,7 +46,7 @@ function weekRanges(numbers, mondays) {
     else ranges.push([number, number]);
   });
   const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
-  return ranges.map(([from, to]) => `${from === to ? from : `${from}–${to}`} (${short(mondays[from])}–${short(dietAddDays(mondays[to], 6))})`).join(', ');
+  return ranges.map(([from, to]) => `${from === to ? from : `${from}–${to}`} diety (${short(mondays[from])}–${short(dietAddDays(mondays[to], 6))})`).join(', ');
 }
 
 // Co jest w raporcie, a czego brakuje: [{ state, text, target }]. weeks: poniedziałki tygodni tabeli od tygodnia 1.
@@ -66,7 +66,7 @@ function reportCheck({ start, weeks, weights, circumferences, trainings, summari
   if (body.length) add('missing', `Moje dane: brak ${body.join(' i ')}`, 'profile');
   else add('ok', 'Wiek i wzrost');
 
-  // Zaznaczony „brak pomiarów” to nie brak do uzupełnienia.
+  // Zaznaczony „Brak pomiarów” to nie brak do uzupełnienia.
   const measurements = [...weights, ...circumferences];
   const away = new Set(all.filter(week => isUnmeasuredWeek(week, notes, measurements)));
   const noWeight = emptyWeeks(week => away.has(week) || within(weights, week).length);
@@ -95,7 +95,7 @@ function reportCheck({ start, weeks, weights, circumferences, trainings, summari
   const skipped = emptyWeeks(week => week === all[0] || away.has(week) || dietAddDays(week, 6) >= today || measurements.some(item => dietInWeek(item.date, week)));
   if (explained.length) add('ok', `Brak pomiarów zaznaczony, z powodem, ${inWeeks(explained)}`);
   if (unexplained.length) add('info', `Brak pomiarów zaznaczony, ale bez powodu, ${inWeeks(unexplained)}`, `notes-${all[unexplained[0]]}`);
-  if (skipped.length) add('info', `Ani jednego pomiaru ${inWeeks(skipped)}. Urlop albo podróż? Zaznacz „brak pomiarów”`, `notes-${all[skipped[0]]}`);
+  if (skipped.length) add('info', `Ani jednego pomiaru ${inWeeks(skipped)}. Urlop albo podróż? Zaznacz „Brak pomiarów”`, `notes-${all[skipped[0]]}`);
 
   // Tydzień 0 to w tabeli tylko pomiar początkowy, bez treningów i samopoczucia.
   if (weeks.length) {
@@ -235,7 +235,7 @@ let app = {
     const blocked = items.some(item => item.state === 'required');
     const missing = blocked || items.some(item => item.state === 'missing');
     const summary = document.getElementById('report-check-summary');
-    summary.textContent = blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo wysłać raport tak, jak jest.' : 'Wszystkie pomiary i dane są w raporcie.';
+    summary.textContent = blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „Bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo wysłać raport tak, jak jest.' : 'Wszystkie pomiary i dane są w raporcie.';
     summary.classList.toggle('is-done', !missing);
     document.querySelectorAll('#report-preview .dialog-actions button:not(.report-back)').forEach(button => { button.disabled = blocked; });
     const action = target => !target ? ''
@@ -329,25 +329,25 @@ let app = {
     const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
     const weeks = this.reportWeeks();
     const form = week => `
-      <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="Tydzień ${short(week)}–${short(dietAddDays(week, 6))}">
+      <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="Tydzień ${weeks.indexOf(week) + 1} diety (${short(week)}–${short(dietAddDays(week, 6))})">
         <strong>Tydzień ${weeks.indexOf(week) + 1} diety (${short(week)}–${short(dietAddDays(week, 6))})</strong><span class="report-type">typ treningu</span><span>co to było</span><span>ile razy</span><span>minuty</span>
         ${REPORT_TRAININGS.map(type => {
           const { count, minutes, kind } = weekTraining(type, week, this.trainings, this.summaries);
           return `<div class="report-type">${TRAINING_LABELS[type]}</div>${kindInput(type, kind)}${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}<div class="strava-hint" data-hint="${type}" hidden></div>`;
         }).join('')}
         <div class="strava-hint" data-hint="until" hidden></div>
-        <label class="report-none"><input type="checkbox" data-none ${isWeekWithoutTraining(week, this.trainings, this.summaries) ? 'checked' : ''} ${hasWeekTraining(week, this.trainings, []) ? 'disabled' : ''} />bez treningów</label>
+        <label class="report-none"><input type="checkbox" data-none ${isWeekWithoutTraining(week, this.trainings, this.summaries) ? 'checked' : ''} ${hasWeekTraining(week, this.trainings, []) ? 'disabled' : ''} />Bez treningów</label>
       </div>`;
     const lastPage = Math.max(0, Math.ceil(weeks.length / REPORT_WEEKS) - 1);
     this.reportPage = Math.min(this.reportPage, lastPage);
     const end = weeks.length - this.reportPage * REPORT_WEEKS;
     const start = Math.max(0, end - REPORT_WEEKS);
-    ['prev', 'next'].forEach(step => { document.getElementById(`report-weeks-${step}`).hidden = !lastPage; });
+    ['prev', 'today', 'next'].forEach(step => { document.getElementById(`report-weeks-${step}`).hidden = !lastPage; });
     document.getElementById('report-weeks-prev').disabled = this.reportPage === lastPage;
-    document.getElementById('report-weeks-next').disabled = this.reportPage === 0;
+    ['today', 'next'].forEach(step => { document.getElementById(`report-weeks-${step}`).disabled = this.reportPage === 0; });
     document.getElementById('dietitian-weeks').innerHTML = weeks.length
       ? `<div class="report-weeks">${weeks.slice(start, end).map(form).join('')}</div>`
-      : '<p>Start pomiarów to tydzień 0. Treningi wpiszesz od tygodnia 1, czyli od najbliższego poniedziałku po starcie.</p>';
+      : '<p>Treningi wpiszesz od tygodnia 1, czyli od poniedziałku po starcie.</p>';
     this.renderStravaHints();
     this.renderTrainingReminder();
   },
@@ -385,7 +385,7 @@ let app = {
   },
 
   moveReportWeeks(step) {
-    this.reportPage = Math.max(0, this.reportPage + (step === 'prev' ? 1 : -1));
+    this.reportPage = step === 'today' ? 0 : Math.max(0, this.reportPage + (step === 'prev' ? 1 : -1));
     this.renderReportWeeks();
   },
 

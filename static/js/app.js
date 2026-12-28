@@ -18,7 +18,7 @@ const DAY_CHANGES_KEY = 'planner_premium_day_changes_v1';
 const PORTIONS_KEY = 'planner_premium_portions_v1';
 const SHOPPING_CHECKED_KEY = 'planner_premium_shopping_checked_v1';
 const MEAL_LABELS = { 'śniadanie': 'Śniadanie', lunch: 'II śniadanie', obiad: 'Obiad', kolacja: 'Kolacja' };
-const OUTSIDE_OPTION = '__spoza__'; // pozycja „+ spoza bazy przepisów” na liście dań
+const OUTSIDE_OPTION = '__spoza__'; // pozycja „+ Spoza bazy przepisów” na liście dań
 let weeklyPlanReady = false;
 // Tydzień pokazywany w planie: 'current' albo 'next'.
 let plannerWeek = 'current';
@@ -751,7 +751,7 @@ function renderArchivedWeek(archive) {
 }
 
 function renderWeeklyHistory() {
-  const archives = readWeeklyArchives();
+  const archives = readWeeklyArchives().filter(week => week.startDate >= (dietStartWeek() || '')); // od tygodnia 0, starsze zostają zapisane
   const select = document.getElementById('weekly-history-select');
   select.replaceChildren();
   if (!archives.length) {
@@ -836,10 +836,9 @@ function switchPlannerWeek(week) {
 function renderWeekLabels() {
   const next = isNextWeek();
   const week = getPlannerWeekMetadata();
-  const shortDate = key => new Date(`${key}T00:00:00`).toLocaleDateString('pl-PL', { day: 'numeric', month: '2-digit' });
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
-  setText('weekly-plan-period', `| ${dietWeekName(week.startDate)}`);
-  setText('shopping-list-title', `Lista zakupów · ${shortDate(week.startDate)}–${shortDate(week.endDate)}`);
+  setText('weekly-plan-period', dietWeekName(week.startDate));
+  setText('shopping-list-title', `Lista zakupów · ${weekDates(week.startDate)}`);
   setText('week-summary-title', next ? 'Podsumowanie następnego tygodnia' : 'Podsumowanie tygodnia');
   setText('week-meals-label', next ? 'Posiłki w planie' : 'Posiłki ✓');
   setText('week-calories-label', next ? 'Kalorie w planie' : 'Kalorie ✓');
@@ -932,10 +931,6 @@ function getShoppingListText() {
   const scopeSelect = document.getElementById('shopping-list-scope');
   const range = scopeSelect.options[scopeSelect.selectedIndex].textContent;
   const checked = readShoppingChecked();
-  const monday = getPlannerWeekMonday();
-  const sunday = new Date(monday);
-  sunday.setDate(sunday.getDate() + 6);
-  const formatDate = date => date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const lines = [];
   lastShoppingList.groups.forEach(group => {
     lines.push('', group.category.toLocaleUpperCase('pl-PL'));
@@ -945,7 +940,7 @@ function getShoppingListText() {
   return [
     'LISTA ZAKUPÓW',
     `Zakres: ${range}`,
-    `Tydzień: ${formatDate(monday)} - ${formatDate(sunday)}`,
+    dietWeekName(getPlannerWeekMetadata().startDate),
     ...lines
   ].join('\n');
 }
@@ -1475,8 +1470,8 @@ function extraFormHtml(day) {
     <form class="extra-form" data-day="${day}" autocomplete="off">
       <input name="name" list="dish-names" maxlength="45" placeholder="+ Spoza bazy przepisów, np. pizza" aria-label="Spoza bazy przepisów: co to było (${day})" />
       <div class="extra-details">
-        <label class="extra-meal">Który posiłek <select name="meal"><option value="">dodatkowo, oprócz posiłków</option>${MEAL_TYPES.map(meal => `<option value="${meal}">${MEAL_LABELS[meal]}</option>`).join('')}</select></label>
-        <label>Wielkość <select name="size"><option value="small">mała</option><option value="medium" selected>średnia</option><option value="large">duża</option></select></label>
+        <label class="extra-meal">Który posiłek <select name="meal"><option value="">Dodatkowo, oprócz posiłków</option>${MEAL_TYPES.map(meal => `<option value="${meal}">${MEAL_LABELS[meal]}</option>`).join('')}</select></label>
+        <label>Wielkość <select name="size"><option value="small">Mała</option><option value="medium" selected>Średnia</option><option value="large">Duża</option></select></label>
         <label>Waga (g) <input name="grams" type="number" inputmode="numeric" min="1" max="5000" step="1" /></label>
         <label>kcal (porcja) <input name="calories" type="number" inputmode="numeric" min="0" max="9999" step="1" /></label>
         <span class="extra-form-actions"><button type="button" class="extra-btn extra-cancel">Anuluj</button><button type="submit">Dodaj</button></span>
@@ -1776,11 +1771,7 @@ function refreshCurrentWeek() {
   renderMealSelectors(readRecipes());
   renderRecipeDrawer();
 
-  const monday = getPlannerWeekMonday();
-  const sunday = new Date(monday);
-  sunday.setDate(sunday.getDate() + 6);
-  const formatDate = date => date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  showPlannerMessage(`Wyczyszczono plan tygodnia ${formatDate(monday)}–${formatDate(sunday)}.`);
+  showPlannerMessage(`Wyczyszczono plan ${dietWeekName(getPlannerWeekMetadata().startDate, 'tygodnia')}.`);
 }
 
 function setDayHidden(dayBox, isHidden) {
@@ -1839,7 +1830,7 @@ function renderMealSelectors(recipes) {
       : '');
     optionsByMeal[meal] = recipes.length
       ? optionGroup('Pasują do posiłku', recipes.filter(isMatching)) + optionGroup('Inne przepisy', recipes.filter(recipe => !isMatching(recipe)))
-      : '<option value="">-- brak przepisów --</option>';
+      : '<option value="">-- Brak przepisów --</option>';
   });
   const previousSelections = {};
   planOutput.querySelectorAll('select[data-day][data-meal]').forEach(select => {
@@ -1867,8 +1858,8 @@ function renderMealSelectors(recipes) {
             <div class="meal-extras" data-day="${day}" data-meal="${meal}" hidden></div>
             <div class="meal-selection-row">
               <select data-day="${day}" data-meal="${meal}"${selectedValue}>
-                <option value="">-- wybierz --</option>
-                ${isNextWeek() ? '' : `<option value="${OUTSIDE_OPTION}">+ spoza bazy przepisów…</option>`}
+                <option value="">-- Wybierz --</option>
+                ${isNextWeek() ? '' : `<option value="${OUTSIDE_OPTION}">+ Spoza bazy przepisów…</option>`}
                 ${options}
               </select>
               <div class="meal-mini-actions">
@@ -1979,7 +1970,7 @@ function renderMealSelectors(recipes) {
       setMealSkipped(button.dataset.day, button.dataset.meal, isSkipped);
       setActivePlannerDay(button.dataset.day);
       buildPlanAndShoppingList();
-      showPlannerMessage(isSkipped ? 'Posiłek pominięty. Jeśli było coś innego, wybierz przy nim „+ spoza bazy przepisów”, a będzie zjedzony, nie pominięty.' : '');
+      showPlannerMessage(isSkipped ? 'Posiłek pominięty. Jeśli było coś innego, wybierz przy nim „+ Spoza bazy przepisów”, a będzie zjedzony, nie pominięty.' : '');
     });
   });
 

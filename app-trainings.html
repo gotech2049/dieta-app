@@ -16,6 +16,7 @@
   <body>
     <nav class="module-nav" aria-label="Moduły">
       <a href="index.html" class="nav-home" aria-label="Dieta, strona główna"><img src="static/icon.svg" alt="" width="28" height="28" />← Dieta</a>
+      <a href="app-measurements.html#profile" class="nav-goal" title="Zmień cel w Moich danych" hidden></a>
       <a href="app-recipes.html" class="nav-module" title="Przepisy i plan" aria-label="Przepisy i plan"><img src="static/icon-recipes.svg" alt="" width="28" height="28" /><span>Przepisy</span></a>
       <a href="app-trainings.html" class="nav-module" title="Treningi i aktywność" aria-label="Treningi i aktywność" aria-current="page"><img src="static/icon-trainings.svg" alt="" width="28" height="28" /><span>Treningi</span></a>
       <a href="app-measurements.html" class="nav-module" title="Pomiary i postępy" aria-label="Pomiary i postępy"><img src="static/icon-measurements.svg" alt="" width="28" height="28" /><span>Pomiary</span></a>
@@ -58,16 +59,17 @@
           <div class="period-nav">
             <h2 id="strava-week-name" aria-live="polite"></h2>
             <button type="button" id="strava-week-prev" class="arrow-btn is-prev" data-click="app.moveStravaWeek('prev')" aria-label="Poprzedni tydzień">Poprzedni</button>
+            <button type="button" id="strava-week-today" class="arrow-btn is-today" data-click="app.moveStravaWeek('today')" aria-label="Dziś: bieżący tydzień">Dziś</button>
             <button type="button" id="strava-week-next" class="arrow-btn is-next" data-click="app.moveStravaWeek('next')" aria-label="Następny tydzień">Następny</button>
           </div>
           <div id="strava-list"></div>
-          <p class="measurement-meta">Treningi ze Stravy widzisz tylko Ty. Liczbę i czas dla dietetyka wpisujesz w module <a href="app-dietitian.html">Dla dietetyka</a>.</p>
+          <p class="measurement-meta">Widzisz je tylko Ty. Raport wypełnisz w <a href="app-dietitian.html">Dla dietetyka</a>.</p>
         </div>
       </div>
 
       <div class="section">
         <h2>Dodane ręcznie</h2>
-        <p id="training-hint" class="field-hint">Dla treningów, których nie ma w Stravie. Podaj datę, typ, czas i krótki opis. Liczą się osobno i trafiają do raportu dla dietetyka (spacer to typ „inne”).</p>
+        <p id="training-hint" class="field-hint">Treningi, których nie ma w Stravie. Trafiają do raportu dla dietetyka.</p>
         <div id="training-metrics" class="metrics-row"></div>
         <div id="training-list" class="measurement-list"></div>
       </div>
@@ -79,14 +81,14 @@
         <h3 id="training-dialog-title">Dodaj trening</h3>
         <form id="training-form" data-submit="app.saveTraining(event)">
           <div class="input-group">
-            <p class="field-hint">Pola z * są wymagane. Z czasu liczy się dzienne 30 minut ruchu.</p>
+            <p class="field-hint">* pole wymagane. Spacer to typ „Inne”.</p>
             <label for="training-date">Data *</label>
             <input id="training-date" type="date" required />
           </div>
           <div class="input-group">
             <label for="training-type">Typ treningu *</label>
             <select id="training-type" required>
-              <option value="">wybierz</option>
+              <option value="">Wybierz</option>
               <option value="cardio">Cardio</option>
               <option value="strength">Siłowy</option>
               <option value="interval">Interwałowy</option>
@@ -106,7 +108,7 @@
           <div class="input-group">
             <label for="training-intensity">Intensywność (nieobowiązkowo)</label>
             <select id="training-intensity">
-              <option value="">nie podano</option>
+              <option value="">Nie podano</option>
               <option value="low">Niska</option>
               <option value="medium">Średnia</option>
               <option value="high">Wysoka</option>

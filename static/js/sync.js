@@ -798,8 +798,8 @@ const mondayDate = day => {
   return date;
 };
 
-// Numer tygodnia diety albo null: nie ma jeszcze pomiarów lub to tydzień sprzed startu.
-function dietWeekNumber(day) {
+// Poniedziałek tygodnia 0 albo null, gdy nie ma jeszcze pomiarów. Wcześniejszych tygodni nie ma na listach do wyboru.
+function dietStartWeek() {
   const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
   const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
   const measured = ['measurements_weight_v1', 'measurements_circumference_v1'].flatMap(key => {
@@ -808,6 +808,14 @@ function dietWeekNumber(day) {
   });
   const chosen = read('measurements_profile_v1')?.startDate;
   const start = isDate(chosen) ? chosen : measured.sort()[0];
+  if (!start) return null;
+  const monday = mondayDate(start);
+  return [monday.getFullYear(), String(monday.getMonth() + 1).padStart(2, '0'), String(monday.getDate()).padStart(2, '0')].join('-');
+}
+
+// Numer tygodnia diety albo null: nie ma jeszcze pomiarów lub to tydzień sprzed startu.
+function dietWeekNumber(day) {
+  const start = dietStartWeek();
   if (!start) return null;
   const number = Math.round((mondayDate(day) - mondayDate(start)) / (7 * 86400000));
   return number >= 0 ? number : null;
@@ -828,3 +836,18 @@ function dietWeekName(day, word = 'Tydzień') {
   sunday.setDate(sunday.getDate() + 6);
   return `${word} ${weekDates(day)}.${sunday.getFullYear()}`;
 }
+
+// Cel z „Moich danych” na pasku modułów. Bez wybranego celu go nie ma.
+const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
+
+function renderNavGoal() {
+  const link = document.querySelector('.nav-goal');
+  if (!link) return; // strona główna
+  let goal = '';
+  try { goal = JSON.parse(localStorage.getItem('measurements_profile_v1') || 'null')?.goal; } catch { /* zepsuty zapis: bez celu */ }
+  link.hidden = !Object.hasOwn(GOALS, goal);
+  link.textContent = link.hidden ? '' : `Cel: ${GOALS[goal]}`;
+}
+
+window.addEventListener('pageshow', renderNavGoal);
+window.addEventListener('storage', renderNavGoal);

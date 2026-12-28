@@ -70,8 +70,8 @@ function mergeStravaDuplicates(activities) {
   })).sort((a, b) => b.start.localeCompare(a.start));
 }
 
-// Tygodnie od poniedziałku do niedzieli, od bieżącego wstecz. Tygodnie bez treningu też są na liście.
-function groupStravaWeeks(trainings, today = dayKey(new Date())) {
+// Tygodnie od poniedziałku do niedzieli, od bieżącego wstecz. Tygodnie bez treningu też są na liście, a tygodni sprzed startu diety nie ma.
+function groupStravaWeeks(trainings, today = dayKey(new Date()), first = dietStartWeek() || '') {
   const weeks = [];
   const oldest = trainings.map(item => item.date).sort()[0];
   let week = weekOf(today);
@@ -81,7 +81,7 @@ function groupStravaWeeks(trainings, today = dayKey(new Date())) {
     const before = parseDay(start);
     before.setDate(before.getDate() - 7);
     week = weekOf(dayKey(before));
-  } while (oldest && week.end >= oldest);
+  } while (oldest && week.end >= oldest && week.start >= first);
   return weeks;
 }
 
@@ -182,9 +182,9 @@ const strava = {
     this.renderRecent(trainings);
     const weeks = groupStravaWeeks(trainings);
     this.renderChart(weeks);
-    document.getElementById('strava-week-name').textContent = this.weekTitle(weeks[this.chosenWeek], this.chosenWeek);
+    document.getElementById('strava-week-name').textContent = this.weekTitle(weeks[this.chosenWeek]);
     document.getElementById('strava-week-prev').disabled = this.chosenWeek === weeks.length - 1;
-    document.getElementById('strava-week-next').disabled = this.chosenWeek === 0;
+    ['today', 'next'].forEach(step => { document.getElementById(`strava-week-${step}`).disabled = this.chosenWeek === 0; });
     document.getElementById('strava-list').innerHTML = this.renderWeek(weeks[this.chosenWeek]);
   },
 
@@ -204,7 +204,7 @@ const strava = {
   },
 
   // \u2060: daty nie łamią się na telefonie
-  weekTitle: ({ start }, index) => `${dietWeekName(start).replace('–', '\u2060–\u2060')}${index ? '' : ', bieżący'}`,
+  weekTitle: ({ start }) => dietWeekName(start).replace('–', '\u2060–\u2060'),
 
   shortDay: day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' }),
 
@@ -216,7 +216,7 @@ const strava = {
     const chosen = this.chosenWeek - first;
     const numbers = weeks.map(week => dietWeekNumber(week.start));
     const dates = `${this.shortDay(weeks[weeks.length - 1].start)}–${this.shortDay(weeks[0].end)}`;
-    document.getElementById('strava-chart-range').textContent = !first ? 'Ostatnie 7 tygodni'
+    document.getElementById('strava-chart-range').textContent = !first ? (weeks.length < STRAVA_CHART_WEEKS && dietStartWeek() ? 'Od początku diety' : 'Ostatnie 7 tygodni')
       : numbers[weeks.length - 1] === null ? `Tygodnie ${dates}` : `Tygodnie ${numbers[weeks.length - 1]}–${numbers[0]} diety (${dates})`;
     const metric = STRAVA_METRICS[this.metric];
     document.getElementById('strava-metrics').innerHTML = Object.entries(STRAVA_METRICS).map(([key, { label }]) =>
@@ -226,10 +226,10 @@ const strava = {
     const describe = index => lists[index].length ? metric.show(lists[index]) : 'bez treningu';
     const values = lists.map(metric.value);
     const max = Math.max(...values, 1);
-    document.getElementById('strava-readout').innerHTML = `${this.weekTitle(weeks[chosen], this.chosenWeek)}: <strong>${describe(chosen)}</strong>`;
+    document.getElementById('strava-readout').innerHTML = `${this.weekTitle(weeks[chosen])}: <strong>${describe(chosen)}</strong>`;
     // Od najstarszego. Pod słupkiem jest numer tygodnia diety, daty widać po wybraniu tygodnia.
     document.getElementById('strava-chart').innerHTML = weeks.map((week, index) => `
-      <button type="button" class="${first + index ? '' : 'is-current'}" data-click="app.chooseStravaWeek('${first + index}')" aria-pressed="${index === chosen}" aria-label="${this.weekTitle(week, first + index)}: ${describe(index)}">
+      <button type="button" class="${first + index ? '' : 'is-current'}" data-click="app.chooseStravaWeek('${first + index}')" aria-pressed="${index === chosen}" aria-label="${this.weekTitle(week)}: ${describe(index)}">
         <span class="strava-value">${values[index] ? metric.short(values[index]) : '–'}</span>
         <span class="strava-bar" style="height: ${values[index] ? Math.max(3, Math.round(values[index] / max * 140)) : 0}px"></span>
         <span class="strava-day">${numbers[index] === null ? '' : `tydz. ${numbers[index]}`}</span>
@@ -239,16 +239,14 @@ const strava = {
   renderWeek({ items }) {
     if (!items.length) return '<div class="strava-week is-empty"><span class="strava-sum">bez treningu</span></div>';
     const distance = sumOf(items, 'distance');
-    const sum = [`${items.length} × trening`, formatTime(items), distance ? formatKm(distance) : '', formatCalories(items)].filter(Boolean).join(' · ');
-    const kinds = Object.entries(TRAINING_LABELS).map(([kind, label]) => {
-      const some = items.filter(item => item.kind === kind);
-      const km = sumOf(some, 'distance');
-      return some.length ? `<li>${some.length} × ${label}: ${formatTime(some)}${km ? `, ${formatKm(km)}` : ''}</li>` : '';
-    }).join('');
+    // Jeden opis: rodzaje, a po nich suma. Przy jednym rodzaju jego czas to już suma.
+    const groups = Object.entries(TRAINING_LABELS).map(([kind, label]) => ({ label, some: items.filter(item => item.kind === kind) })).filter(({ some }) => some.length);
+    const several = groups.length > 1;
+    const kinds = groups.map(({ label, some }) => `${some.length} × ${label}${several ? ` (${formatTime(some)})` : ''}`).join(', ');
+    const sum = [kinds, `${several ? 'razem ' : ''}${formatTime(items)}`, distance ? formatKm(distance) : '', formatCalories(items)].filter(Boolean).join(' · ');
     return `
       <div class="strava-week">
         <span class="strava-sum">${sum}</span>
-        <ul>${kinds}</ul>
         <div class="measurement-list">${items.map(item => this.renderTraining(item)).join('')}</div>
       </div>`;
   },
@@ -271,7 +269,7 @@ const strava = {
 };
 
 app.moveStravaWeek = step => {
-  strava.chosenWeek = Math.max(0, strava.chosenWeek + (step === 'prev' ? 1 : -1));
+  strava.chosenWeek = step === 'today' ? 0 : Math.max(0, strava.chosenWeek + (step === 'prev' ? 1 : -1));
   strava.render();
 };
 

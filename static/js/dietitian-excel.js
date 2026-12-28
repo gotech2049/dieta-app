@@ -56,7 +56,7 @@ const isTrainingPartial = (monday, trainings, summaries) => REPORT_TRAININGS.som
   return given > 0 && given < 3;
 });
 
-// Treningi z tygodnia są podane: wpisane, dodane ręcznie albo zaznaczone „bez treningów”.
+// Treningi z tygodnia są podane: wpisane, dodane ręcznie albo zaznaczone „Bez treningów”.
 const hasWeekTraining = (monday, trainings, summaries) => REPORT_TRAININGS.some(type => {
   const { count, minutes } = weekTraining(type, monday, trainings, summaries);
   return count || minutes;
