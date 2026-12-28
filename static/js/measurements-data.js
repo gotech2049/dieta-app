@@ -1,4 +1,4 @@
-// Wspólne dla stron „Pomiary”, „Treningi” i „Dla dietetyka”: dane w przeglądarce, daty, okna z formularzem i synchronizacja.
+// Wspólne dla stron „Pomiary”, „Treningi”, „Dla dietetyka” i „Ustawienia”: dane w przeglądarce, daty, okna z formularzem i synchronizacja.
 // Każda strona tworzy potem własny obiekt app: { ...sharedActions, … }.
 
 const WEIGHT_KEY = 'measurements_weight_v1';
@@ -37,6 +37,9 @@ const READING_LIMIT = 1; // cm: przy większej różnicy potrzebny jest trzeci p
 const CHART_SERIES = { weight: 'Waga', ...CIRCUMFERENCE_LABELS };
 const seriesUnit = series => series === 'weight' ? 'kg' : 'cm';
 const CHART_RANGE_MONTHS = { month: 1, quarter: 3, year: 12 };
+
+// Pozycje na listach zaczynają się wielką literą, a w środku zdań te same słowa małą.
+const capital = text => text[0].toLocaleUpperCase('pl-PL') + text.slice(1);
 
 const byDate = list => [...list].sort((a, b) => a.date.localeCompare(b.date));
 const formatKg = value => String(Math.round(value * 10) / 10).replace('.', ',');

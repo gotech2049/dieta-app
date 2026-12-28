@@ -644,6 +644,7 @@ function showSyncStatus(text, warning = false) {
 }
 
 // Zwraca true po udanej synchronizacji, a błąd w razie niepowodzenia.
+let syncedHere = false; // ta strona zdążyła się już zsynchronizować
 async function syncNow() {
   const config = readSyncConfig();
   if (!config || syncRunning) return false;
@@ -651,6 +652,7 @@ async function syncNow() {
   try {
     const run = () => runSync(config);
     await (navigator.locks ? navigator.locks.request('dieta-sync', run) : run());
+    syncedHere = true;
     showSyncStatus(`Zsynchronizowano ${new Date().toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`);
     return true;
   } catch (error) {
@@ -738,7 +740,7 @@ function setupSyncSettings() {
       ? `Połączono z ${config.repo}. ${lastSync ? `Ostatnia synchronizacja: ${new Date(lastSync).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' })}.` : 'Otwórz „Przepisy i plan” oraz „Pomiary”, żeby zacząć.'}`
       : 'Te same przepisy, plan, lista zakupów i pomiary na komputerze, telefonie i iPadzie.';
     document.getElementById('privacy-note').textContent = config
-      ? 'Przepisy, plan i pomiary są też w Twoim prywatnym repozytorium GitHub.'
+      ? 'Przepisy, plan, pomiary i „Moje dane” są też w Twoim prywatnym repozytorium GitHub. „Na co uważać” nie.'
       : 'Dane zostają w tej przeglądarce i nigdzie nie są wysyłane.';
   };
   form.addEventListener('submit', async event => {

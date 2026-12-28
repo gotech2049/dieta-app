@@ -34,10 +34,9 @@ async function setSaveFolder(folder) {
 async function loadSaveFolder() {
   if (!canChooseFolder) return;
   try {
-    saveFolder = await folderStore('readonly', store => store.get('zapis')) || null;
-  } catch {
-    saveFolder = null;
-  }
+    const stored = await folderStore('readonly', store => store.get('zapis'));
+    saveFolder ||= stored || null; // folder wybrany w trakcie odczytu zostaje
+  } catch { /* bez zapamiętanego folderu pliki trafiają do Pobranych */ }
 }
 
 function downloadFile(blob, name) {

@@ -186,7 +186,9 @@ async function backupEverything() {
     showBackupMessage('Nie ma jeszcze czego kopiować.', true);
     return;
   }
-  const modules = await syncCheck;
+  const newer = await syncCheck;
+  // Pomiary Ustawienia synchronizują same, więc po udanej synchronizacji nie trzeba ich otwierać.
+  const modules = newer && newer.filter(name => !syncedHere || name !== 'Pomiary i postępy');
   if (modules?.length) {
     const names = modules.map(name => `„${name}”`).join(' i ');
     if (!confirm(`Na innym urządzeniu są nowsze dane, których ten komputer jeszcze nie pobrał.\n\nOtwórz tutaj ${names}, poczekaj na napis „Zsynchronizowano” i wróć zrobić kopię.\n\nZrobić kopię teraz, bez tych zmian?`)) {
@@ -226,6 +228,7 @@ async function restoreEverything(file) {
     showBackupMessage('Nie udało się wczytać kopii. Poprzednie dane zostały przywrócone.', true);
     return;
   }
+  window.dispatchEvent(new Event('storage')); // „Moje dane” i cel na pasku od razu z kopii
   showBackupMessage(`Wczytano kopię z ${date}.${safetyFile ? ` Poprzednie dane są w pliku ${safetyFile}.` : ''}`);
 }
 

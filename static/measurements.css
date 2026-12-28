@@ -139,7 +139,7 @@ h1 {
   display: none !important;
 }
 
-.settings-page .section p {
+.settings-page .section p:not(.field-hint) {
   margin: 0;
   color: var(--muted);
   font-size: 0.88rem;
@@ -148,6 +148,14 @@ h1 {
 
 .settings-page .section h2 {
   margin: 0 0 8px;
+}
+
+.settings-page :is(.profile-form, .note-tags) {
+  margin-top: 14px;
+}
+
+.settings-page .field-hint:empty {
+  display: none;
 }
 
 .settings-row {
@@ -637,6 +645,12 @@ textarea {
 
 .field-hint a {
   color: var(--accent);
+}
+
+.send-reminder a {
+  color: var(--text);
+  font-size: 0.8rem;
+  text-underline-offset: 3px;
 }
 
 .report-fields {
@@ -1770,21 +1784,16 @@ input[type="date"] {
 @media (max-width: 480px) {
   .tabs {
     display: grid;
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 4px;
     padding: 0 0 8px;
   }
 
   .tabs .tab-btn {
-    grid-column: span 2;
     border-bottom: 1px solid rgba(126, 249, 198, 0.28);
     border-radius: 8px;
     min-width: 0;
     padding-inline: 5px;
     letter-spacing: 0.02em;
-  }
-
-  .tabs .tab-btn:nth-child(n + 4) {
-    grid-column: span 3;
   }
 }

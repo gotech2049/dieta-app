@@ -1,4 +1,4 @@
-// „Na co uważać” z „Moich danych”: znane problemy zdrowotne, leki i czerwone ostrzeżenia w modułach.
+// „Na co uważać” z Ustawień: znane problemy zdrowotne, leki i czerwone ostrzeżenia w modułach.
 // Zapis zostaje tylko w tej przeglądarce: klucz „dieta_…” nie trafia do kopii, na GitHub, do raportu ani do e-maila.
 // Ostrzeżenie nigdy nie wymienia problemu ani leku, bo widać je na ekranie. Progi są ogólne i nie zastępują lekarza.
 

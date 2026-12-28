@@ -104,7 +104,7 @@ function stravaWeekHint(copy, week) {
 const KIND_EXAMPLES = { strength: 'np. całe ciało', cardio: 'np. bieganie', interval: 'np. tabata', sport: 'np. zumba', other: 'np. spacer' };
 
 const CHECK_MARKS = { ok: ['✓', 'jest'], required: ['!', 'brakuje, obowiązkowe'], missing: ['!', 'brakuje'], info: ['–', 'do sprawdzenia'] };
-const CHECK_PAGES = ['profile', 'weight', 'circumference', 'notes']; // te rzeczy uzupełnia się w Pomiarach
+const CHECK_PAGES = ['weight', 'circumference', 'notes']; // te rzeczy uzupełnia się w Pomiarach
 
 let app = {
   ...sharedActions,
@@ -210,6 +210,7 @@ let app = {
     document.querySelectorAll('#report-preview .dialog-actions button:not(.report-back)').forEach(button => { button.disabled = blocked; });
     const action = target => !target ? ''
       : target.startsWith('notes-') ? `<a href="app-measurements.html#${target}">zaznacz</a>`
+      : target === 'profile' ? '<a href="app-settings.html#profile">uzupełnij</a>'
       : CHECK_PAGES.includes(target) ? `<a href="app-measurements.html#${target}">uzupełnij</a>`
       : `<button type="button" data-click="app.fixInForm('${target}')">uzupełnij</button>`;
     document.getElementById('report-check').innerHTML = items.map(({ state, text, target }) => `
@@ -231,7 +232,7 @@ let app = {
     field?.focus();
   },
 
-  // Przejście do Pomiarów nie może skasować tego, co już wpisano.
+  // Przejście do Pomiarów albo Ustawień nie może skasować tego, co już wpisano.
   keepForm() {
     const fields = Object.fromEntries([...document.querySelectorAll('#dietitian-form [id^="dietitian-"]')].filter(input => input.matches('input, select, textarea'))
       .map(input => [input.id, { value: input.value, checked: input.checked, chosen: input.dataset.chosen }]));

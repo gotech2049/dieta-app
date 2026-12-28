@@ -1,5 +1,5 @@
 // Service worker: najpierw sieć (świeże przepisy i kod), a bez połączenia - kopia z pamięci podręcznej.
-const CACHE_NAME = 'planner-v55';
+const CACHE_NAME = 'planner-v56';
 const APP_SHELL = [
   'index.html',
   'app-settings.html',
@@ -19,6 +19,7 @@ const APP_SHELL = [
   'static/module-nav.css',
   'static/js/measurements-data.js',
   'static/js/measurements.js',
+  'static/js/settings.js',
   'static/js/trainings.js',
   'static/js/dietitian-excel.js',
   'static/js/dietitian.js',
