@@ -194,17 +194,6 @@ body {
   color: #ffe0a3;
 }
 
-/* Jak .week-status w measurements.css */
-.plan-reminder {
-  margin: 0 0 18px;
-  padding: 8px 12px;
-  border-left: 3px solid #ffb74d;
-  border-radius: 6px;
-  background: rgba(255, 183, 77, 0.08);
-  color: #ffe0a3;
-  font-size: 0.76rem;
-}
-
 .planner-message {
   min-height: 1.4em;
   margin: -8px 0 14px;
@@ -937,20 +926,6 @@ button:hover {
   display: none;
 }
 
-.day-date {
-  color: var(--muted);
-  font-size: 0.6rem;
-  font-weight: 400;
-}
-
-.weekly-plan-period {
-  display: block;
-  margin-top: 6px;
-  color: var(--muted);
-  font-size: 0.78rem;
-  font-weight: 400;
-}
-
 .day-calories {
   margin-left: auto;
   color: var(--muted);
@@ -1166,14 +1141,27 @@ button:hover {
   color: var(--muted);
 }
 
+/* Znaczek stoi przy prawej krawędzi, w jednej kolumnie dla wszystkich dań. */
+.daily-recipe-item summary:has(.recipe-eaten, .recipe-skipped) {
+  position: relative;
+  padding-right: 42px;
+}
+
 .recipe-eaten,
 .recipe-skipped {
-  color: rgba(137, 240, 202, 0.8);
-  font-size: 0.85em;
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  color: #89f0ca;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1;
+  -webkit-text-stroke: 0.5px currentColor;
 }
 
 .recipe-skipped {
-  color: rgba(255, 183, 77, 0.8);
+  color: #ffb74d;
 }
 
 .daily-recipe-details {
@@ -2300,8 +2288,6 @@ button:hover {
   }
 
   .collapse-btn,
-  .day-date,
-  .weekly-plan-period,
   .recipe-badge,
   .metric-label,
   .macro-fields label,
@@ -2354,7 +2340,7 @@ button:hover {
         </div>
       </div>
 
-      <p id="plan-reminder" class="plan-reminder" role="status" hidden></p>
+      <p id="plan-reminder" class="module-reminder" role="status" hidden></p>
 
       <section id="day-summary" class="metrics-row" aria-labelledby="day-summary-title">
         <h2 id="day-summary-title" class="metrics-title">Podsumowanie dnia</h2>
@@ -2654,7 +2640,7 @@ button:hover {
       <div class="top">
         <div class="card">
           <div class="weekly-plan-heading">
-            <h2 id="weekly-plan-title">Plan tygodniowy <span id="weekly-plan-period" class="weekly-plan-period"></span></h2>
+            <h2 id="weekly-plan-title">Plan tygodniowy <span id="weekly-plan-period" class="week-name"></span></h2>
           </div>
           <div id="planner-week-nav" class="period-nav">
             <button type="button" id="planner-week-prev" class="arrow-btn is-prev" data-step="prev" aria-label="Poprzedni tydzień">Poprzedni</button>

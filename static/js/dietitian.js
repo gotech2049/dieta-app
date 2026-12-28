@@ -289,7 +289,7 @@ let app = {
     const weeks = this.reportWeeks();
     const form = week => `
       <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="Tydzień ${weeks.indexOf(week) + 1} (${short(week)}–${short(dietAddDays(week, 6))})">
-        <strong>Tydzień ${weeks.indexOf(week) + 1} (${short(week)}–${short(dietAddDays(week, 6))})</strong><span class="report-type">typ treningu</span><span>co to było</span><span>ile razy</span><span>minuty</span>
+        <strong class="week-name">Tydzień ${weeks.indexOf(week) + 1} (${short(week)}–${short(dietAddDays(week, 6))})</strong><span class="report-type">typ treningu</span><span>co to było</span><span>ile razy</span><span>minuty</span>
         ${REPORT_TRAININGS.map(type => {
           const { count, minutes, kind } = weekTraining(type, week, this.trainings, this.summaries);
           return `<div class="report-type">${TRAINING_LABELS[type]}</div>${kindInput(type, kind)}${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}<div class="strava-hint" data-hint="${type}" hidden></div>`;

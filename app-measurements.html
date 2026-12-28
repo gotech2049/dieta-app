@@ -31,13 +31,11 @@
         </div>
       </header>
 
+      <p id="measure-reminder" class="module-reminder" role="status" hidden></p>
+
       <a id="back-to-report" class="week-status back-to-report" href="app-dietitian.html" hidden>← Wróć do sprawdzania raportu dla dietetyka</a>
 
-      <p id="measure-reminder" class="week-status send-reminder" role="status" hidden></p>
-
       <div id="message" class="message info hidden"></div>
-
-      <p id="progress-comment" class="week-status is-done progress-comment" hidden></p>
 
       <div class="tabs">
         <button class="tab-btn active" data-click="app.switchTab('weight')">Waga</button>
@@ -53,7 +51,6 @@
             <span class="metric-label">Ostatnia waga</span>
             <span class="metric-value" id="last-weight">--</span>
             <span class="metric-sub" id="last-weight-date">--</span>
-            <span class="metric-change" id="weight-change">--</span>
           </div>
           <div class="metric-tile">
             <span class="metric-label">Najniższa waga</span>
@@ -214,7 +211,7 @@
           <div class="input-group">
             <label for="weight-date">Data pomiaru (może być wcześniejsza)</label>
             <input id="weight-date" type="date" required />
-            <p id="weight-week" class="entry-week" aria-live="polite"></p>
+            <p id="weight-week" class="week-name entry-week" aria-live="polite"></p>
           </div>
           <div id="weight-skip-row" class="input-group">
             <div class="note-tags"><label><input id="weight-skip" type="checkbox" />Brak pomiarów w tym tygodniu</label></div>
@@ -251,7 +248,7 @@
           <div class="input-group">
             <label for="circumference-date">Data pomiaru (może być wcześniejsza)</label>
             <input id="circumference-date" type="date" required />
-            <p id="circumference-week" class="entry-week" aria-live="polite"></p>
+            <p id="circumference-week" class="week-name entry-week" aria-live="polite"></p>
           </div>
           <div id="circumference-skip-row" class="input-group">
             <div class="note-tags"><label><input id="circumference-skip" type="checkbox" />Brak pomiarów w tym tygodniu</label></div>

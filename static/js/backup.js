@@ -161,11 +161,12 @@ function renderBackupStatus() {
     status.textContent = text;
     status.classList.toggle('is-due', due);
   }
-  // Pasek na stronie głównej: tylko gdy jest co kopiować. Na telefonie i iPadzie ukrywa go files.js.
+  // Pasek na stronie głównej i na górze Ustawień: tylko gdy jest co kopiować. Na telefonie i iPadzie ukrywa go files.js.
   const reminder = document.getElementById('backup-reminder');
   if (!reminder) return;
   reminder.hidden = !due || !Object.keys(readAllData(localStorage)).length;
   document.getElementById('backup-reminder-text').textContent = due ? `Zrób kopię danych na tym komputerze. ${text.replace(' Czas na nową.', '')}` : '';
+  if (status) status.hidden = !reminder.hidden; // pasek mówi to samo
 }
 
 function downloadAllData(name) {

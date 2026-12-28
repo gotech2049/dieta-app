@@ -7,7 +7,7 @@ const MEASURE_EVERY_DAYS = 7;
 const ACTIVITY_FROM_HOUR = 14; // rano „0 z 30 minut” nic nie wnosi
 
 const isReminderDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
-const reminderDate = date => new Date(`${date}T00:00:00`).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
+const reminderDate = date => new Date(`${date}T00:00:00`).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const reminderAge = (date, now) => Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(`${date}T00:00:00`)) / 86400000);
 
 function reminderData(key) {

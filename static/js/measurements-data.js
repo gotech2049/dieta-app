@@ -301,8 +301,9 @@ const sharedActions = {
     return div.innerHTML;
   },
 
+  // Data w zdaniu. Dzień jako nazwa wpisu: dayNameHtml.
   formatDate(dateStr) {
-    return parseDay(dateStr).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    return parseDay(dateStr).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
   }
 };
 

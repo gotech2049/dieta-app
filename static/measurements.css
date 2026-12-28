@@ -214,12 +214,6 @@ h1 {
   }
 }
 
-/* Alert w Treningach */
-.activity-alert {
-  margin-bottom: 18px;
-  font-size: 0.86rem;
-}
-
 .title-icon {
   margin-right: 10px;
   border: 1px solid rgba(123, 223, 242, 0.35);
@@ -621,8 +615,6 @@ textarea {
 /* Okno pomiaru: tydzień diety pod datą i pola, które znikają przy „Brak pomiarów” */
 .entry-week {
   margin: 8px 0 0;
-  color: #89f0ca;
-  font-size: 0.9rem;
 }
 
 .entry-week:empty {
@@ -669,9 +661,8 @@ textarea {
   font-size: 0.9rem;
 }
 
-.report-week strong {
+.report-week .week-name {
   grid-column: 1 / -1;
-  font-weight: 600;
 }
 
 .report-week .report-type::first-letter,
@@ -783,8 +774,8 @@ textarea {
   list-style: none;
 }
 
-.report-week.is-missing strong {
-  color: #ffb74d;
+.report-week.is-missing {
+  border-color: rgba(255, 183, 77, 0.6);
 }
 
 .report-week .report-none {
@@ -1282,14 +1273,6 @@ textarea {
 }
 
 .send-reminder[hidden] {
-  display: none;
-}
-
-.progress-comment {
-  margin: 0 0 18px;
-}
-
-.progress-comment[hidden] {
   display: none;
 }
 

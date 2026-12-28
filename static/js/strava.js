@@ -147,7 +147,7 @@ const strava = {
     const describe = index => lists[index].length ? metric.show(lists[index]) : 'bez treningu';
     const values = lists.map(metric.value);
     const max = Math.max(...values, 1);
-    document.getElementById('strava-readout').innerHTML = `${this.weekTitle(weeks[chosen])}: <strong>${describe(chosen)}</strong>`;
+    document.getElementById('strava-readout').innerHTML = `<span class="week-name">${this.weekTitle(weeks[chosen])}</span> <strong>${describe(chosen)}</strong>`;
     // Od najstarszego. Pod słupkiem jest numer tygodnia diety, daty widać po wybraniu tygodnia.
     document.getElementById('strava-chart').innerHTML = weeks.map((week, index) => `
       <button type="button" class="${first + index ? '' : 'is-current'}" data-click="app.chooseStravaWeek('${first + index}')" aria-pressed="${index === chosen}" aria-label="${this.weekTitle(week)}: ${describe(index)}">
@@ -182,7 +182,7 @@ const strava = {
     ].filter(Boolean).join(' · ');
     return `
       <div class="measurement-item"><div class="measurement-info">
-        <div class="measurement-date">${app.formatDate(item.date)}, ${item.local.slice(11)}</div>
+        <div class="measurement-date">${dayNameHtml(item.date, { time: item.local.slice(11) })}</div>
         <div class="measurement-value">${app.escapeHtml(item.name) || 'Trening'}</div>
         <div class="measurement-meta">${details}</div>
       </div></div>`;

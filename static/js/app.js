@@ -669,7 +669,8 @@ function renderArchivedWeek(archive) {
     const details = document.createElement('details');
     details.className = 'archived-day';
     const daySummary = document.createElement('summary');
-    daySummary.textContent = `${day} | ${date.toLocaleDateString('pl-PL')} | ${hasMeals ? `Posiłki: ${eatenCount} z ${slots.length} ✓` : 'bez zapisanych posiłków'}${added ? ` | Dodatkowo: ${added}` : ''}`;
+    daySummary.innerHTML = dayNameHtml(getLocalDateKey(date));
+    daySummary.append(` | ${hasMeals ? `Posiłki: ${eatenCount} z ${slots.length} ✓` : 'bez zapisanych posiłków'}${added ? ` | Dodatkowo: ${added}` : ''}`);
     details.appendChild(daySummary);
 
     const dayContent = document.createElement('div');
@@ -1159,7 +1160,7 @@ function renderDailyRecipeDetails(selectedByDay, portions = readPortions()) {
       mark.title = isEaten ? 'Zjedzone' : 'Tego dania nie było';
       mark.setAttribute('role', 'img');
       mark.setAttribute('aria-label', mark.title);
-      summary.prepend(mark, ' ');
+      summary.append(' ', mark);
     }
     details.appendChild(summary);
 

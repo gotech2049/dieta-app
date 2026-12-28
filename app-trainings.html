@@ -31,9 +31,9 @@
         </div>
       </header>
 
-      <div id="message" class="message info hidden"></div>
+      <p id="activity-alert" class="module-reminder" role="status" hidden></p>
 
-      <p id="activity-alert" class="week-status activity-alert" role="status" hidden></p>
+      <div id="message" class="message info hidden"></div>
 
       <p id="strava-empty" class="week-status" hidden></p>
 
@@ -45,7 +45,7 @@
         </div>
 
         <div class="section">
-          <h2 id="strava-chart-range">Ostatnie 7 tygodni</h2>
+          <h2>Tydzień po tygodniu <span id="strava-chart-range" class="week-name">Ostatnie 7 tygodni</span></h2>
           <div id="strava-metrics" class="chart-controls" role="group" aria-label="Co pokazać na wykresie"></div>
           <p id="strava-chart-title" class="strava-readout"></p>
           <div id="strava-chart" class="strava-chart"></div>
@@ -53,8 +53,8 @@
         </div>
 
         <div class="section">
+          <h2>Treningi ze Stravy <span id="strava-week-name" class="week-name" aria-live="polite"></span></h2>
           <div class="period-nav">
-            <h2 id="strava-week-name" aria-live="polite"></h2>
             <button type="button" id="strava-week-prev" class="arrow-btn is-prev" data-click="app.moveStravaWeek('prev')" aria-label="Poprzedni tydzień">Poprzedni</button>
             <button type="button" id="strava-week-today" class="arrow-btn is-today" data-click="app.moveStravaWeek('today')" aria-label="Dziś: bieżący tydzień">Dziś</button>
             <button type="button" id="strava-week-next" class="arrow-btn is-next" data-click="app.moveStravaWeek('next')" aria-label="Następny tydzień">Następny</button>

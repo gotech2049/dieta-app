@@ -62,7 +62,7 @@ let app = {
     const typeIcons = { cardio: '🏃', strength: '💪', interval: '⏱️', flexibility: '🧘', sport: '⚽', other: '✨' };
 
     list.innerHTML = sorted.map(t => this.renderEntry(t.id, 'Training', `
-      <div class="measurement-date">${this.formatDate(t.date)}</div>
+      <div class="measurement-date">${dayNameHtml(t.date)}</div>
       <div class="measurement-value">${typeIcons[t.type] || '•'} ${this.escapeHtml(t.description)}${t.minutes ? ` · ${t.minutes} min` : ''}</div>
       ${INTENSITY_LABELS[t.intensity] ? `<div class="measurement-meta">intensywność ${INTENSITY_LABELS[t.intensity]}</div>` : ''}
     `)).join('');

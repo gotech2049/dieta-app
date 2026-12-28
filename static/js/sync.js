@@ -837,6 +837,14 @@ function dietWeekName(day, word = 'Tydzień') {
   return `${word} ${weekDates(day)}.${sunday.getFullYear()}`;
 }
 
+// Dzień jak w Planie tygodniowym: „Poniedziałek | 28.12.2026”. before: np. „Dzisiaj”, time: np. „17:30”.
+function dayNameHtml(day, { before = '', time = '' } = {}) {
+  const date = new Date(`${day}T00:00:00`);
+  const name = date.toLocaleDateString('pl-PL', { weekday: 'long' });
+  const numbers = date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  return `<span class="day-name">${before ? `${before}, ${name}` : name[0].toUpperCase() + name.slice(1)} <span class="day-date">| ${numbers}${time ? `, ${time}` : ''}</span></span>`;
+}
+
 // Cel z „Moich danych” na pasku modułów. Bez wybranego celu go nie ma.
 const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
 

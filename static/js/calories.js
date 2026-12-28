@@ -223,9 +223,11 @@ Object.assign(app, {
     const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
     const dates = `${short(shown[shown.length - 1].date)}\u2060–\u2060${short(shown[0].date)}`; // \u2060: daty nie łamią się na telefonie
     const [position, last, unit, names] = isWeek
-      ? [this.calorieWeek, lastWeek, 'tydzień', ['Ostatnie 7 dni, ', 'Poprzednie 7 dni, ']]
-      : [this.calorieDay, this.oldestCalorieDay(), 'dzień', ['Dzisiaj, ', 'Wczoraj, ']];
-    document.getElementById('calorie-day-name').textContent = `${names[position] || ''}${isWeek ? dates : this.formatDate(shown[0].date)}`;
+      ? [this.calorieWeek, lastWeek, 'tydzień', ['Ostatnie 7 dni', 'Poprzednie 7 dni']]
+      : [this.calorieDay, this.oldestCalorieDay(), 'dzień', ['Dzisiaj', 'Wczoraj']];
+    document.getElementById('calorie-day-name').innerHTML = isWeek
+      ? `<span class="week-name">${names[position] ? `${names[position]}, ` : ''}${dates}</span>`
+      : dayNameHtml(shown[0].date, { before: names[position] });
     document.getElementById('calorie-chart-title').textContent = `Dzień po dniu, ${dates}`;
     document.getElementById('calorie-day-today').disabled = position === 0;
     [['prev', 'Poprzedni', position >= last], ['next', 'Następny', position === 0]].forEach(([step, label, disabled]) => {
@@ -279,7 +281,7 @@ Object.assign(app, {
     const value = this.hasBalance(day) ? this.balanceText([day], `${formatBalance(day.balance)} ${state}`) : day.full ? formatKcal(day.eaten) : state;
     return `
       <div class="measurement-item ${day.full ? '' : 'is-partial'}" data-date="${day.date}"><div class="measurement-info">
-        <div class="measurement-date">${this.formatDate(day.date)}</div>
+        <div class="measurement-date">${dayNameHtml(day.date)}</div>
         <div class="measurement-value">${value}</div>
         <div class="measurement-meta">${[day.entries ? `posiłki ${formatKcal(day.eaten)}${day.extras.calories ? ` (w tym spoza planu ${formatKcal(day.extras.calories)})` : ''}` : '', day.skipped ? `✕: ${day.skipped}` : '', burned, reason].filter(Boolean).join(' · ')}</div>
       </div></div>`;

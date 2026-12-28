@@ -31,12 +31,14 @@
         </div>
       </header>
 
-      <div id="send-reminder" class="week-status send-reminder" hidden>
+      <div id="send-reminder" class="module-reminder" hidden>
         <span id="send-reminder-text"></span>
         <span class="measurement-actions">
           <button type="button" data-click="app.markSent()">już wysłane</button>
         </span>
       </div>
+
+      <p id="training-reminder" class="module-reminder" role="status" hidden></p>
 
       <form id="dietitian-form" data-submit="app.showPreview(event)">
         <div class="section">
@@ -77,7 +79,6 @@
 
         <div class="section">
           <h2>Treningi</h2>
-          <p id="training-reminder" class="week-status" role="status" hidden></p>
           <p class="field-hint">Obowiązkowe: co to było, ile razy i ile minut razem.</p>
           <details class="more-info">
             <summary>Jak wypełnić?</summary>
