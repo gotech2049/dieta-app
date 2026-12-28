@@ -1156,6 +1156,26 @@ button:hover {
   background: rgba(82, 229, 209, 0.08);
 }
 
+.daily-recipe-item.is-skipped {
+  border-style: dashed;
+  border-color: rgba(255, 183, 77, 0.55);
+}
+
+.daily-recipe-item.is-skipped summary {
+  color: var(--muted);
+}
+
+.recipe-skipped {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 8px;
+  border: 1px solid rgba(255, 183, 77, 0.6);
+  border-radius: 999px;
+  background: rgba(255, 183, 77, 0.16);
+  color: #ffe0a3;
+  font-size: 0.72rem;
+}
+
 .daily-recipe-details {
   display: grid;
   gap: 9px;

@@ -1159,16 +1159,24 @@ function renderDailyRecipeDetails(selectedByDay, portions = readPortions()) {
     return;
   }
 
+  const { skipped, extras } = readDayChanges();
   dailyRecipes.forEach(({ meal, recipe }) => {
+    const isSkipped = Boolean(skipped[day]?.[meal]) && !isMealReplaced(extras[day], meal);
     const factor = getPortion(portions, day, meal);
     const nutrition = recipeNutrition(recipe, factor);
     const details = document.createElement('details');
-    details.className = 'daily-recipe-item';
+    details.className = `daily-recipe-item ${isSkipped ? 'is-skipped' : ''}`;
     details.dataset.recipe = `${date.getTime()}|${meal}|${recipe.name}`;
     details.open = openRecipes.has(details.dataset.recipe);
     const about = recipe.approximate ? 'ok. ' : '';
     const summary = document.createElement('summary');
     summary.textContent = `${MEAL_LABELS[meal]} | ${recipe.name}${factor !== 1 ? ` ×${formatPortion(factor)}` : ''} | ${about}${Math.round(nutrition.calories)} kcal`;
+    if (isSkipped) {
+      const mark = document.createElement('span');
+      mark.className = 'recipe-skipped';
+      mark.textContent = 'pominięty';
+      summary.append(' ', mark);
+    }
     details.appendChild(summary);
 
     const content = document.createElement('div');
@@ -1588,8 +1596,9 @@ function setupExtraForms() {
 function renderWeekSummary(selectedByDay, eaten, portions) {
   const week = summarizeWeek(selectedByDay, eaten, portions, readDayChanges());
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
+  const notes = [week.addedMeals && `w tym dodatkowe: ${week.addedMeals}`, week.skippedMeals && `pominięte: ${week.skippedMeals}`].filter(Boolean);
   setText('week-meals', isNextWeek() ? `${week.plannedMeals} z ${DAYS.length * MEAL_TYPES.length}` : `${week.eatenMeals} z ${week.plannedMeals}`);
-  if (!isNextWeek()) setText('week-meals-label', `Posiłki ✓${week.skippedMeals ? ` (pominięte: ${week.skippedMeals})` : ''}`);
+  if (!isNextWeek()) setText('week-meals-label', `Posiłki ✓${notes.length ? ` (${notes.join(', ')})` : ''}`);
   setText('week-calories', isNextWeek() ? `${week.plannedCalories} kcal` : `${week.eatenCalories} z ${week.plannedCalories} kcal`);
   setText('week-average', week.averageCalories ? `${week.averageCalories} kcal` : '–');
 }

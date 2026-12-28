@@ -402,15 +402,17 @@ function summarizeDay(meals, eatenMeals = {}, portions = {}, extras = {}) {
 
 // Podsumowanie tygodnia. Średnia jest liczona z planu i tylko z dni, które mają posiłki.
 function summarizeWeek(selectedByDay, eaten = {}, portions = {}, { skipped = {}, extras = {} } = {}) {
-  const week = { plannedMeals: 0, eatenMeals: 0, skippedMeals: 0, plannedCalories: 0, eatenCalories: 0, averageCalories: 0 };
+  const week = { plannedMeals: 0, eatenMeals: 0, skippedMeals: 0, addedMeals: 0, plannedCalories: 0, eatenCalories: 0, averageCalories: 0 };
   let days = 0;
   DAYS.forEach(day => {
     const meals = Object.keys(selectedByDay?.[day] || {}).filter(meal => selectedByDay[day][meal]);
     const summary = summarizeDay(selectedByDay?.[day], eaten?.[day], portions?.[day], extras[day]);
     if (meals.length) days++;
     const slots = MEAL_TYPES.filter(meal => meals.includes(meal) || isMealReplaced(extras[day], meal));
-    week.plannedMeals += slots.length;
-    week.eatenMeals += slots.filter(meal => isMealEaten(meal, eaten?.[day], extras[day])).length;
+    const added = Object.values(extras[day] || {}).filter(extra => !extra.meal); // dodatkowe pozycje też są posiłkami
+    week.addedMeals += added.length;
+    week.plannedMeals += slots.length + added.length;
+    week.eatenMeals += slots.filter(meal => isMealEaten(meal, eaten?.[day], extras[day])).length + added.filter(isExtraEaten).length;
     week.skippedMeals += meals.filter(meal => skipped[day]?.[meal] && !isMealReplaced(extras[day], meal)).length;
     week.plannedCalories += summary.planned.calories;
     week.eatenCalories += summary.eaten.calories;
