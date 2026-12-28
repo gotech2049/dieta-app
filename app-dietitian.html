@@ -62,15 +62,14 @@
         </div>
 
         <div class="section">
-          <h2>Treningi</h2>
-          <p class="field-hint">Obowiązkowe. Dla każdej kategorii wpisz rodzaj treningu, ile razy był i ile trwał razem. Treningi dodane ręcznie w <a href="app-trainings.html">Treningach</a> są już wpisane. Spacery, rozciąganie i ruch spoza pozostałych kategorii to „inne”. Jeśli w tygodniu ich nie było, zaznacz „bez treningów”.</p>
+          <div class="period-nav">
+            <h2>Treningi</h2>
+            <button type="button" id="report-weeks-prev" class="arrow-btn is-prev" data-click="app.moveReportWeeks('prev')" aria-label="Poprzednie tygodnie"></button>
+            <button type="button" id="report-weeks-next" class="arrow-btn is-next" data-click="app.moveReportWeeks('next')" aria-label="Następne tygodnie"></button>
+          </div>
+          <p class="field-hint">Obowiązkowe. Przy każdym typie treningu wpisz, co to było, ile razy i ile minut razem. Treningi dodane ręcznie w <a href="app-trainings.html">Treningach</a> są już wpisane. Spacery i rozciąganie to typ „inne”. Jeśli w tygodniu nie było żadnego treningu, zaznacz „bez treningów”.</p>
           <p id="strava-hint-info" class="field-hint" hidden>Podpowiedzi ze Stravy widzisz tylko Ty. Do raportu trafia wyłącznie to, co wpiszesz w pola.</p>
           <p id="training-reminder" class="week-status" role="status" hidden></p>
-          <div class="week-nav" id="report-weeks-nav">
-            <button type="button" id="report-weeks-prev" data-click="app.moveReportWeeks('prev')">← Poprzednie</button>
-            <strong id="report-weeks-name" aria-live="polite"></strong>
-            <button type="button" id="report-weeks-next" data-click="app.moveReportWeeks('next')">Następne →</button>
-          </div>
           <div id="dietitian-weeks"></div>
         </div>
 

@@ -352,6 +352,38 @@ button.primary:hover {
   font-size: 0.66rem;
 }
 
+/* Wyjaśnienie kafelka: po najechaniu, dotknięciu albo klawiszem Tab */
+.metric-tile.has-hint {
+  overflow: visible;
+  cursor: help;
+}
+
+.metric-tile.has-hint::before {
+  inset: 0 12px auto;
+  width: auto;
+}
+
+.metric-hint {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  visibility: hidden;
+  padding: 10px 12px;
+  border: 1px solid rgba(142, 203, 255, 0.45);
+  border-radius: 10px;
+  background: #0d1420;
+  color: var(--text);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+
+.metric-tile.has-hint:hover .metric-hint,
+.metric-tile.has-hint:focus .metric-hint {
+  visibility: visible;
+}
+
 @media (min-width: 761px) {
   #circumference-metrics {
     grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
@@ -622,16 +654,18 @@ textarea {
 
 .report-weeks {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  align-items: start;
-  gap: 24px 28px;
+  gap: 18px;
 }
 
 .report-week {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 88px 88px;
+  grid-template-columns: 170px minmax(0, 1fr) 84px 84px;
   align-items: center;
-  gap: 6px 8px;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid rgba(142, 203, 255, 0.24);
+  border-radius: var(--radius-md);
+  background: rgba(9, 13, 24, 0.45);
   font-size: 0.9rem;
 }
 
@@ -640,13 +674,43 @@ textarea {
   font-weight: 600;
 }
 
-.report-week .report-type {
-  grid-column: 1 / -1;
-  margin-top: 6px;
+.report-week span.report-type,
+.report-week .report-type + span {
+  text-align: left;
+}
+
+@media (max-width: 700px) {
+  .report-week {
+    grid-template-columns: minmax(0, 1fr) 68px 68px;
+    gap: 8px;
+    padding: 16px 14px;
+  }
+
+  .report-week div.report-type {
+    grid-column: 1 / -1;
+    margin-top: 12px;
+  }
+
+  .report-week span.report-type {
+    display: none;
+  }
+
+  .report-week .strava-hint {
+    grid-column: 1 / -1;
+  }
 }
 
 .report-week input[data-field="kind"] {
   text-align: left;
+}
+
+/* Bez strzałek zmiany liczby jest miejsce na podpowiedź */
+.report-week input[type="number"] {
+  appearance: textfield;
+}
+
+.report-week input::-webkit-inner-spin-button {
+  display: none;
 }
 
 .report-week input::placeholder {
@@ -655,7 +719,7 @@ textarea {
 }
 
 .strava-hint {
-  grid-column: 1 / -1;
+  grid-column: 2 / -1;
   padding-left: 10px;
   border-left: 2px solid rgba(142, 203, 255, 0.35);
   color: var(--muted);
@@ -710,7 +774,7 @@ textarea {
 }
 
 .report-week input {
-  padding: 7px;
+  padding: 9px 10px;
   border-color: rgba(142, 203, 255, 0.4);
   text-align: center;
 }
@@ -909,43 +973,71 @@ textarea {
   background: rgba(9, 13, 24, 0.45);
 }
 
-.week-nav {
+/* Nazwa okresu i dwie lekkie strzałki po prawej */
+.period-nav {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 12px 0;
-  font-size: 0.88rem;
-  text-align: center;
+  gap: 4px;
+  margin-bottom: 12px;
 }
 
-.week-nav[hidden] {
+.section > .period-nav:first-child {
+  padding-right: 22px; /* miejsce na kropkę w rogu */
+}
+
+.period-nav h2,
+.period-nav h3 {
+  flex: 1;
+  margin: 0;
+}
+
+.period-nav h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.period-nav .arrow-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+}
+
+.period-nav .arrow-btn[hidden] {
   display: none;
 }
 
-.week-nav button {
-  flex: none;
-  width: auto;
-  min-width: 0;
-  padding: 10px 12px;
-  font-size: 0.78rem;
-  white-space: nowrap;
+.arrow-btn::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: translateX(2px) rotate(45deg);
 }
 
-.week-nav button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+.arrow-btn.is-next::before {
+  transform: translateX(-2px) rotate(225deg);
 }
 
-@media (max-width: 600px) {
-  .week-nav {
-    flex-wrap: wrap;
-  }
+.period-nav .arrow-btn:hover:not(:disabled) {
+  background: rgba(142, 203, 255, 0.12);
+  box-shadow: none;
+  color: var(--text);
+  transform: none;
+}
 
-  .week-nav strong {
-    flex: 1 0 100%;
-    order: -1;
-  }
+.period-nav .arrow-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 .measurement-meta a {
@@ -980,7 +1072,7 @@ textarea {
   margin: 0 0 14px;
 }
 
-/* Wykres tygodni: wynik nad słupkiem, poniedziałek pod nim. Bieżący tydzień ma inny kolor i podpis „trwa”. */
+/* Wykres tygodni: wynik nad słupkiem, numer tygodnia diety pod nim. Bieżący tydzień ma inny kolor. */
 .strava-readout {
   margin: 4px 0 10px;
   font-size: 0.92rem;
@@ -1044,7 +1136,7 @@ textarea {
 
 .strava-day {
   width: 100%;
-  height: 40px;
+  height: 26px;
   padding-top: 6px;
   border-top: 1px solid rgba(142, 203, 255, 0.35);
   color: var(--muted);
@@ -1366,44 +1458,8 @@ input[type="date"] {
   font-size: 0.76rem;
 }
 
-.profile-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.profile-goal {
-  padding: 8px 16px;
-  border: 1px solid rgba(82, 229, 209, 0.55);
-  border-radius: 12px;
-  background: rgba(82, 229, 209, 0.12);
-  font-size: 1.05rem;
-}
-
-.profile-goal strong {
-  color: #a5f7e8;
-  font-weight: 700;
-}
-
-/* Rzadko potrzebne, więc zwykły link zamiast przycisku */
-.profile-row button {
-  width: auto;
-  min-width: 0;
-  padding: 8px 4px;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-decoration: underline;
-  text-shadow: none;
-  text-transform: none;
-  text-underline-offset: 3px;
+.profile-form {
+  max-width: 460px;
 }
 
 .circumference-grid {
@@ -1430,30 +1486,6 @@ input[type="date"] {
   white-space: pre-line;
 }
 
-.calorie-day-nav {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 12px 0;
-}
-
-.calorie-day-nav[hidden] {
-  display: none;
-}
-
-.calorie-day-nav button {
-  width: 44px;
-  min-width: 44px;
-  height: 40px;
-  padding: 0;
-  font-size: 1.3rem;
-  line-height: 1;
-}
-
-.calorie-day-nav button:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
 
 .calorie-legend {
   display: flex;
@@ -1782,17 +1814,25 @@ input[type="date"] {
   }
 }
 
-/* Cztery zakładki w jednym rzędzie na telefonie */
+/* Zakładki na telefonie: trzy i dwie w rzędzie */
 @media (max-width: 480px) {
   .tabs {
-    gap: 3px;
-    padding-inline: 0;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 4px;
+    padding: 0 0 8px;
   }
 
   .tabs .tab-btn {
-    flex: 1 1 auto;
+    grid-column: span 2;
+    border-bottom: 1px solid rgba(126, 249, 198, 0.28);
+    border-radius: 8px;
     min-width: 0;
     padding-inline: 5px;
     letter-spacing: 0.02em;
+  }
+
+  .tabs .tab-btn:nth-child(n + 4) {
+    grid-column: span 3;
   }
 }

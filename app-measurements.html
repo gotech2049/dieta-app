@@ -26,11 +26,6 @@
 
       <div id="message" class="message info hidden"></div>
 
-      <div class="profile-row">
-        <span class="profile-goal">Cel: <strong id="profile-info"></strong></span>
-        <button type="button" id="profile-edit" data-click="app.showProfileDialog()">Moje dane</button>
-      </div>
-
       <p id="progress-comment" class="week-status is-done progress-comment" hidden></p>
 
       <div class="tabs">
@@ -38,6 +33,7 @@
         <button class="tab-btn" data-click="app.switchTab('circumference')">Obwody</button>
         <button class="tab-btn" data-click="app.switchTab('calories')">Kalorie</button>
         <button class="tab-btn" data-click="app.switchTab('notes')">Samopoczucie</button>
+        <button class="tab-btn" data-click="app.switchTab('profile')">Moje dane</button>
       </div>
 
       <div id="weight-tab" class="tab-content active">
@@ -114,26 +110,26 @@
         <div class="section">
           <h2>Bilans kaloryczny</h2>
           <div id="calorie-ranges" class="chart-controls" role="group" aria-label="Okres bilansu"></div>
-          <p id="calorie-period" class="field-hint">Średnio dziennie. Dzisiejszy dzień się nie liczy, bo jeszcze trwa.</p>
-          <div id="calorie-day-nav" class="calorie-day-nav">
-            <button type="button" id="calorie-day-prev" data-click="app.moveCalorieDay('prev')" aria-label="Poprzedni dzień">‹</button>
-            <strong id="calorie-day-name" aria-live="polite"></strong>
-            <button type="button" id="calorie-day-next" data-click="app.moveCalorieDay('next')" aria-label="Następny dzień">›</button>
+          <div id="calorie-day-nav" class="period-nav">
+            <h3 id="calorie-day-name" aria-live="polite"></h3>
+            <button type="button" id="calorie-day-prev" class="arrow-btn is-prev" data-click="app.moveCalorieDay('prev')" aria-label="Poprzedni dzień"></button>
+            <button type="button" id="calorie-day-next" class="arrow-btn is-next" data-click="app.moveCalorieDay('next')" aria-label="Następny dzień"></button>
           </div>
+          <p id="calorie-period" class="field-hint">Średnio dziennie, bez dzisiejszego dnia.</p>
           <div id="calorie-metrics" class="metrics-row"></div>
           <div id="calorie-profile" class="week-status send-reminder" hidden>
             <span id="calorie-profile-text"></span>
-            <span class="measurement-actions"><button type="button" data-click="app.showProfileDialog()">uzupełnij</button></span>
+            <span class="measurement-actions"><button type="button" data-click="app.switchTab('profile')">uzupełnij</button></span>
           </div>
           <p id="calorie-advice" class="week-status"></p>
           <p id="calorie-note" class="field-hint"></p>
-          <p class="field-hint">Posiłki odhaczasz w <a href="app-recipes.html">Przepisach i planie</a>. Tam też zaznaczysz posiłek pominięty i dodasz jedzenie spoza bazy przepisów. Jeśli odhaczasz je na innym urządzeniu, otwórz tę stronę też tutaj, żeby się pobrały.</p>
+          <p class="field-hint">Posiłki odhaczasz w <a href="app-recipes.html">Przepisach i planie</a>.</p>
         </div>
 
         <div class="section" id="calorie-chart-section" hidden>
           <h2 id="calorie-chart-title">Dzień po dniu</h2>
           <div class="weight-chart-wrap">
-            <div class="calorie-legend"><span class="is-eaten">posiłki</span><span id="calorie-legend-burned" class="is-burned">zużycie</span></div>
+            <div class="calorie-legend"><span class="is-eaten">posiłki</span><span id="calorie-legend-burned" class="is-burned">szacunkowe zużycie</span></div>
             <div id="calorie-chart" class="weight-chart"></div>
             <div id="calorie-tooltip" class="chart-tooltip is-multiline" hidden></div>
           </div>
@@ -165,39 +161,35 @@
           <div id="notes-list" class="measurement-list" style="margin-top: 20px;"></div>
         </div>
       </div>
-    </div>
 
-    <!-- Profile Dialog -->
-    <div id="profile-dialog" class="dialog-backdrop">
-      <div class="dialog">
-        <h3>Moje dane</h3>
-        <form id="profile-form" data-submit="app.saveProfile(event)">
-          <div class="input-group">
-            <label for="profile-birth">Data urodzenia (wiek policzy się sam)</label>
-            <input id="profile-birth" type="date" min="1900-01-01" />
-          </div>
-          <div class="input-group">
-            <label for="profile-height">Wzrost (cm)</label>
-            <input id="profile-height" type="number" step="0.5" min="50" max="250" inputmode="decimal" />
-          </div>
-          <div class="input-group">
-            <label for="profile-sex">Płeć (nieobowiązkowo, do obliczania zużycia kalorii)</label>
-            <select id="profile-sex">
-              <option value="">nie wybrano</option>
-              <option value="female">kobieta</option>
-              <option value="male">mężczyzna</option>
-            </select>
-          </div>
-          <div class="input-group">
-            <label for="profile-goal">Cel</label>
-            <select id="profile-goal" aria-describedby="tone-hint"></select>
-            <p id="tone-hint" class="field-hint">Od celu zależą kolory ubytków i przyrostów: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>. Bez celu nie ma kolorów.</p>
-          </div>
-          <div class="dialog-actions">
-            <button type="button" data-click="app.closeDialog('profile-dialog')">Zamknij</button>
+      <div id="profile-tab" class="tab-content">
+        <div class="section">
+          <h2>Moje dane</h2>
+          <form id="profile-form" class="profile-form" data-submit="app.saveProfile(event)">
+            <div class="input-group">
+              <label for="profile-birth">Data urodzenia (wiek policzy się sam)</label>
+              <input id="profile-birth" type="date" min="1900-01-01" />
+            </div>
+            <div class="input-group">
+              <label for="profile-height">Wzrost (cm)</label>
+              <input id="profile-height" type="number" step="0.5" min="50" max="250" inputmode="decimal" />
+            </div>
+            <div class="input-group">
+              <label for="profile-sex">Płeć (nieobowiązkowo, do obliczania zużycia kalorii)</label>
+              <select id="profile-sex">
+                <option value="">nie wybrano</option>
+                <option value="female">kobieta</option>
+                <option value="male">mężczyzna</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="profile-goal">Cel</label>
+              <select id="profile-goal" aria-describedby="tone-hint"></select>
+              <p id="tone-hint" class="field-hint">Od celu zależą kolory ubytków i przyrostów: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>. Bez celu nie ma kolorów.</p>
+            </div>
             <button type="submit" class="primary">Zapisz</button>
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
 

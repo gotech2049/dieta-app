@@ -34,7 +34,7 @@ const dietAge = (birthDate, today) => Number(today.slice(0, 4)) - Number(birthDa
 const dietFirstDay = (circumferences, weights) => [...circumferences, ...weights].map(item => item.date).sort()[0] || dayKey(new Date());
 
 // Treningi jednej kategorii w tygodniu: wpisane w module „Dla dietetyka”, ale nie mniej niż dodanych ręcznie w module Treningi.
-// kind to rodzaj, np. „bieganie, rower”: wpisany albo z opisów treningów dodanych ręcznie.
+// kind to opis, np. „bieganie, rower”: wpisany albo z opisów treningów dodanych ręcznie.
 function weekTraining(type, monday, trainings, summaries) {
   const added = trainings.filter(t => reportCategory(t.type) === type && isDay(t.date) && dietInWeek(t.date, monday));
   const { count = 0, minutes = 0, kind = '' } = summaries.find(item => item.date === monday)?.[type] || {};
@@ -49,7 +49,7 @@ function weekTraining(type, monday, trainings, summaries) {
 const uniqueNames = names => [...new Map(names.map(name => name.replace(/\s+/g, ' ').trim()).filter(Boolean).map(name => [name.toLowerCase(), name])).values()]
   .join(', ').slice(0, REPORT_KIND_LENGTH);
 
-// W którejś kategorii podano tylko część z trzech rzeczy: rodzaj, ile razy, czas.
+// W którejś kategorii podano tylko część z trzech rzeczy: opis, ile razy, czas.
 const isTrainingPartial = (monday, trainings, summaries) => REPORT_TRAININGS.some(type => {
   const { count, minutes, kind } = weekTraining(type, monday, trainings, summaries);
   const given = [count, minutes, kind].filter(Boolean).length;

@@ -25,12 +25,12 @@ const NOTE_OTHER_LENGTH = 40;
 const REPORT_DRAFT_KEY = 'dieta_report_draft';
 const noteEvents = note => [...Object.keys(NOTE_TAGS).filter(tag => note.tags?.includes(tag)).map(tag => NOTE_TAGS[tag]), ...(note.other ? [note.other] : [])];
 const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
-const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne', walk: 'spacer' };
-const isWalk = type => type === 'walk'; // spacery są widoczne, ale nie wchodzą do sumy treningów, a w raporcie są w kategorii „inne”
-const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport', 'other']; // kategorie w tabeli dietetyka
-const reportCategory = type => REPORT_TRAININGS.includes(type) ? type : 'other'; // spacery i elastyczność to w raporcie „inne”
+const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne' };
+const trainingType = type => type === 'walk' ? 'other' : type; // dawny osobny typ „spacer” to teraz „inne”
+const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport', 'other']; // typy w tabeli dietetyka
+const reportCategory = type => REPORT_TRAININGS.includes(type) ? type : 'other'; // elastyczność to w raporcie „inne”
 const REPORT_LIMITS = { count: 50, minutes: 5000 };
-const REPORT_KIND_LENGTH = 80; // rodzaj treningu, np. „bieganie, rower”
+const REPORT_KIND_LENGTH = 80; // jaki to był trening, np. „bieganie, rower”
 const REPORT_WEEKS = 2; // raport idzie co dwa tygodnie, więc tyle tygodni widać naraz, starsze są pod strzałką
 const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
 const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa razy”, osobno na każdym urządzeniu
@@ -110,7 +110,7 @@ const MEASUREMENT_CLEANERS = (() => {
       return Object.keys(fields).length ? fields : null;
     },
     trainings: item => text(item.description)
-      ? { type: text(item.type), description: item.description, intensity: text(item.intensity), ...(Number.isInteger(item.minutes) && item.minutes > 0 && item.minutes <= 1440 ? { minutes: item.minutes } : {}) }
+      ? { type: trainingType(text(item.type)), description: item.description, intensity: text(item.intensity), ...(Number.isInteger(item.minutes) && item.minutes > 0 && item.minutes <= 1440 ? { minutes: item.minutes } : {}) }
       : null,
     notes: item => {
       const tags = Object.keys(NOTE_TAGS).filter(tag => Array.isArray(item.tags) && item.tags.includes(tag));
@@ -170,7 +170,7 @@ const sharedActions = {
   loadData() {
     this.weights = JSON.parse(localStorage.getItem(WEIGHT_KEY) || '[]');
     this.circumferences = JSON.parse(localStorage.getItem(CIRCUMFERENCE_KEY) || '[]');
-    this.trainings = JSON.parse(localStorage.getItem(TRAINING_KEY) || '[]');
+    this.trainings = JSON.parse(localStorage.getItem(TRAINING_KEY) || '[]').map(item => ({ ...item, type: trainingType(item.type) }));
     this.notes = JSON.parse(localStorage.getItem(NOTES_KEY) || '[]');
     this.summaries = JSON.parse(localStorage.getItem(TRAINING_WEEKS_KEY) || '[]');
   },

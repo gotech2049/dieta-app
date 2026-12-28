@@ -71,10 +71,8 @@ function trainingReminder(now = new Date()) {
     if (!isDone) missing.push(week);
   }
   if (!missing.length) return '';
-  const short = date => date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
-  const last = missing[missing.length - 1];
-  const dates = `${short(last)}–${short(plus(last, 6))}`;
-  return `Uzupełnij treningi dla dietetyka: ${missing.length === 1 ? `tydzień ${dates}` : `brakuje tygodni: ${missing.length}, ostatni ${dates}`}.`;
+  const last = dietWeekName(day(missing[missing.length - 1]), 'tydzień');
+  return `Uzupełnij treningi dla dietetyka: ${missing.length === 1 ? last : `brakuje tygodni: ${missing.length}, ostatni to ${last}`}.`;
 }
 
 // Kafelki na stronie głównej. pageshow działa też po powrocie strzałką „wstecz”.

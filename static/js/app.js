@@ -640,14 +640,6 @@ function getWeekMeasurements(startDate, endDate) {
   };
 }
 
-function formatArchivedDate(dateKey) {
-  return new Date(`${dateKey}T00:00:00`).toLocaleDateString('pl-PL', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  });
-}
-
 function renderArchivedWeek(archive) {
   const content = document.getElementById('weekly-history-content');
   content.replaceChildren();
@@ -661,7 +653,7 @@ function renderArchivedWeek(archive) {
 
   const summary = document.createElement('p');
   summary.className = 'weekly-history-summary';
-  summary.textContent = `Tydzień ${archive.week}, ${archive.year} | ${formatArchivedDate(archive.startDate)}–${formatArchivedDate(archive.endDate)}`;
+  summary.textContent = dietWeekName(archive.startDate);
   content.appendChild(summary);
 
   const mealLabels = MEAL_LABELS;
@@ -775,7 +767,7 @@ function renderWeeklyHistory() {
   archives.forEach(archive => {
     const option = document.createElement('option');
     option.value = archive.weekId;
-    option.textContent = `Tydzień ${archive.week}, ${archive.year} | ${formatArchivedDate(archive.startDate)}–${formatArchivedDate(archive.endDate)}`;
+    option.textContent = dietWeekName(archive.startDate);
     select.appendChild(option);
   });
   renderArchivedWeek(archives[0]);
@@ -846,7 +838,7 @@ function renderWeekLabels() {
   const week = getPlannerWeekMetadata();
   const shortDate = key => new Date(`${key}T00:00:00`).toLocaleDateString('pl-PL', { day: 'numeric', month: '2-digit' });
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
-  setText('weekly-plan-period', `| Tydzień ${week.week}, ${week.year}`);
+  setText('weekly-plan-period', `| ${dietWeekName(week.startDate)}`);
   setText('shopping-list-title', `Lista zakupów · ${shortDate(week.startDate)}–${shortDate(week.endDate)}`);
   setText('week-summary-title', next ? 'Podsumowanie następnego tygodnia' : 'Podsumowanie tygodnia');
   setText('week-meals-label', next ? 'Posiłki w planie' : 'Posiłki ✓');
@@ -1161,7 +1153,8 @@ function renderDailyRecipeDetails(selectedByDay, portions = readPortions()) {
 
   const { skipped, extras } = readDayChanges();
   dailyRecipes.forEach(({ meal, recipe }) => {
-    const isSkipped = Boolean(skipped[day]?.[meal]) && !isMealReplaced(extras[day], meal);
+    // Zjedzone zamiast niego coś spoza bazy też znaczy, że to danie zostało pominięte.
+    const isSkipped = Boolean(skipped[day]?.[meal]) || isMealReplaced(extras[day], meal);
     const factor = getPortion(portions, day, meal);
     const nutrition = recipeNutrition(recipe, factor);
     const details = document.createElement('details');
@@ -1438,17 +1431,19 @@ function extraRow(tag, day, id, extra) {
   return row;
 }
 
-// Przypisane do posiłku stoi w miejscu dania z planu, reszta jest pod posiłkami jako „Dodatkowo”.
+// Przypisane do posiłku stoi w miejscu dania z planu, reszta jest pod posiłkami w ramce „Dodatkowo”.
 function renderDayExtras() {
   const { extras } = readDayChanges();
   const { extra: focusedAction, extraId } = document.activeElement?.dataset || {};
   document.querySelectorAll('.day-extras-list').forEach(list => {
     const { day } = list.dataset;
-    list.replaceChildren(...Object.entries(extras[day] || {}).filter(([, extra]) => !extra.meal).map(([id, extra]) => {
-      const row = extraRow('li', day, id, extra);
-      row.insertAdjacentHTML('afterbegin', '<strong class="extra-title">Dodatkowo</strong>');
-      return row;
-    }));
+    const items = Object.entries(extras[day] || {}).filter(([, extra]) => !extra.meal);
+    list.replaceChildren(...items.map(([id, extra]) => extraRow('li', day, id, extra)));
+    // Wszystkie dodatkowe pozycje dnia są w jednej zwijanej ramce.
+    const box = list.closest('.extras-box');
+    box.hidden = !items.length;
+    box.classList.toggle('is-eaten', items.every(([, extra]) => isExtraEaten(extra)));
+    box.querySelector('.extras-names').textContent = items.map(([, extra]) => extra.name).join(', ');
   });
   document.querySelectorAll('.meal-extras').forEach(box => {
     const { day, meal } = box.dataset;
@@ -1852,6 +1847,7 @@ function renderMealSelectors(recipes) {
   });
   // Posiłki są domyślnie zwinięte. Rozwinięte zostają takie po odświeżeniu planu.
   const openMeals = new Set([...planOutput.querySelectorAll('.meal-entry:not(.is-hidden) .hide-meal-btn')].map(button => `${button.dataset.day}|${button.dataset.meal}`));
+  const openExtras = new Set([...planOutput.querySelectorAll('.extras-box[open]')].map(box => box.dataset.day));
   const restoreExtraForms = keepExtraForms();
   planOutput.innerHTML = DAYS.map(day => {
     const date = getPlannerDayDate(day);
@@ -1906,7 +1902,10 @@ function renderMealSelectors(recipes) {
         </div>
         ${selectors}
         <div class="day-extras">
-          <ul class="day-extras-list" data-day="${day}"></ul>
+          <details class="extras-box" data-day="${day}" ${openExtras.has(day) ? 'open' : ''} hidden>
+            <summary>Dodatkowo<span class="extras-names"></span></summary>
+            <ul class="day-extras-list" data-day="${day}"></ul>
+          </details>
           ${extraFormHtml(day)}
         </div>
       </div>
@@ -2094,12 +2093,12 @@ function copyPreviousWeek() {
   }
   const { plan, skipped } = planFromArchive(archive, readRecipes());
   if (!Object.keys(plan).length) {
-    showPlannerMessage(`Tydzień ${archive.week}, ${archive.year} nie zawiera przepisów, które nadal istnieją.`);
+    showPlannerMessage(`${dietWeekName(archive.startDate)} nie zawiera przepisów, które nadal istnieją.`);
     return;
   }
-  if (hasPlannedMeals(DAYS) && !confirm(`Zastąpić ${isNextWeek() ? 'plan następnego tygodnia' : 'bieżący plan'} planem z tygodnia ${archive.week}, ${archive.year}?${isNextWeek() ? '' : ' Znaczniki ✓ przy posiłkach zostaną usunięte.'}`)) return;
+  if (hasPlannedMeals(DAYS) && !confirm(`Zastąpić ${isNextWeek() ? 'plan następnego tygodnia' : 'bieżący plan'} planem z ${dietWeekName(archive.startDate, 'tygodnia')}?${isNextWeek() ? '' : ' Znaczniki ✓ przy posiłkach zostaną usunięte.'}`)) return;
   applyPlanToDays(plan, DAYS);
-  showPlannerMessage(`Skopiowano plan z tygodnia ${archive.week}, ${archive.year}.${skipped ? ` Pominięto usunięte przepisy: ${skipped}.` : ''}`);
+  showPlannerMessage(`Skopiowano plan z ${dietWeekName(archive.startDate, 'tygodnia')}.${skipped ? ` Pominięto usunięte przepisy: ${skipped}.` : ''}`);
 }
 
 // Ostatni stan planu zapisujemy też przy przełączeniu karty i zamykaniu strony.

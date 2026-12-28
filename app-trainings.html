@@ -39,7 +39,7 @@
         </div>
 
         <div class="section">
-          <h2 id="strava-chart-range">Ostatnie 8 tygodni</h2>
+          <h2 id="strava-chart-range">Ostatnie 7 tygodni</h2>
           <div id="strava-metrics" class="chart-controls" role="group" aria-label="Co pokazać na wykresie"></div>
           <p id="strava-chart-title" class="strava-readout"></p>
           <div id="strava-chart" class="strava-chart"></div>
@@ -47,11 +47,10 @@
         </div>
 
         <div class="section">
-          <h2>Tydzień po tygodniu</h2>
-          <div class="week-nav" id="strava-week-nav">
-            <button type="button" id="strava-week-prev" data-click="app.moveStravaWeek('prev')">← Poprzedni</button>
-            <strong id="strava-week-name" aria-live="polite"></strong>
-            <button type="button" id="strava-week-next" data-click="app.moveStravaWeek('next')">Następny →</button>
+          <div class="period-nav">
+            <h2 id="strava-week-name" aria-live="polite"></h2>
+            <button type="button" id="strava-week-prev" class="arrow-btn is-prev" data-click="app.moveStravaWeek('prev')" aria-label="Poprzedni tydzień"></button>
+            <button type="button" id="strava-week-next" class="arrow-btn is-next" data-click="app.moveStravaWeek('next')" aria-label="Następny tydzień"></button>
           </div>
           <div id="strava-list"></div>
           <p class="measurement-meta">Treningi ze Stravy widzisz tylko Ty. Liczbę i czas dla dietetyka wpisujesz w module <a href="app-dietitian.html">Dla dietetyka</a>.</p>
@@ -60,7 +59,7 @@
 
       <div class="section">
         <h2>Dodane ręcznie</h2>
-        <p id="training-hint" class="field-hint">Dla treningów, których nie ma w Stravie. Podaj datę, typ, czas i krótki opis. Liczą się osobno i trafiają do raportu dla dietetyka (spacery w kategorii „inne”).</p>
+        <p id="training-hint" class="field-hint">Dla treningów, których nie ma w Stravie. Podaj datę, typ, czas i krótki opis. Liczą się osobno i trafiają do raportu dla dietetyka (spacer to typ „inne”).</p>
         <div id="training-metrics" class="metrics-row"></div>
         <div id="training-list" class="measurement-list"></div>
       </div>
@@ -85,8 +84,7 @@
               <option value="interval">Interwałowy</option>
               <option value="flexibility">Elastyczność</option>
               <option value="sport">Zajęcia zorganizowane</option>
-              <option value="other">Inne</option>
-              <option value="walk">Spacer</option>
+              <option value="other">Inne (np. spacer)</option>
             </select>
           </div>
           <div class="input-group">

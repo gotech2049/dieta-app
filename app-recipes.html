@@ -1396,22 +1396,65 @@ button:hover {
 
 .day-extras-list .extra-entry {
   flex-wrap: wrap;
+  padding: 8px 0;
+}
+
+.day-extras-list .extra-entry + .extra-entry {
+  border-top: 1px solid rgba(123, 223, 242, 0.18);
+}
+
+/* Dodatkowe pozycje dnia: jedna ramka jak przy posiłku */
+.extras-box {
   margin: 8px 0;
-  padding: 10px;
+  padding: 4px 10px;
   border: 1px solid rgba(123, 223, 242, 0.18);
   border-radius: 10px;
   background: rgba(8, 14, 24, 0.62);
 }
 
-.day-extras-list .extra-entry.is-eaten {
+.extras-box.is-eaten {
   border-color: rgba(137, 240, 202, 0.6);
   background: rgba(10, 30, 32, 0.72);
 }
 
-.extra-title {
-  flex: 1 0 100%;
+.extras-box summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
   font-size: 0.92rem;
   font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.extras-box summary::-webkit-details-marker {
+  display: none;
+}
+
+.extras-box summary::before {
+  content: "▸";
+  flex: none;
+  margin-right: 6px;
+  color: #89f0ca;
+}
+
+.extras-box[open] summary::before {
+  content: "▾";
+}
+
+.extras-names {
+  flex: 1;
+  min-width: 0;
+  margin-left: 12px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 400;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.extras-box[open] .extras-names {
+  display: none;
 }
 
 .extra-name {

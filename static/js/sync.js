@@ -198,7 +198,7 @@ function mergePlanNode(base, local, remote, path, conflicts, choice) {
   }
   if (path[2] === 'extras') return local; // to samo jedzenie poprawione w dwóch miejscach: bez pytania
   const [, week, , day, meal] = path;
-  const label = `${day}, ${MEAL_LABELS[meal] || meal} (tydzień ${Number(week.slice(-2))})`;
+  const label = `${day}, ${MEAL_LABELS[meal] || meal}, ${dietWeekName(weekMetadataFromId(week).startDate, 'tydzień')}`;
   if (!conflicts.includes(label)) conflicts.push(label);
   return choice === 'remote' ? remote : local;
 }
@@ -791,3 +791,40 @@ window.addEventListener('DOMContentLoaded', () => {
   setupSyncSettings();
 });
 
+// Tydzień diety: tydzień startu pomiarów (albo najstarszego pomiaru) to 0, od następnego poniedziałku 1. Jest tutaj, bo ten plik wczytuje każda strona.
+const mondayDate = day => {
+  const date = new Date(`${day}T00:00:00`);
+  date.setDate(date.getDate() - (date.getDay() + 6) % 7);
+  return date;
+};
+
+// Numer tygodnia diety albo null: nie ma jeszcze pomiarów lub to tydzień sprzed startu.
+function dietWeekNumber(day) {
+  const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+  const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const measured = ['measurements_weight_v1', 'measurements_circumference_v1'].flatMap(key => {
+    const list = read(key);
+    return Array.isArray(list) ? list.map(item => item?.date).filter(isDate) : [];
+  });
+  const chosen = read('measurements_profile_v1')?.startDate;
+  const start = isDate(chosen) ? chosen : measured.sort()[0];
+  if (!start) return null;
+  const number = Math.round((mondayDate(day) - mondayDate(start)) / (7 * 86400000));
+  return number >= 0 ? number : null;
+}
+
+// Np. „21.12–27.12”.
+function weekDates(day) {
+  const monday = mondayDate(day);
+  const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+  return [monday, sunday].map(date => date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' })).join('–');
+}
+
+// Np. „Tydzień 5 diety (21.12–27.12)”, a bez numeru „Tydzień 21.12–27.12.2026”. word: inna forma słowa, np. „tygodnia”.
+function dietWeekName(day, word = 'Tydzień') {
+  const number = dietWeekNumber(day);
+  if (number !== null) return `${word} ${number} diety (${weekDates(day)})`;
+  const sunday = mondayDate(day);
+  sunday.setDate(sunday.getDate() + 6);
+  return `${word} ${weekDates(day)}.${sunday.getFullYear()}`;
+}

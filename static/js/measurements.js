@@ -239,6 +239,7 @@ let app = {
   ...sharedActions,
   currentTab: 'weight',
   editedNoteId: null,
+  profileEdited: false, // „Moje dane” mają niezapisane zmiany
   currentChartRange: 'quarter',
   chartSeries: 'weight', // albo pole obwodu, np. 'waist', albo 'all'
 
@@ -246,8 +247,9 @@ let app = {
     this.loadData();
     this.importLegacyData();
     this.fixIds();
-    this.refresh();
     document.getElementById('profile-goal').innerHTML = `<option value="">nie wybrano</option>${Object.entries(GOALS).map(([goal, label]) => `<option value="${goal}">${label}</option>`).join('')}`;
+    document.getElementById('profile-form').addEventListener('input', () => { this.profileEdited = true; });
+    this.refresh();
     this.addExtraReadings();
     window.addEventListener('resize', () => this.drawChart());
     // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
@@ -276,8 +278,7 @@ let app = {
   openFromReport() {
     document.getElementById('back-to-report').hidden = !sessionStorage.getItem(REPORT_DRAFT_KEY);
     const target = location.hash.slice(1);
-    if (['weight', 'circumference', 'notes'].includes(target)) this.switchTab(target);
-    if (target === 'profile') this.showProfileDialog();
+    if (['weight', 'circumference', 'notes', 'profile'].includes(target)) this.switchTab(target);
     // „Zaznacz” przy tygodniu bez pomiarów: wybrany tydzień i zaznaczony „brak pomiarów”, powód wybiera się samemu.
     const week = target.startsWith('notes-') ? target.slice(6) : '';
     if (!isDay(week)) return;
@@ -577,9 +578,9 @@ let app = {
     const element = document.getElementById(elementId);
     element.classList.toggle('is-done', !due);
     element.textContent = last
-      ? `✓ Pomiar z tego tygodnia (tydzień ${weekOf(today).week}) jest zapisany: ${this.formatDate(last.date)}.`
+      ? `✓ Pomiar jest zapisany, ${dietWeekName(today, 'tydzień')}: ${this.formatDate(last.date)}.`
       : due
-        ? `Czas na pomiar (tydzień ${weekOf(today).week}).${latest ? ` Ostatni: ${this.formatDate(latest.date)}.` : ''}`
+        ? `Czas na pomiar, ${dietWeekName(today, 'tydzień')}.${latest ? ` Ostatni: ${this.formatDate(latest.date)}.` : ''}`
         : `Ostatni pomiar: ${this.formatDate(latest.date)}. Następny wypada tydzień po nim.`;
   },
 
@@ -597,7 +598,7 @@ let app = {
     const edited = list.find(item => item.id === this.editedId);
     if (edited && weekOf(edited.date).start === weekOf(date).start) return true;
     const existing = this.entriesInWeek(list.filter(item => item !== edited), date).pop();
-    return !existing || confirm(`W tygodniu ${weekOf(date).week} jest już pomiar: ${this.formatDate(existing.date)}${describe(existing)}.\n\nZapisać kolejny? Poprzedni zostanie w historii.`);
+    return !existing || confirm(`${dietWeekName(date)} ma już pomiar: ${this.formatDate(existing.date)}${describe(existing)}.\n\nZapisać kolejny? Poprzedni zostanie w historii.`);
   },
 
   sinceStart(list) {
@@ -622,7 +623,8 @@ let app = {
   },
 
   formatWeekAndDate(date) {
-    return `Tydzień ${weekOf(date).week} · ${this.formatDate(date)}`;
+    const number = dietWeekNumber(date);
+    return `${number === null ? '' : `Tydzień ${number} diety · `}${this.formatDate(date)}`;
   },
 
   renderWeights() {
@@ -701,13 +703,6 @@ let app = {
     }).join('');
   },
 
-  // Np. „Tydzień 53 (28 gru – 3 sty)”.
-  formatWeek(date) {
-    const { week, start, end } = weekOf(date);
-    const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
-    return `Tydzień ${week} (${short(start)} – ${short(end)})`;
-  },
-
   // Wpis dotyczy całego tygodnia. Lista: ten tydzień i wcześniejsze, a także tydzień poprawianego wpisu, jeśli jest spoza niej.
   fillNoteWeeks(date = dayKey(new Date())) {
     const current = weekOf(dayKey(new Date())).start;
@@ -719,13 +714,13 @@ let app = {
       monday.setDate(monday.getDate() - 7);
     }
     const select = document.getElementById('note-date');
-    select.replaceChildren(...[...weeks].sort().reverse().map(week => new Option(`${this.formatWeek(week)}${week === current ? ', bieżący' : ''}`, week)));
+    select.replaceChildren(...[...weeks].sort().reverse().map(week => new Option(`${dietWeekName(week)}${week === current ? ', bieżący' : ''}`, week)));
     select.value = chosen;
   },
 
   showNoteWeek() {
     const date = document.getElementById('note-date').value;
-    document.getElementById('note-week').textContent = `Co wystąpiło w tym tygodniu?${isDay(date) ? `\n${this.formatWeek(date)}` : ''}`;
+    document.getElementById('note-week').textContent = `Co wystąpiło w tym tygodniu?${isDay(date) ? `\n${dietWeekName(date)}` : ''}`;
   },
 
   showNoteOther() {
@@ -747,7 +742,7 @@ let app = {
     const sorted = [...this.notes].sort((a, b) => new Date(b.date) - new Date(a.date));
 
     list.innerHTML = sorted.map(n => this.renderEntry(n.id, 'Note', `
-      <div class="measurement-date">${this.formatWeek(n.date)}</div>
+      <div class="measurement-date">${dietWeekName(n.date)}</div>
       ${n.text ? `<div class="measurement-value measurement-text">${this.escapeHtml(n.text)}</div>` : ''}
       ${noteEvents(n).length ? `<div class="measurement-value">${this.escapeHtml(noteEvents(n).join(', '))}</div>` : ''}
     `)).join('');
@@ -763,29 +758,24 @@ let app = {
     this.renderCalories();
   },
 
-  // Wieku i wzrostu nie pokazujemy na stronie, są tylko w oknie „Moje dane”.
+  // Zakładka „Moje dane”. Synchronizacja w tle nie zmienia pól, w których coś właśnie wpisano.
   renderProfile() {
-    const goal = readProfile()?.goal;
-    document.getElementById('profile-info').textContent = goal ? GOALS[goal] : 'nie wybrano';
-  },
-
-  showProfileDialog() {
+    if (this.profileEdited) return;
     const profile = readProfile();
-    const birth = document.getElementById('profile-birth');
-    birth.max = dayKey(new Date());
-    birth.value = profile?.birthDate || '';
-    document.getElementById('profile-height').value = profile?.height || '';
-    document.getElementById('profile-sex').value = profile?.sex || '';
-    document.getElementById('profile-goal').value = profile?.goal || '';
-    document.getElementById('profile-dialog').classList.add('open');
+    const show = (name, value) => { document.getElementById(`profile-${name}`).value = value || ''; };
+    document.getElementById('profile-birth').max = dayKey(new Date());
+    show('birth', profile?.birthDate);
+    show('height', profile?.height);
+    show('sex', profile?.sex);
+    show('goal', profile?.goal);
   },
 
   saveProfile(event) {
     event.preventDefault();
     const field = name => document.getElementById(`profile-${name}`).value;
     saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), sex: field('sex'), goal: field('goal') }));
+    this.profileEdited = false;
     this.refresh();
-    this.closeDialog('profile-dialog');
     this.showMessage('Zapisano', 'success');
   },
 
@@ -962,7 +952,7 @@ let app = {
     const sameWeek = Boolean(edited) && weekOf(edited.date).start === week;
     const date = sameWeek ? edited.date : week;
     const existing = !sameWeek && this.notes.find(n => n !== edited && weekOf(n.date).start === week);
-    if (existing && !confirm(`${this.formatWeek(week)} ma już wpis:\n\n„${[existing.text, ...noteEvents(existing)].filter(Boolean).join(', ')}”\n\nZapisać kolejny? Tamten zostanie na liście. Aby go zmienić, wybierz Anuluj i kliknij przy nim „popraw”.`)) return;
+    if (existing && !confirm(`${dietWeekName(week)} ma już wpis:\n\n„${[existing.text, ...noteEvents(existing)].filter(Boolean).join(', ')}”\n\nZapisać kolejny? Tamten zostanie na liście. Aby go zmienić, wybierz Anuluj i kliknij przy nim „popraw”.`)) return;
     if (edited) {
       Object.assign(edited, { date, text, tags, other });
     } else {

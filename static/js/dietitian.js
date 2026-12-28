@@ -106,7 +106,7 @@ function reportCheck({ start, weeks, weights, circumferences, trainings, summari
     if (required.length) items.unshift({ state: 'required', text: `Treningi (obowiązkowe): brak ${inWeeks(required)}`, target: 'weeks' });
     else if (noTraining.length) add('info', `Treningi: nic jeszcze nie wpisano ${inWeeks(noTraining)}, ten tydzień trwa`, 'weeks');
     const partial = emptyWeeks(week => week === all[0] || !isTrainingPartial(week, trainings, summaries));
-    if (partial.length) add('missing', `Treningi: brak rodzaju, liczby albo czasu ${inWeeks(partial)}`, 'weeks');
+    if (partial.length) add('missing', `Treningi: brak opisu, liczby albo czasu ${inWeeks(partial)}`, 'weeks');
     if (!noTraining.length && !partial.length) add('ok', 'Treningi: komplet');
     const noEvents = emptyWeeks(week => week === all[0] || notes.some(note => dietInWeek(note.date, week) && noteEvents(note).length));
     if (noEvents.length) add('info', `Samopoczucie: nic nie zaznaczono ${inWeeks(noEvents)}`, 'notes');
@@ -325,12 +325,12 @@ let app = {
 
   renderReportWeeks() {
     const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
-    const kindInput = (type, value) => `<input type="text" maxlength="${REPORT_KIND_LENGTH}" autocomplete="off" data-type="${type}" data-field="kind" value="${this.escapeHtml(value).replace(/"/g, '&quot;')}" placeholder="${KIND_EXAMPLES[type]}" aria-label="${TRAINING_LABELS[type]}, rodzaj treningu" />`;
+    const kindInput = (type, value) => `<input type="text" maxlength="${REPORT_KIND_LENGTH}" autocomplete="off" data-type="${type}" data-field="kind" value="${this.escapeHtml(value).replace(/"/g, '&quot;')}" placeholder="${KIND_EXAMPLES[type]}" aria-label="${TRAINING_LABELS[type]}, co to było" />`;
     const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
     const weeks = this.reportWeeks();
     const form = week => `
       <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="Tydzień ${short(week)}–${short(dietAddDays(week, 6))}">
-        <strong>Tydzień ${weeks.indexOf(week) + 1} (${short(week)}–${short(dietAddDays(week, 6))})</strong><span>rodzaj treningu</span><span>ile razy</span><span>razem minut</span>
+        <strong>Tydzień ${weeks.indexOf(week) + 1} diety (${short(week)}–${short(dietAddDays(week, 6))})</strong><span class="report-type">typ treningu</span><span>co to było</span><span>ile razy</span><span>minuty</span>
         ${REPORT_TRAININGS.map(type => {
           const { count, minutes, kind } = weekTraining(type, week, this.trainings, this.summaries);
           return `<div class="report-type">${TRAINING_LABELS[type]}</div>${kindInput(type, kind)}${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}<div class="strava-hint" data-hint="${type}" hidden></div>`;
@@ -342,10 +342,9 @@ let app = {
     this.reportPage = Math.min(this.reportPage, lastPage);
     const end = weeks.length - this.reportPage * REPORT_WEEKS;
     const start = Math.max(0, end - REPORT_WEEKS);
-    document.getElementById('report-weeks-nav').hidden = !lastPage;
+    ['prev', 'next'].forEach(step => { document.getElementById(`report-weeks-${step}`).hidden = !lastPage; });
     document.getElementById('report-weeks-prev').disabled = this.reportPage === lastPage;
     document.getElementById('report-weeks-next').disabled = this.reportPage === 0;
-    document.getElementById('report-weeks-name').textContent = `${end - start > 1 ? `Tygodnie ${start + 1}–${end}` : `Tydzień ${end}`} z ${weeks.length}`;
     document.getElementById('dietitian-weeks').innerHTML = weeks.length
       ? `<div class="report-weeks">${weeks.slice(start, end).map(form).join('')}</div>`
       : '<p>Start pomiarów to tydzień 0. Treningi wpiszesz od tygodnia 1, czyli od najbliższego poniedziałku po starcie.</p>';
@@ -369,7 +368,7 @@ let app = {
         const hint = types[type];
         element.querySelectorAll(`[data-type="${type}"]`).forEach(input => {
           const { field } = input.dataset;
-          input.placeholder = hint?.[field] ? `Strava: ${hint[field]}` : field === 'kind' ? KIND_EXAMPLES[type] : '';
+          input.placeholder = hint?.[field] ? `${field === 'kind' ? 'Strava:' : 'np.'} ${hint[field]}` : field === 'kind' ? KIND_EXAMPLES[type] : '';
         });
         show(type, hint ? `<b>Strava: ${hint.count} ×, razem ${hint.minutes} min</b><ul>${hint.items.map(line).join('')}</ul>` : '');
       });

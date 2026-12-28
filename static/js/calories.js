@@ -9,6 +9,7 @@ const CALORIE_DAYS = 7; // tydzień bilansu; pojedynczy dzień też najwyżej ty
 const CALORIE_MAX_WEEKS = 26;
 const CALORIE_OLD_WEIGHT = 21; // dni
 const CALORIE_EVEN = 50;
+const BURNED_HINT = 'Zwykły dzień (z wieku, wzrostu i wagi) plus treningi ze Stravy.';
 const CALORIE_RANGES = { day: 'Dzień', week: 'Tydzień' };
 
 const addDays = (day, count) => {
@@ -158,16 +159,18 @@ Object.assign(app, {
     const full = recent.filter(day => day.full);
     const enough = full.length >= CALORIE_MIN_DAYS;
     const hasBurned = days[0].burned !== null;
-    const tile = (label, value, text) => `
-      <div class="metric-tile">
+    // hint: krótkie wyjaśnienie po najechaniu, dotknięciu albo przejściu klawiszem Tab.
+    const tile = (label, value, text, hint) => `
+      <div class="metric-tile ${hint ? 'has-hint' : ''}" ${hint ? 'tabindex="0" role="group" aria-describedby="burned-hint"' : ''}>
         <span class="metric-label">${label}</span>
         <span class="metric-value">${value}</span>
         <span class="metric-sub">${text}</span>
+        ${hint ? `<span id="burned-hint" class="metric-hint" role="tooltip">${hint}</span>` : ''}
       </div>`;
     const balance = enough && hasBurned ? average(full, 'balance') : null;
     document.getElementById('calorie-metrics').innerHTML = isWeek
       ? tile('Posiłki', enough ? formatKcal(average(full, 'eaten')) : '--', 'średnio dziennie')
-        + tile('Zużycie', enough && hasBurned ? formatKcal(average(full, 'burned')) : '--', enough && hasBurned ? `na co dzień ${formatKcal(average(full, 'base'))} + treningi ${formatKcal(average(full, 'training'))}` : 'średnio dziennie')
+        + tile('Szacunkowe zużycie', enough && hasBurned ? formatKcal(average(full, 'burned')) : '--', enough && hasBurned ? `na co dzień ${formatKcal(average(full, 'base'))} + treningi ${formatKcal(average(full, 'training'))}` : 'średnio dziennie', BURNED_HINT)
         + tile('Bilans', balance === null ? '--' : formatBalance(balance), balance === null ? 'średnio dziennie' : `${describeBalance(balance)}, średnio dziennie`)
         + tile('Pełne dni', `${full.length} z ${CALORIE_DAYS}`, 'z nich liczone są średnie')
       : this.calorieDayTiles(days[this.calorieDay], tile);
@@ -176,7 +179,7 @@ Object.assign(app, {
     const profile = readProfile();
     const missing = [!profile?.birthDate && 'data urodzenia', !profile?.height && 'wzrost', !this.weights.length && 'pomiar wagi'].filter(Boolean);
     document.getElementById('calorie-profile').hidden = hasBurned;
-    document.getElementById('calorie-profile-text').textContent = `Do policzenia zużycia brakuje: ${missing.join(', ')}.`;
+    document.getElementById('calorie-profile-text').textContent = `Do oszacowania zużycia brakuje: ${missing.join(', ')}.`;
     const advice = document.getElementById('calorie-advice');
     advice.hidden = !isWeek || (enough && (!hasBurned || this.calorieWeek > 0)); // porada dotyczy tylko ostatnich 7 dni, nigdy jednego dnia ani dawnego tygodnia
     advice.textContent = !enough
@@ -187,7 +190,6 @@ Object.assign(app, {
     const weightAge = this.weights.length ? daysBetween(byDate(this.weights).pop().date, dayKey(new Date())) : 0;
     const unknown = recent.reduce((sum, day) => sum + day.trainingUnknown, 0);
     document.getElementById('calorie-note').textContent = [
-      'Zużycie to szacunek: zwykły dzień (z wieku, wzrostu i wagi) plus treningi i spacery ze Stravy. Ważniejsze od jednego dnia jest to, jak zmienia się waga.',
       weightAge > CALORIE_OLD_WEIGHT ? `Ostatnia waga jest sprzed ${weightAge} dni. Nowy pomiar poprawi dokładność.` : '',
       hasBurned && !profile.sex ? 'Płeć nie jest wybrana, więc liczony jest środek między wzorem dla kobiet i dla mężczyzn.' : '',
       hasStrava ? '' : 'Teraz nie ma danych ze Stravy, więc treningi nie są doliczone.',
@@ -224,7 +226,7 @@ Object.assign(app, {
     const today = this.calorieDay === 0;
     const known = this.hasBalance(day);
     return tile('Posiłki', day.entries ? formatKcal(day.eaten) : '--', day.extras.calories ? `w tym spoza planu ${formatKcal(day.extras.calories)}` : 'zjedzone tego dnia')
-      + tile('Zużycie', day.burned === null ? '--' : formatKcal(day.burned), day.burned === null ? 'cały dzień' : `na co dzień ${formatKcal(day.base)} + treningi ${formatKcal(day.training)}`)
+      + tile('Szacunkowe zużycie', day.burned === null ? '--' : formatKcal(day.burned), day.burned === null ? 'cały dzień' : `na co dzień ${formatKcal(day.base)} + treningi ${formatKcal(day.training)}`, BURNED_HINT)
       + tile('Bilans', known ? formatBalance(day.balance) : '--', !known ? (day.burned === null ? 'uzupełnij Moje dane' : calorieReason(day)) : today ? 'na razie, dzień trwa' : day.full ? describeBalance(day.balance) : `niepełny dzień, ${calorieReason(day)}`)
       + tile('Odhaczone', `${day.ticked} z ${day.planned}`, day.skipped ? `pominięte: ${day.skipped}` : 'posiłki i dodatki');
   },
@@ -239,7 +241,7 @@ Object.assign(app, {
   },
 
   renderCalorieDay(day) {
-    const burned = day.burned === null ? (day.training ? `treningi ${formatKcal(day.training)}` : '') : `zużycie ${formatKcal(day.burned)}${day.training ? ` (w tym treningi ${formatKcal(day.training)})` : ''}`;
+    const burned = day.burned === null ? (day.training ? `treningi ${formatKcal(day.training)}` : '') : `szacunkowe zużycie ${formatKcal(day.burned)}${day.training ? ` (w tym treningi ${formatKcal(day.training)})` : ''}`;
     const reason = calorieReason(day);
     const state = day.full ? describeBalance(day.balance) : 'niepełny dzień';
     const value = this.hasBalance(day) ? `${formatBalance(day.balance)} ${state}` : day.full ? formatKcal(day.eaten) : state;
