@@ -1164,15 +1164,25 @@ button:hover {
   color: var(--muted);
 }
 
+.recipe-eaten,
 .recipe-skipped {
-  display: inline-block;
-  margin-left: 4px;
-  padding: 1px 8px;
-  border: 1px solid rgba(255, 183, 77, 0.6);
-  border-radius: 999px;
-  background: rgba(255, 183, 77, 0.16);
-  color: #ffe0a3;
-  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  border: 1px solid #89f0ca;
+  border-radius: 7px;
+  background: #89f0ca;
+  color: #08111f;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.recipe-skipped {
+  border-color: #ffb74d;
+  background: #ffb74d;
 }
 
 .daily-recipe-details {
@@ -1347,6 +1357,18 @@ button:hover {
   font-weight: 500;
 }
 
+.meal-skip-btn {
+  width: 34px;
+  min-width: 0;
+  padding: 0;
+  color: rgba(195, 213, 235, 0.4);
+  font-size: 1rem;
+}
+
+.meal-skip-btn:hover:not(:disabled) {
+  border-color: #ffb74d;
+}
+
 .meal-skip-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -1358,9 +1380,10 @@ button:hover {
 }
 
 .meal-entry.is-skipped .meal-skip-btn {
-  border-color: rgba(255, 183, 77, 0.6);
-  background: rgba(255, 183, 77, 0.16);
-  color: #ffe0a3;
+  border-color: #ffb74d;
+  background: #ffb74d;
+  color: #08111f;
+  font-weight: 700;
 }
 
 .meal-entry.is-skipped .meal-chosen {

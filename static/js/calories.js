@@ -243,7 +243,7 @@ Object.assign(app, {
     return tile('Kalorie z posiłków', day.entries ? formatKcal(day.eaten) : '--', plan)
       + tile('Szacunkowe zużycie', day.burned === null ? '--' : formatKcal(day.burned), day.burned === null ? 'cały dzień' : `na co dzień ${formatKcal(day.base)} + treningi ${formatKcal(day.training)}`, BURNED_HINT)
       + tile('Bilans', known ? (today ? formatBalance(day.balance) : this.balanceText([day], formatBalance(day.balance))) : '--', !known ? (day.burned === null ? 'uzupełnij Moje dane' : calorieReason(day)) : today ? 'na razie, dzień trwa' : day.full ? describeBalance(day.balance) : `niepełny dzień, ${calorieReason(day)}`)
-      + tile('Odhaczone', `${day.ticked} z ${day.planned}`, day.skipped ? `pominięte: ${day.skipped}` : 'posiłki i dodatki');
+      + tile('Odhaczone', `${day.ticked} z ${day.planned}`, day.skipped ? `✕: ${day.skipped}` : 'posiłki i dodatki');
   },
 
   // Najwyżej tydzień wstecz i nie wcześniej niż tydzień 0.
@@ -281,7 +281,7 @@ Object.assign(app, {
       <div class="measurement-item ${day.full ? '' : 'is-partial'}" data-date="${day.date}"><div class="measurement-info">
         <div class="measurement-date">${this.formatDate(day.date)}</div>
         <div class="measurement-value">${value}</div>
-        <div class="measurement-meta">${[day.entries ? `posiłki ${formatKcal(day.eaten)}${day.extras.calories ? ` (w tym spoza planu ${formatKcal(day.extras.calories)})` : ''}` : '', day.skipped ? `pominięte: ${day.skipped}` : '', burned, reason].filter(Boolean).join(' · ')}</div>
+        <div class="measurement-meta">${[day.entries ? `posiłki ${formatKcal(day.eaten)}${day.extras.calories ? ` (w tym spoza planu ${formatKcal(day.extras.calories)})` : ''}` : '', day.skipped ? `✕: ${day.skipped}` : '', burned, reason].filter(Boolean).join(' · ')}</div>
       </div></div>`;
   },
 
