@@ -688,6 +688,53 @@ textarea {
   color: var(--muted);
 }
 
+.strava-week {
+  margin-bottom: 10px;
+  padding: 0 14px;
+  border: 1px solid rgba(142, 203, 255, 0.28);
+  border-radius: var(--radius-md);
+  background: rgba(9, 13, 24, 0.45);
+}
+
+.strava-week summary,
+.strava-week.is-empty {
+  padding: 11px 14px;
+  font-size: 0.88rem;
+}
+
+.strava-week summary {
+  margin: 0 -14px;
+  cursor: pointer;
+}
+
+.strava-week strong {
+  font-weight: 600;
+}
+
+.strava-sum {
+  display: block;
+  margin-top: 3px;
+  color: #89f0ca;
+  font-size: 0.82rem;
+}
+
+.strava-week.is-empty .strava-sum {
+  color: var(--muted);
+}
+
+.strava-week ul {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+.strava-week .measurement-list {
+  padding-bottom: 14px;
+}
+
 #strava-list .measurement-value,
 #strava-list .measurement-meta {
   flex: 1 1 100%;
@@ -1370,8 +1417,7 @@ input[type="date"] {
         <div id="strava-section" class="section" hidden>
           <h2>Ze Stravy</h2>
           <p id="strava-status" class="week-status is-done"></p>
-          <div id="strava-metrics" class="metrics-row"></div>
-          <div id="strava-list" class="measurement-list"></div>
+          <div id="strava-list"></div>
           <button id="strava-more" type="button" data-click="app.toggleStrava()" style="width: 100%; margin-top: 8px;" hidden></button>
           <p class="measurement-meta">Podgląd tylko dla Ciebie. Te dane nie trafiają do raportu: liczbę i czas treningów wpisujesz w oknie „Dla dietetyka”.</p>
         </div>
