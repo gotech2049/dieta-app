@@ -740,10 +740,7 @@ let app = {
   // Wieku i wzrostu nie pokazujemy na stronie, są tylko w oknie „Moje dane”.
   renderProfile() {
     const goal = readProfile()?.goal;
-    document.getElementById('profile-info').textContent = goal ? `Cel: ${GOALS[goal]}` : 'Cel: nie wybrano';
-    document.getElementById('tone-hint').innerHTML = goal
-      ? 'Kolory zmian: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>.'
-      : 'Wybierz cel w „Moich danych”, a ubytki i przyrosty dostaną kolory.';
+    document.getElementById('profile-info').textContent = goal ? GOALS[goal] : 'nie wybrano';
   },
 
   showProfileDialog() {

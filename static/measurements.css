@@ -393,12 +393,6 @@ button.primary:hover {
   color: #ffb74d;
 }
 
-.tone-hint {
-  margin: -8px 0 14px;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-
 .tabs {
   display: flex;
   gap: 4px;
@@ -1289,9 +1283,35 @@ input[type="date"] {
   font-size: 0.85rem;
 }
 
+.profile-goal {
+  padding: 8px 16px;
+  border: 1px solid rgba(82, 229, 209, 0.55);
+  border-radius: 12px;
+  background: rgba(82, 229, 209, 0.12);
+  font-size: 1.05rem;
+}
+
+.profile-goal strong {
+  color: #a5f7e8;
+  font-weight: 700;
+}
+
+/* Rzadko potrzebne, więc zwykły link zamiast przycisku */
 .profile-row button {
   width: auto;
   min-width: 0;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-decoration: underline;
+  text-shadow: none;
+  text-transform: none;
+  text-underline-offset: 3px;
 }
 
 .circumference-grid {

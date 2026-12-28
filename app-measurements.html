@@ -27,10 +27,9 @@
       <div id="message" class="message info hidden"></div>
 
       <div class="profile-row">
-        <span id="profile-info"></span>
+        <span class="profile-goal">Cel: <strong id="profile-info"></strong></span>
         <button type="button" id="profile-edit" data-click="app.showProfileDialog()">Moje dane</button>
       </div>
-      <p id="tone-hint" class="tone-hint"></p>
 
       <p id="progress-comment" class="week-status is-done progress-comment" hidden></p>
 
@@ -194,7 +193,8 @@
           </div>
           <div class="input-group">
             <label for="profile-goal">Cel</label>
-            <select id="profile-goal"></select>
+            <select id="profile-goal" aria-describedby="tone-hint"></select>
+            <p id="tone-hint" class="field-hint">Od celu zależą kolory ubytków i przyrostów: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>. Bez celu nie ma kolorów.</p>
           </div>
           <div class="dialog-actions">
             <button type="button" data-click="app.closeDialog('profile-dialog')">Zamknij</button>
