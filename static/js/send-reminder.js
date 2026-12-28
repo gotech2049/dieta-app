@@ -103,17 +103,19 @@ function activityReminder(now = new Date()) {
   return `Dziś masz ${activity.minutes} z ${DAILY_MINUTES} minut ruchu.${source}`;
 }
 
-// Kafelki strony głównej i paski na górze modułów. Każda strona ma tylko swoje.
+// Kafelki strony głównej i paski na górze modułów. Każda strona ma tylko swoje. Ostrzeżenia dopisuje health.js.
+const REMINDERS = {
+  'plan-reminder-tile': planReminder,
+  'plan-reminder': planReminder,
+  'activity-reminder-tile': activityReminder,
+  'measure-reminder-tile': measureReminder,
+  'measure-reminder': measureReminder,
+  'training-reminder-tile': trainingReminder,
+  'send-reminder-tile': sendReminder
+};
+
 function renderReminders() {
-  Object.entries({
-    'plan-reminder-tile': planReminder,
-    'plan-reminder': planReminder,
-    'activity-reminder-tile': activityReminder,
-    'measure-reminder-tile': measureReminder,
-    'measure-reminder': measureReminder,
-    'training-reminder-tile': trainingReminder,
-    'send-reminder-tile': sendReminder
-  }).forEach(([id, reminder]) => {
+  Object.entries(REMINDERS).forEach(([id, reminder]) => {
     const element = document.getElementById(id);
     if (!element) return;
     element.textContent = reminder();

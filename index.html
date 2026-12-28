@@ -153,6 +153,12 @@ button:focus-visible {
   line-height: 1.45;
 }
 
+.app-reminder.is-warning {
+  white-space: pre-line;
+  color: #ff9a9a;
+  font-weight: 600;
+}
+
 .backup-reminder {
   display: flex;
   flex-wrap: wrap;
@@ -345,6 +351,7 @@ button:focus-visible {
             <div class="app-icon"><img src="static/icon-recipes.svg" alt="" width="56" height="56" /></div>
             <div class="app-title">Przepisy i plan</div>
             <div class="app-description">Baza przepisów, plan posiłków na tydzień i lista zakupów</div>
+            <p id="food-warning-tile" class="app-reminder is-warning" hidden></p>
             <p id="plan-reminder-tile" class="app-reminder" hidden></p>
             <ul class="app-features">
               <li>✓ Baza przepisów, także z PDF</li>
@@ -362,6 +369,7 @@ button:focus-visible {
             <div class="app-icon"><img src="static/icon-trainings.svg" alt="" width="56" height="56" /></div>
             <div class="app-title">Treningi i aktywność</div>
             <div class="app-description">Zobacz, ile i jak regularnie ćwiczysz</div>
+            <p id="training-warning-tile" class="app-reminder is-warning" hidden></p>
             <p id="activity-reminder-tile" class="app-reminder" hidden></p>
             <ul class="app-features">
               <li>✓ Treningi ze Stravy</li>
@@ -378,6 +386,7 @@ button:focus-visible {
             <div class="app-icon"><img src="static/icon-measurements.svg" alt="" width="56" height="56" /></div>
             <div class="app-title">Pomiary i postępy</div>
             <div class="app-description">Sprawdzaj, jak zmienia się waga i sylwetka</div>
+            <p id="weight-warning-tile" class="app-reminder is-warning" hidden></p>
             <p id="measure-reminder-tile" class="app-reminder" hidden></p>
             <ul class="app-features">
               <li>✓ Waga i obwody z wykresem</li>
@@ -421,7 +430,10 @@ button:focus-visible {
     <script src="static/js/files.js"></script>
     <script src="static/js/backup.js"></script>
     <script src="static/js/sync.js"></script>
+    <script src="static/js/core.js"></script>
+    <script src="static/js/substitutes.js"></script>
     <script src="static/js/activity.js"></script>
     <script src="static/js/send-reminder.js"></script>
+    <script src="static/js/health.js"></script>
   </body>
 </html>

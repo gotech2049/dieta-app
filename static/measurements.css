@@ -724,6 +724,10 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+#health-other {
+  margin: 14px 0;
+}
+
 /* Dłuższe objaśnienie, zwinięte do jednej linijki */
 .more-info {
   margin: 4px 0 14px;

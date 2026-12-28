@@ -178,6 +178,15 @@ html {
   line-height: 1.45;
 }
 
+/* Ostrzeżenie: czerwone, tylko gdy trzeba porozmawiać z dietetykiem lub lekarzem */
+.module-reminder.is-warning {
+  border-left-color: #ff5c5c;
+  background: rgba(255, 92, 92, 0.12);
+  color: #ffb3b3;
+  font-weight: 600;
+  white-space: pre-line;
+}
+
 .module-reminder[hidden] {
   display: none;
 }

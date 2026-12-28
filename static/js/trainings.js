@@ -27,6 +27,7 @@ let app = {
     const alert = document.getElementById('activity-alert');
     alert.textContent = activityAlert({ trainings: this.trainings, copy: strava.read() });
     alert.hidden = !alert.textContent;
+    renderReminders(); // send-reminder.js
   },
 
   // Liczba treningów w tym i poprzednim tygodniu oraz średnia z czterech tygodni.

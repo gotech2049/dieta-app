@@ -2,7 +2,6 @@
 // Kalorie treningów są ze Stravy, więc widać je tylko tutaj: nie trafiają do kopii, synchronizacji ani do dietetyka.
 
 const CALORIE_WEEK_KEYS = { draft: 'planner_premium_weekly_draft_v1', archive: 'planner_premium_weekly_archive_v1' }; // te same co w app.js
-const DAILY_ACTIVITY = 1.2; // zwykły dzień bez treningu: spoczynkowe zużycie energii + 20%
 const CALORIE_MIN_MEALS = 3; // dzień z krótszym planem to raczej niepełny zapis
 const CALORIE_MIN_DAYS = 3; // tyle pełnych dni z ostatnich siedmiu potrzeba do średniej i porady
 const CALORIE_DAYS = 7; // tydzień bilansu; pojedynczy dzień też najwyżej tyle wstecz
@@ -22,13 +21,6 @@ const formatBalance = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Mat
 // Mała różnica mieści się w błędzie szacunku.
 const describeBalance = value => Math.abs(value) < CALORIE_EVEN ? 'równowaga' : value < 0 ? 'deficyt' : 'nadwyżka';
 const average = (list, field) => list.reduce((sum, item) => sum + item[field], 0) / list.length;
-
-// Wzór Mifflina-St Jeora. Bez podanej płci bierze środek między wzorami (do 85 kcal różnicy). null, gdy brakuje danych.
-const SEX_PART = { female: -161, male: 5 };
-function restingCalories(profile, weight, day) {
-  if (!profile?.birthDate || !profile.height || !weight) return null;
-  return 10 * weight + 6.25 * profile.height - 5 * ageOn(profile.birthDate, day) + (SEX_PART[profile.sex] ?? -78);
-}
 
 // Kolejne dni od dzisiaj wstecz. weeks: szkic i historia planera, trainings: scalone treningi ze Stravy.
 // full = dzień się skończył, każdy zaplanowany posiłek jest odhaczony albo pominięty, a wszystko, co zjedzone (także spoza planu), ma kalorie.

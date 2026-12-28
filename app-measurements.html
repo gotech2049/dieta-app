@@ -31,6 +31,8 @@
         </div>
       </header>
 
+      <p id="weight-warning" class="module-reminder is-warning" role="status" hidden></p>
+
       <p id="measure-reminder" class="module-reminder" role="status" hidden></p>
 
       <a id="back-to-report" class="week-status back-to-report" href="app-dietitian.html" hidden>← Wróć do sprawdzania raportu dla dietetyka</a>
@@ -200,6 +202,37 @@
             <button type="submit" class="primary">Zapisz</button>
           </form>
         </div>
+
+        <div class="section">
+          <h2>Na co uważać</h2>
+          <p class="field-hint">Znane problemy zdrowotne. Aplikacja pokaże czerwone ostrzeżenie, gdy coś w diecie lub treningach będzie wymagało uwagi.</p>
+          <form id="health-form">
+            <div id="health-problems" class="note-tags" role="group" aria-label="Znane problemy zdrowotne"></div>
+            <div id="health-other" hidden>
+              <div class="input-group">
+                <label for="health-name">Co to jest (tylko dla Ciebie)</label>
+                <input id="health-name" type="text" maxlength="80" autocomplete="off" />
+              </div>
+              <p class="field-hint">Co obserwować?</p>
+              <div id="health-look" class="note-tags" role="group" aria-label="Co obserwować"></div>
+            </div>
+          </form>
+          <p id="health-saved" class="field-hint" role="status"></p>
+          <p class="field-hint"><strong>Zostaje tylko na tym urządzeniu.</strong> Nie trafia na GitHub, do kopii danych ani do dietetyka. Na innym urządzeniu zaznacz to osobno.</p>
+          <details class="more-info">
+            <summary>Kiedy pojawia się ostrzeżenie?</summary>
+            <ul>
+              <li>U każdego: waga zmienia się szybciej niż 1% na tydzień przez co najmniej 2 tygodnie.</li>
+              <li>Nadciśnienie lub serce: trening interwałowy albo o wysokiej intensywności, przyrost ponad 2 kg w 7 dni.</li>
+              <li>Cukrzyca lub insulinooporność: ruch w dniu z posiłkiem oznaczonym ✕.</li>
+              <li>Tarczyca: waga zmienia się o co najmniej 2% wbrew kaloriom z odhaczonych posiłków. Potrzeba 10 pełnych dni oraz wieku i wzrostu.</li>
+              <li>Stawy lub kręgosłup: bieganie, trening od 60 minut albo 4 dni treningów z rzędu.</li>
+              <li>Nerki: w planie tygodnia średnio ponad 1,3 g białka na kg wagi dziennie.</li>
+              <li>Inne: waga zmienia się o ponad 2 kg w 7 dni, trening jest intensywny lub trwa od 60 minut, 2 posiłki w dniu są oznaczone ✕.</li>
+              <li>Aplikacja nie zna ciśnienia, cukru, tętna ani leków. Brak ostrzeżenia nie znaczy, że wszystko jest w porządku. Granice dla siebie ustal z lekarzem.</li>
+            </ul>
+          </details>
+        </div>
       </div>
     </div>
 
@@ -320,6 +353,7 @@
     <script src="static/js/activity.js"></script>
     <script src="static/js/measurements-data.js"></script>
     <script src="static/js/send-reminder.js"></script>
+    <script src="static/js/health.js"></script>
     <script src="static/js/measurements.js"></script>
     <script src="static/js/strava.js"></script>
     <script src="static/js/calories.js"></script>

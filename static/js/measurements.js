@@ -1,9 +1,6 @@
 // Pomiary i postępy: waga, obwody, kalorie i samopoczucie. Raport dla dietetyka jest w dietitian.js.
 // Dane, daty i synchronizacja są w measurements-data.js.
 
-// Pełne lata w podanym dniu, np. „41 lat”.
-const ageOn = (birthDate, day) => Number(day.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (day.slice(5) < birthDate.slice(5) ? 1 : 0);
-
 // Suma zmian obwodów zmierzonych w obu pomiarach, jak w tabeli dla dietetyka. null = nic wspólnego.
 function circumferenceDifference(entry, earlier) {
   const fields = Object.keys(CIRCUMFERENCE_LABELS).filter(field => entry?.[field] && earlier?.[field]);
@@ -96,6 +93,7 @@ let app = {
       if (event.target.checked) document.getElementById('note-other').focus();
     });
     document.getElementById('note-date').addEventListener('change', () => this.showNoteWeek());
+    this.setUpHealth();
     this.setTodayDate(['weight', 'circumference']);
     ['weight', 'circumference'].forEach(kind => {
       document.querySelector(`#${kind}-reasons .note-tags`).innerHTML = SKIP_REASONS.map(tag => `<label><input type="checkbox" value="${tag}" />${capital(NOTE_TAGS[tag])}</label>`).join('');
@@ -599,6 +597,28 @@ let app = {
     show('height', profile?.height);
     show('sex', profile?.sex);
     show('goal', profile?.goal);
+  },
+
+  // „Na co uważać” zapisuje się od razu po zaznaczeniu, tylko w tej przeglądarce (health.js).
+  setUpHealth() {
+    const boxes = (names, chosen) => Object.entries(names).map(([key, label]) => `<label><input type="checkbox" value="${key}" ${chosen?.includes(key) ? 'checked' : ''} />${label}</label>`).join('');
+    const health = readHealth();
+    const problems = document.getElementById('health-problems');
+    const look = document.getElementById('health-look');
+    const name = document.getElementById('health-name');
+    problems.innerHTML = boxes(HEALTH_PROBLEMS, health?.watch);
+    look.innerHTML = boxes(HEALTH_LOOK, health?.look);
+    name.value = health?.name || '';
+    const checked = element => [...element.querySelectorAll('input:checked')].map(input => input.value);
+    const showOther = () => { document.getElementById('health-other').hidden = !checked(problems).includes('other'); };
+    showOther();
+    document.getElementById('health-form').addEventListener('change', () => {
+      showOther();
+      saveHealth({ watch: checked(problems), name: name.value, look: checked(look) });
+      renderReminders();
+      document.getElementById('health-saved').textContent = '✓ Zapisano na tym urządzeniu.';
+    });
+    document.getElementById('health-form').addEventListener('submit', event => event.preventDefault());
   },
 
   saveProfile(event) {
