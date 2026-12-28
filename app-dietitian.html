@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Dieta" />
+    <link rel="apple-touch-icon" href="static/icon-180.png" />
+    <meta name="theme-color" content="#090d18" />
+    <title>Dla dietetyka</title>
+    <link rel="stylesheet" href="static/measurements.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <a href="index.html" class="home-link">← Dieta</a>
+          <h1>📨 Dla dietetyka</h1>
+          <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="index.html#synchronizacja">Połącz</a></span>
+        </div>
+      </header>
+
+      <div id="send-reminder" class="week-status send-reminder" hidden>
+        <span id="send-reminder-text"></span>
+        <span class="measurement-actions">
+          <button type="button" data-click="app.markSent()">już wysłane</button>
+        </span>
+      </div>
+
+      <form id="dietitian-form" data-submit="app.saveDietitianExcel(event)">
+        <div class="section">
+          <h2>Dane do raportu</h2>
+          <div class="report-fields">
+            <div class="input-group">
+              <label for="dietitian-first">Imię</label>
+              <input id="dietitian-first" type="text" maxlength="60" autocomplete="off" />
+            </div>
+            <div class="input-group">
+              <label for="dietitian-last">Nazwisko</label>
+              <input id="dietitian-last" type="text" maxlength="60" autocomplete="off" />
+            </div>
+            <div class="input-group">
+              <label for="dietitian-goal">Cel</label>
+              <select id="dietitian-goal">
+                <option value="">nie wybrano</option>
+                <option value="REDUKCJA WAGI">Redukcja wagi</option>
+                <option value="UTRZYMANIE WAGI">Utrzymanie wagi</option>
+                <option value="BUDOWANIE MASY">Budowanie masy</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="dietitian-start">Start pomiarów</label>
+              <input id="dietitian-start" type="date" required />
+            </div>
+          </div>
+          <p class="field-hint">Imię i nazwisko trafią tylko do pliku. Aplikacja ich nie zapisuje.</p>
+          <p class="field-hint">Waga, obwody i okoliczności tygodnia (np. choroba, stres) wezmą się same z <a href="app-measurements.html">Pomiarów</a>.</p>
+        </div>
+
+        <div class="section">
+          <h2>Treningi (nieobowiązkowo)</h2>
+          <div id="dietitian-weeks"></div>
+        </div>
+
+        <div class="section">
+          <h2>Wysyłka</h2>
+          <div class="report-message">
+            <div class="note-tags"><label><input id="dietitian-add-message" type="checkbox" />Dodaj wiadomość do e-maila</label></div>
+            <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="600" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
+          </div>
+          <div id="message" class="message info hidden" role="status"></div>
+          <div class="dialog-actions">
+            <button type="button" data-saves-file class="report-pdf" data-click="app.printDietitian()">Drukuj / PDF</button>
+            <button type="submit" data-saves-file>Pobierz Excel</button>
+            <button type="button" id="dietitian-email" class="primary" data-click="app.emailDietitian()">Wyślij e-mailem</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div id="dietitian-print"></div>
+
+    <script src="static/js/files.js"></script>
+    <script src="static/js/sync.js"></script>
+    <script src="static/js/measurements-data.js"></script>
+    <script src="static/js/send-reminder.js"></script>
+    <script src="static/js/dietitian-excel.js"></script>
+    <script src="static/js/dietitian.js"></script>
+  </body>
+</html>

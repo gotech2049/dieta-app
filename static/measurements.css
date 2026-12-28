@@ -460,38 +460,15 @@ textarea {
   padding: 0;
 }
 
-/* Okno „Dla dietetyka”: szersze, z przyciemnioną stroną i przyciskami zawsze na dole. */
-#dietitian-dialog {
-  width: min(640px, calc(100vw - 24px));
-  box-shadow: 0 0 0 100vmax rgba(3, 7, 15, 0.78), inset 3px 0 0 rgba(126, 249, 198, 0.72);
-}
-
-#dietitian-dialog .dialog {
-  padding: 20px;
-}
-
-#dietitian-dialog h3 {
-  font-size: 1.05rem;
-}
-
-#dietitian-dialog h4 {
-  margin: 20px 0 8px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #89f0ca;
-}
-
-#dietitian-dialog p {
-  margin: 0 0 12px;
-  font-size: 0.85rem;
-  line-height: 1.45;
-  text-align: left;
-}
-
-#dietitian-dialog label {
+/* Strona „Dla dietetyka” */
+#dietitian-form label {
   font-size: 0.85rem;
   letter-spacing: 0;
   text-transform: none;
+}
+
+.field-hint a {
+  color: var(--accent);
 }
 
 .report-fields {
@@ -549,31 +526,7 @@ textarea {
   margin: 16px 0;
 }
 
-.dialog-close {
-  float: right;
-  width: 40px;
-  min-width: 0;
-  height: 40px;
-  margin: -8px -8px 0 8px;
-  padding: 0;
-  border: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--muted);
-  font-size: 1.6rem;
-  line-height: 1;
-}
-
-#dietitian-dialog .dialog-actions {
-  position: sticky;
-  bottom: -20px;
-  margin: 14px -20px -20px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
-  background: #07141a;
-}
-
-#dietitian-dialog .dialog-actions button {
+#dietitian-form .dialog-actions button {
   padding: 10px 14px;
   font-size: 0.82rem;
   white-space: nowrap;
@@ -581,13 +534,13 @@ textarea {
 }
 
 /* Główny przycisk to e-mail, Excel ma ramkę, a PDF jest zwykłym linkiem po lewej. */
-#dietitian-dialog .dialog-actions button:not(.primary) {
+#dietitian-form .dialog-actions button:not(.primary) {
   border-color: rgba(142, 203, 255, 0.6);
   background: rgba(142, 203, 255, 0.12);
   color: var(--text);
 }
 
-#dietitian-dialog .dialog-actions button.report-pdf:not(.primary) {
+#dietitian-form .dialog-actions button.report-pdf:not(.primary) {
   margin-right: auto;
   padding-left: 0;
   border-color: transparent;
@@ -1134,12 +1087,9 @@ input[type="date"] {
   opacity: 0.65;
 }
 
+#calorie-metrics,
 #calorie-list {
   margin-top: 12px;
-}
-
-#calories-tab .field-hint a {
-  color: var(--accent);
 }
 
 #calorie-list .measurement-meta {

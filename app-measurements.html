@@ -22,7 +22,6 @@
         </div>
         <div class="header-actions">
           <button data-saves-file data-click="app.exportData()">⤓ Eksport</button>
-          <button data-click="app.showDietitianDialog()">⤓ Dla dietetyka</button>
           <button data-click="app.importData()">⤒ Import</button>
           <input type="file" id="import-file" accept=".json" hidden />
         </div>
@@ -32,18 +31,10 @@
 
       <div class="profile-row">
         <span id="profile-info"></span>
-        <button type="button" id="profile-edit" data-click="app.showProfileDialog()">Dodaj</button>
+        <button type="button" id="profile-edit" data-click="app.showProfileDialog()">Moje dane</button>
       </div>
 
       <p id="progress-comment" class="week-status is-done progress-comment" hidden></p>
-
-      <div id="send-reminder" class="week-status send-reminder" hidden>
-        <span id="send-reminder-text"></span>
-        <span class="measurement-actions">
-          <button type="button" data-click="app.showDietitianDialog()">wyślij</button>
-          <button type="button" data-click="app.markSent()">już wysłane</button>
-        </span>
-      </div>
 
       <div class="tabs">
         <button class="tab-btn active" data-click="app.switchTab('weight')">Waga</button>
@@ -123,7 +114,8 @@
 
       <div id="calories-tab" class="tab-content">
         <div class="section">
-          <h2>Bilans z ostatnich 7 dni</h2>
+          <h2>Bilans kaloryczny</h2>
+          <p class="field-hint">Średnio z ostatnich 7 dni, bez dzisiejszego</p>
           <div id="calorie-metrics" class="metrics-row"></div>
           <div id="calorie-profile" class="week-status send-reminder" hidden>
             <span id="calorie-profile-text"></span>
@@ -133,10 +125,10 @@
         </div>
 
         <div class="section">
-          <h2>Zjedzone i spalone</h2>
+          <h2>Wykres bilansu</h2>
           <div id="calorie-ranges" class="chart-controls" role="group" aria-label="Okres na wykresie"></div>
           <div class="weight-chart-wrap">
-            <div class="calorie-legend"><span class="is-eaten">zjedzone</span><span id="calorie-legend-burned" class="is-burned">spalone</span></div>
+            <div class="calorie-legend"><span class="is-eaten">posiłki</span><span id="calorie-legend-burned" class="is-burned">zużycie</span></div>
             <div id="calorie-chart" class="weight-chart"></div>
             <div id="calorie-tooltip" class="chart-tooltip is-multiline" hidden></div>
           </div>
@@ -162,7 +154,7 @@
             <textarea id="note-text" placeholder="np. Czuję się lepiej, więcej energii, buty są luźniejsze..."></textarea>
           </div>
           <div class="input-group">
-            <label>W tym tygodniu wystąpiły (dla dietetyka)</label>
+            <label>W tym tygodniu wystąpiły</label>
             <div id="note-tags" class="note-tags"></div>
           </div>
           <button id="note-save" class="primary" data-click="app.saveNote()" style="width: 100%;">Zapisz notatkę</button>
@@ -176,7 +168,7 @@
     <!-- Profile Dialog -->
     <div id="profile-dialog" class="dialog-backdrop">
       <div class="dialog">
-        <h3>Wiek, wzrost i cel</h3>
+        <h3>Moje dane</h3>
         <form id="profile-form" data-submit="app.saveProfile(event)">
           <div class="input-group">
             <label for="profile-birth">Data urodzenia (wiek policzy się sam)</label>
@@ -187,7 +179,7 @@
             <input id="profile-height" type="number" step="0.5" min="50" max="250" inputmode="decimal" />
           </div>
           <div class="input-group">
-            <label for="profile-sex">Płeć (tylko do obliczania spalonych kalorii)</label>
+            <label for="profile-sex">Płeć (nieobowiązkowo, do obliczania zużycia kalorii)</label>
             <select id="profile-sex">
               <option value="">nie wybrano</option>
               <option value="female">kobieta</option>
@@ -195,7 +187,7 @@
             </select>
           </div>
           <div class="input-group">
-            <label for="profile-goal">Cel (do komentarza i tabeli dla dietetyka)</label>
+            <label for="profile-goal">Cel</label>
             <select id="profile-goal"></select>
           </div>
           <div class="dialog-actions">
@@ -296,54 +288,6 @@
       </div>
     </div>
 
-    <!-- Dietitian Excel Dialog -->
-    <div id="dietitian-dialog" class="dialog-backdrop">
-      <div class="dialog">
-        <button type="button" class="dialog-close" aria-label="Zamknij" data-click="app.closeDialog('dietitian-dialog')">×</button>
-        <h3>Pomiary dla dietetyka</h3>
-        <form id="dietitian-form" data-submit="app.saveDietitianExcel(event)">
-          <h4>Dane do raportu</h4>
-          <div class="report-fields">
-            <div class="input-group">
-              <label for="dietitian-first">Imię</label>
-              <input id="dietitian-first" type="text" maxlength="60" autocomplete="off" />
-            </div>
-            <div class="input-group">
-              <label for="dietitian-last">Nazwisko</label>
-              <input id="dietitian-last" type="text" maxlength="60" autocomplete="off" />
-            </div>
-            <div class="input-group">
-              <label for="dietitian-goal">Cel</label>
-              <select id="dietitian-goal">
-                <option value="">nie wybrano</option>
-                <option value="REDUKCJA WAGI">Redukcja wagi</option>
-                <option value="UTRZYMANIE WAGI">Utrzymanie wagi</option>
-                <option value="BUDOWANIE MASY">Budowanie masy</option>
-              </select>
-            </div>
-            <div class="input-group">
-              <label for="dietitian-start">Start pomiarów</label>
-              <input id="dietitian-start" type="date" required />
-            </div>
-          </div>
-          <p>Imię i nazwisko trafią tylko do pliku. Aplikacja ich nie zapisuje.</p>
-          <h4>Treningi (nieobowiązkowo)</h4>
-          <div id="dietitian-weeks"></div>
-          <div class="report-message">
-            <div class="note-tags"><label><input id="dietitian-add-message" type="checkbox" />Dodaj wiadomość do e-maila</label></div>
-            <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="600" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
-          </div>
-          <div class="dialog-actions">
-            <button type="button" data-saves-file class="report-pdf" data-click="app.printDietitian()">Drukuj / PDF</button>
-            <button type="submit" data-saves-file>Pobierz Excel</button>
-            <button type="button" id="dietitian-email" class="primary" data-click="app.emailDietitian()">Wyślij e-mailem</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <div id="dietitian-print"></div>
-
     <script src="static/js/files.js"></script>
     <script src="static/js/sync.js"></script>
     <script src="static/js/core.js"></script>
@@ -352,6 +296,5 @@
     <script src="static/js/measurements.js"></script>
     <script src="static/js/strava.js"></script>
     <script src="static/js/calories.js"></script>
-    <script src="static/js/dietitian-excel.js"></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-// Wspólne dla stron „Pomiary” i „Treningi”: dane w przeglądarce, daty, okna z formularzem i synchronizacja.
+// Wspólne dla stron „Pomiary”, „Treningi” i „Dla dietetyka”: dane w przeglądarce, daty, okna z formularzem i synchronizacja.
 // Każda strona tworzy potem własny obiekt app: { ...sharedActions, … }.
 
 const WEIGHT_KEY = 'measurements_weight_v1';
@@ -26,7 +26,6 @@ const isWalk = type => type === 'walk'; // spacery są widoczne, ale nie wchodz�
 const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport']; // te rodzaje są w tabeli dietetyka
 const REPORT_LIMITS = { count: 50, minutes: 5000 };
 const REPORT_WEEKS = 2; // raport idzie co dwa tygodnie, więc tyle tygodni widać od razu, starsze są zwinięte
-const SEND_EVERY_DAYS = 14; // jak w formularzu dietetyka
 const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
 const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa razy”, osobno na każdym urządzeniu
 const READING_LIMIT = 1; // cm: przy większej różnicy potrzebny jest trzeci pomiar
@@ -140,7 +139,7 @@ const sharedActions = {
   circumferences: [],
   trainings: [],
   notes: [],
-  summaries: [], // treningi w tygodniu, wpisane w oknie „Dla dietetyka”
+  summaries: [], // treningi w tygodniu, wpisane w module „Dla dietetyka”
   editedId: null, // wpis otwarty w oknie do poprawy, null = nowy
   messageTimer: null,
 
@@ -370,7 +369,5 @@ document.addEventListener('click', event => runAppAction('data-click', event));
 document.addEventListener('submit', event => runAppAction('data-submit', event));
 window.addEventListener('load', () => {
   app.init();
-  // Otwarte okno wstrzymuje synchronizację, więc okno z linku czeka na świeże dane, ale nie dłużej niż 5 s.
-  const synced = setupSync(measurementsSync);
-  Promise.race([synced, new Promise(resolve => setTimeout(resolve, 5000))]).then(() => app.openFromLink?.());
+  setupSync(measurementsSync);
 });

@@ -136,6 +136,13 @@ button:focus-visible {
   line-height: 1.5;
 }
 
+.app-reminder {
+  margin-bottom: 14px;
+  color: #ffe0a3;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
 .app-features {
   margin: 0;
   padding: 0;
@@ -281,6 +288,11 @@ button:focus-visible {
     margin: 0;
   }
 
+  .app-reminder {
+    grid-column: 2;
+    margin: 6px 0 0;
+  }
+
   .app-card .app-features,
   .app-card .app-button {
     display: none;
@@ -398,18 +410,19 @@ button:focus-visible {
             <div class="app-description">Sprawdzaj, jak zmienia się waga i sylwetka</div>
             <ul class="app-features">
               <li>✓ Waga i obwody z wykresem</li>
-              <li>✓ Bilans kalorii</li>
+              <li>✓ Bilans kaloryczny</li>
               <li>✓ Notatki dzienne</li>
             </ul>
           </div>
           <span class="app-button">Otwórz →</span>
         </a>
 
-        <a href="app-measurements.html#dietetyk" class="app-card">
+        <a href="app-dietitian.html" class="app-card">
           <div>
             <div class="app-icon">📨</div>
             <div class="app-title">Dla dietetyka</div>
             <div class="app-description">Przygotuj i wyślij tabelę z pomiarami</div>
+            <p id="send-reminder-tile" class="app-reminder" hidden></p>
             <ul class="app-features">
               <li>✓ Gotowy Excel lub PDF</li>
               <li>✓ Wysyłka e-mailem</li>
@@ -470,11 +483,12 @@ button:focus-visible {
 
       <div class="footer">
         <p id="privacy-note">Dane zostają w tej przeglądarce i nigdzie nie są wysyłane.</p>
-        <p>📁 <a href="app-recipes.html">Przepisy</a> • <a href="app-trainings.html">Treningi</a> • <a href="app-measurements.html">Pomiary</a> • <a href="app-measurements.html#dietetyk">Dla dietetyka</a></p>
+        <p>📁 <a href="app-recipes.html">Przepisy</a> • <a href="app-trainings.html">Treningi</a> • <a href="app-measurements.html">Pomiary</a> • <a href="app-dietitian.html">Dla dietetyka</a></p>
       </div>
     </div>
     <script src="static/js/files.js"></script>
     <script src="static/js/backup.js"></script>
     <script src="static/js/sync.js"></script>
+    <script src="static/js/send-reminder.js"></script>
   </body>
 </html>

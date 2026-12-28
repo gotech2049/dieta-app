@@ -1,20 +1,8 @@
-// Pomiary i postępy: waga, obwody i notatki oraz raport dla dietetyka.
+// Pomiary i postępy: waga, obwody i notatki. Raport dla dietetyka jest w dietitian.js.
 // Dane, daty i synchronizacja są w measurements-data.js.
 
 // Pełne lata w podanym dniu, np. „41 lat”.
 const ageOn = (birthDate, day) => Number(day.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (day.slice(5) < birthDate.slice(5) ? 1 : 0);
-
-function describeAge(birthDate, today = dayKey(new Date())) {
-  const years = ageOn(birthDate, today);
-  const few = years % 10 >= 2 && years % 10 <= 4 && !(years % 100 >= 12 && years % 100 <= 14);
-  return `${years} ${years === 1 ? 'rok' : few ? 'lata' : 'lat'}`;
-}
-
-function openMailDraft(subject, body) {
-  const link = document.createElement('a');
-  link.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
-  link.click();
-}
 
 // Suma zmian obwodów zmierzonych w obu pomiarach, jak w tabeli dla dietetyka. null = nic wspólnego.
 function circumferenceDifference(entry, earlier) {
@@ -23,6 +11,12 @@ function circumferenceDifference(entry, earlier) {
 }
 
 const daysBetween = (from, to) => Math.round((parseDay(to) - parseDay(from)) / 86400000);
+// Ile tygodni dzieli dwa pomiary, licząc tygodnie od poniedziałku. 2 i więcej = był tydzień bez pomiaru.
+const weeksBetween = (from, to) => daysBetween(weekOf(from).start, weekOf(to).start) / 7;
+const gapText = (from, to) => weeksBetween(from, to) > 1 ? ` w ${weeksBetween(from, to)} tyg.` : '';
+// Linia wykresu: ciągła, a przez tygodnie bez pomiaru przerywana. points: [{ x, y, date }].
+const chartLines = points => points.slice(1).map((point, i) =>
+  `<line x1="${points[i].x}" y1="${points[i].y}" x2="${point.x}" y2="${point.y}" stroke="#52e5d1" stroke-width="2" stroke-linecap="round" ${weeksBetween(points[i].date, point.date) > 1 ? 'stroke-dasharray="3 6" opacity="0.7"' : ''} />`).join('');
 
 // Jeden odczyt zostaje, z dwóch jest średnia, z trzech środkowy. null = odczyty za bardzo się różnią.
 function combineReadings(readings) {
@@ -53,7 +47,7 @@ const COMMENTS = {
     `Od ostatniego pomiaru minęło ${days} dni. Wystarczy jeden nowy, żeby wrócić na bieżąco.`,
     `${days} dni bez pomiaru to nic straconego. Zmierz się, kiedy będzie Ci wygodnie, najlepiej rano.`
   ],
-  noGoal: () => ['Pojedynczy pomiar to tylko punkt, liczy się kierunek z kilku tygodni. Ustaw cel obok wieku i wzrostu, a komentarz będzie do niego dopasowany.'],
+  noGoal: () => ['Pojedynczy pomiar to tylko punkt, liczy się kierunek z kilku tygodni. Wybierz cel w „Moich danych”, a komentarz będzie do niego dopasowany.'],
   steady: () => [
     'Waga trzyma się blisko początkowej, dokładnie o to chodzi. Małe wahania są normalne.',
     'Stabilnie. Utrzymanie wagi to też praca, i widać ją w wynikach.',
@@ -83,6 +77,23 @@ const COMMENTS = {
     'To był trudniejszy tydzień, a choroba, stres i słaby sen potrafią chwilowo podnieść wagę. Zadbaj o odpoczynek, następny pomiar powie więcej.',
     'Przy tym, co było w tym tygodniu, waga ma prawo być wyższa. Teraz najważniejszy jest spokój i sen.',
     'Trudne tygodnie się zdarzają i nie przekreślają planu. Wystarczy wrócić do niego małym krokiem.'
+  ],
+  backDown: ({ change, weeks }) => [
+    `Od poprzedniego pomiaru minęło ${weeks} tyg. i jest ${change}. Przerwa w mierzeniu niczego nie zepsuła.`,
+    `Po ${weeks} tyg. bez ważenia: ${change}. Kierunek się zgadza, a to liczy się bardziej niż każdy tydzień osobno.`,
+    `Między pomiarami było ${weeks} tyg., a wynik to ${change}. Dalej wystarczy to, co robisz teraz.`
+  ],
+  backUp: ({ change, weeks }) => [
+    `Od poprzedniego pomiaru minęło ${weeks} tyg. i jest ${change}. Nie wiadomo, co działo się pośrodku, więc poczekaj z wnioskami na następny pomiar.`,
+    `Po ${weeks} tyg. przerwy: ${change}. To nowy punkt odniesienia, a nie powód do zmartwień. Kolejny pomiar pokaże kierunek.`
+  ],
+  backFlat: ({ weeks }) => [
+    `Po ${weeks} tyg. bez ważenia waga jest prawie taka sama. Utrzymanie jej bez pilnowania to dobry znak.`,
+    `Minęło ${weeks} tyg. i waga stoi w miejscu. Kilka regularnych pomiarów pokaże, czy to postój, czy chwilowe wahanie.`
+  ],
+  cmOnlyDown: () => [
+    'Centymetrów ubywa. Świeżej wagi do porównania nie ma, ale same obwody też pokazują postęp.',
+    'Obwody są mniejsze. To dobry znak, nawet bez ważenia w tym czasie.'
   ],
   bothDown: () => [
     'Ubywa i kilogramów, i centymetrów. To, co robisz, działa. Trzymaj ten rytm.',
@@ -141,10 +152,14 @@ function progressSituation({ weights, circumferences, notes = [], profile, today
   const [circ, earlierCirc] = [...circumferences].reverse();
   if (!weight && !circ) return null;
   const day = [weight?.date, circ?.date].filter(Boolean).sort().pop();
-  const kg = weight && earlierWeight ? tenth(weight.value - earlierWeight.value) : null;
   const cm = tenth(circumferenceDifference(circ, earlierCirc));
+  // Waga sprzed ponad tygodnia nie opisuje już nowszego pomiaru obwodów i odwrotnie.
+  const isFresh = item => daysBetween(item.date, day) <= 7;
+  const kg = weight && earlierWeight && (isFresh(weight) || cm === null) ? tenth(weight.value - earlierWeight.value) : null;
+  const freshCm = circ && isFresh(circ) ? cm : null;
   const totalKg = weight ? tenth(weight.value - weights[0].value) : 0;
-  const values = { total: describeLoss(totalKg, 'kg'), days: daysBetween(day, today) };
+  const weeks = kg === null ? 0 : weeksBetween(earlierWeight.date, weight.date);
+  const values = { total: describeLoss(totalKg, 'kg'), days: daysBetween(day, today), change: kg === null ? '' : describeLoss(kg, 'kg'), weeks };
   const situation = kind => ({ kind, day, values });
   const { goal, height } = profile || {};
 
@@ -170,11 +185,13 @@ function progressSituation({ weights, circumferences, notes = [], profile, today
     if (tags.has('period')) return situation('period');
     if (tags.has('illness') || tags.has('stress') || tags.has('sleep')) return situation('hardWeek');
   }
-  if (down(kg, 0.1) && down(cm, CM_TOTAL_ERROR)) return situation('bothDown');
-  if (!down(kg, 0.3) && down(cm, CM_TOTAL_ERROR)) return situation('cmDown');
+  if (weeks > 1) return situation(down(kg, 0.1) ? 'backDown' : up(kg, 0.1) ? 'backUp' : 'backFlat');
+  if (kg === null && down(freshCm, CM_TOTAL_ERROR)) return situation('cmOnlyDown');
+  if (down(kg, 0.1) && down(freshCm, CM_TOTAL_ERROR)) return situation('bothDown');
+  if (!down(kg, 0.3) && down(freshCm, CM_TOTAL_ERROR)) return situation('cmDown');
   if (down(kg, 0.1)) return situation('weightDown');
   if (up(kg, 0.1)) return situation(down(totalKg, 0.1) ? 'upButLower' : 'up');
-  return situation(kg === null && up(cm, CM_TOTAL_ERROR) ? 'cmUp' : 'flat');
+  return situation(kg === null && up(freshCm, CM_TOTAL_ERROR) ? 'cmUp' : 'flat');
 }
 
 // Wersja zależy od tygodnia pomiaru: ten sam pomiar ma wszędzie ten sam komentarz, a kolejny tydzień inny.
@@ -205,14 +222,6 @@ let app = {
     series.value = this.chartSeries;
     series.addEventListener('change', () => this.showSeries(series.value));
     this.addExtraReadings();
-    const addMessage = document.getElementById('dietitian-add-message');
-    addMessage.addEventListener('change', () => {
-      const message = document.getElementById('dietitian-message');
-      message.classList.toggle('hidden', !addMessage.checked);
-      if (addMessage.checked) message.focus();
-    });
-    document.getElementById('dietitian-weeks').addEventListener('change', event => this.saveReportWeek(event.target.closest('[data-week]')));
-    document.getElementById('dietitian-start').addEventListener('change', () => this.renderReportWeeks());
     window.addEventListener('resize', () => this.drawChart());
     // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
     window.addEventListener('storage', () => {
@@ -333,11 +342,12 @@ let app = {
       const height = svg.clientHeight;
       if (!width || !data.length) return;
       const points = data.map(d => ({
+        date: d.date,
         x: timeSpan ? 5 + (parseDay(d.date).getTime() - firstTime) / timeSpan * (width - 10) : width / 2,
         y: height / 2 - (d.value - middles[i].middle) / valueSpan * (height - 10)
       }));
       const end = points[points.length - 1];
-      svg.innerHTML = `<polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#52e5d1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /><circle cx="${end.x}" cy="${end.y}" r="4" fill="#52e5d1" />`;
+      svg.innerHTML = `${chartLines(points)}<circle cx="${end.x}" cy="${end.y}" r="4" fill="#52e5d1" />`;
     });
   },
 
@@ -373,7 +383,7 @@ let app = {
     if (data.length) {
       const last = data[data.length - 1];
       const change = data.length > 1 ? ` | Zmiana w tym okresie: ${formatChange(last.value - data[0].value, unit)}` : '';
-      preview.textContent = `${isWeight ? 'Ostatnia' : `${seriesName}, ostatni pomiar`}: ${formatKg(last.value)} ${unit}${change}`;
+      preview.textContent = `${isWeight ? 'Ostatnia' : `${seriesName}, ostatni pomiar`}: ${formatKg(last.value)} ${unit}${change}${data.some((d, i) => i && weeksBetween(data[i - 1].date, d.date) > 1) ? ' | Linia przerywana: tygodnie bez pomiaru' : ''}`;
     } else {
       preview.textContent = '';
     }
@@ -437,7 +447,7 @@ let app = {
     chart.innerHTML = `
       <svg width="${width}" height="${height}" role="img" aria-label="Wykres: ${seriesName}, pomiarów: ${data.length}. Wszystkie wartości są na liście w zakładce ${isWeight ? 'Waga' : 'Obwody'}.">
         ${grid}${labels}
-        <polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#52e5d1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+        ${chartLines(points.map(p => ({ x: p.x, y: p.y, date: p.entry.date })))}
         ${dots.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#52e5d1" stroke="#070c16" stroke-width="2" />`).join('')}${startDot}
         <circle id="chart-marker" r="6" fill="#f4fbff" stroke="#070c16" stroke-width="2" visibility="hidden" />
         <text class="chart-end-label" x="${last.x + 10}" y="${last.y + 4}">${formatKg(last.entry.value)}</text>
@@ -476,25 +486,6 @@ let app = {
     this.drawChart();
   },
 
-  // Przypomnienie o wysłaniu pomiarów co dwa tygodnie, gdy od ostatniej wysyłki jest co wysłać.
-  renderReminder() {
-    const dates = [...this.weights, ...this.circumferences].map(item => item.date).sort();
-    const sent = readProfile()?.sentDate;
-    const since = sent || this.startDate() || dates[0];
-    const days = since ? daysBetween(since, dayKey(new Date())) : 0;
-    const due = days >= SEND_EVERY_DAYS && dates[dates.length - 1] > since;
-    document.getElementById('send-reminder').hidden = !due;
-    document.getElementById('send-reminder-text').textContent = !due ? '' : sent
-      ? `Czas wysłać pomiary dietetykowi. Ostatnio: ${this.formatDate(sent)}.`
-      : 'Czas wysłać pomiary dietetykowi.';
-  },
-
-  markSent() {
-    saveProfile(cleanProfile({ ...readProfile(), sentDate: dayKey(new Date()) }));
-    this.renderReminder();
-    this.showMessage('Zapisano wysyłkę. Następne przypomnienie za 2 tygodnie.', 'success');
-  },
-
   renderComment() {
     const element = document.getElementById('progress-comment');
     element.textContent = progressComment({
@@ -509,7 +500,6 @@ let app = {
   render() {
     this.renderProfile();
     this.renderComment();
-    this.renderReminder();
     this.renderWeights();
     this.renderCircumferences();
     this.renderNotes();
@@ -522,7 +512,7 @@ let app = {
     element.classList.toggle('is-done', Boolean(last));
     element.textContent = last
       ? `✓ Pomiar z tego tygodnia (tydzień ${weekOf(today).week}) jest zapisany: ${this.formatDate(last.date)}.`
-      : `W tym tygodniu (tydzień ${weekOf(today).week}) nie ma jeszcze pomiaru.`;
+      : `W tym tygodniu (tydzień ${weekOf(today).week}) nie ma pomiaru.${list.length ? ` Ostatni: ${this.formatDate(byDate(list).pop().date)}.` : ''} Pominięty tydzień niczego nie psuje, wykres i komentarze go uwzględniają.`;
   },
 
   // Pytanie, gdy wartość wygląda na pomyłkę (np. 97 zamiast 79). values: [{ label, value, unit, entries }].
@@ -572,7 +562,7 @@ let app = {
     const sorted = byDate(this.weights);
     document.getElementById('weight-list').innerHTML = sorted.map((w, i) => this.renderEntry(w.id, 'Weight', `
       <div class="measurement-date">${this.formatWeekAndDate(w.date)}</div>
-      <div class="measurement-value">${formatKg(w.value)} kg${i ? ` (${formatChange(w.value - sorted[i - 1].value)})` : ''}</div>
+      <div class="measurement-value">${formatKg(w.value)} kg${i ? ` (${formatChange(w.value - sorted[i - 1].value)}${gapText(sorted[i - 1].date, w.date)})` : ''}</div>
       ${w.note ? `<div class="measurement-meta">${this.escapeHtml(w.note)}</div>` : ''}
     `, w.date)).reverse().join('');
   },
@@ -644,15 +634,10 @@ let app = {
     this.renderCalories();
   },
 
+  // Wieku i wzrostu nie pokazujemy na stronie, są tylko w oknie „Moje dane”.
   renderProfile() {
-    const profile = readProfile();
-    const parts = [
-      profile?.birthDate && `Wiek: ${describeAge(profile.birthDate)}`,
-      profile?.height && `Wzrost: ${formatKg(profile.height)} cm`,
-      profile?.goal && `Cel: ${GOALS[profile.goal]}`
-    ].filter(Boolean);
-    document.getElementById('profile-info').textContent = parts.join(' · ') || 'Wiek, wzrost i cel: nie podano';
-    document.getElementById('profile-edit').textContent = parts.length ? 'Zmień' : 'Dodaj';
+    const goal = readProfile()?.goal;
+    document.getElementById('profile-info').textContent = goal ? `Cel: ${GOALS[goal]}` : 'Cel: nie wybrano';
   },
 
   showProfileDialog() {
@@ -893,7 +878,7 @@ let app = {
     document.getElementById('last-weight-date').textContent = this.formatDate(last.date);
 
     const changeEl = document.getElementById('weight-change');
-    changeEl.textContent = previous ? `${describeLoss(last.value - previous.value, 'kg')} od poprzedniego` : '';
+    changeEl.textContent = previous ? `${describeLoss(last.value - previous.value, 'kg')} od poprzedniego${gapText(previous.date, last.date)}` : '';
     changeEl.className = 'metric-change' + (previous && ((goal === 'loss' && last.value > previous.value) || (goal === 'gain' && last.value < previous.value)) ? ' negative' : '');
 
     document.getElementById('min-weight').textContent = `${formatKg(min.value)} kg`;
@@ -938,144 +923,6 @@ let app = {
     };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     this.showMessage((await saveFile(blob, `pomiary-backup-${dayKey(new Date())}.json`)).text, 'success');
-  },
-
-  // Kafelek „Dla dietetyka” na stronie głównej prowadzi tu z dopiskiem #dietetyk.
-  openFromLink() {
-    if (location.hash !== '#dietetyk' || document.querySelector('.open')) return;
-    history.replaceState(null, '', location.pathname); // odświeżenie strony nie otworzy okna drugi raz
-    this.showDietitianDialog();
-  },
-
-  showDietitianDialog() {
-    document.getElementById('dietitian-form').reset();
-    document.getElementById('dietitian-message').classList.add('hidden');
-    const start = document.getElementById('dietitian-start');
-    start.max = dayKey(new Date());
-    start.value = this.startDate() || dietFirstDay(this.circumferences, this.weights);
-    document.getElementById('dietitian-goal').value = (GOALS[readProfile()?.goal] || '').toUpperCase();
-    this.renderReportWeeks();
-    document.getElementById('dietitian-dialog').classList.add('open');
-  },
-
-  // Tygodnie z tabeli dietetyka (jej pierwszy tydzień to ten po pomiarze początkowym), po kolei.
-  // Od poniedziałku do środy bieżący tydzień dopiero się zaczął, więc go pomijamy.
-  reportWeeks(today = dayKey(new Date())) {
-    const from = document.getElementById('dietitian-start').value;
-    if (!isDay(from)) return [];
-    const first = dietAddDays(weekOf(from).start, 7);
-    const current = weekOf(today).start;
-    const early = today <= dietAddDays(current, 2) && current > first;
-    const last = early ? dietAddDays(current, -7) : current;
-    const weeks = [];
-    for (let week = first; week <= last; week = dietAddDays(week, 7)) weeks.push(week);
-    return weeks;
-  },
-
-  renderReportWeeks() {
-    const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
-    const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
-    const form = week => `
-      <div class="report-week" data-week="${week}" role="group" aria-label="Tydzień ${short(week)}–${short(dietAddDays(week, 6))}">
-        <strong>${short(week)}–${short(dietAddDays(week, 6))}</strong><span>ile razy</span><span>minuty</span>
-        ${REPORT_TRAININGS.map(type => {
-          const { count, minutes } = weekTraining(type, week, this.trainings, this.summaries);
-          return `<div>${type === 'sport' ? 'zajęcia' : TRAINING_LABELS[type]}</div>${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}`;
-        }).join('')}
-      </div>`;
-    const weeks = this.reportWeeks();
-    const older = weeks.slice(0, -REPORT_WEEKS);
-    document.getElementById('dietitian-weeks').innerHTML = weeks.length
-      ? `<div class="report-weeks">${weeks.slice(-REPORT_WEEKS).map(form).join('')}</div>
-        ${older.length ? `<details><summary>Starsze tygodnie (${older.length})</summary><div class="report-weeks">${older.reverse().map(form).join('')}</div></details>` : ''}`
-      : '<p>Pierwszy tydzień w tabeli zaczyna się w poniedziałek po starcie pomiarów.</p>';
-  },
-
-  // Zapisuje się od razu po zmianie pola. Treningów dodanych ręcznie nie da się tu odjąć.
-  saveReportWeek(element) {
-    if (!element) return;
-    const week = element.dataset.week;
-    const added = type => weekTraining(type, week, this.trainings, []).count;
-    const fields = {};
-    element.querySelectorAll('input').forEach(input => {
-      const { type, field } = input.dataset;
-      fields[type] ||= {};
-      if (field === 'count' && input.validity.valid && Number(input.value) < added(type)) input.value = added(type);
-      fields[type][field] = input.validity.valid ? Number(input.value) : 0;
-    });
-    // Sama liczba wynikająca z wpisów ręcznych nie wymaga zapisu.
-    const typed = REPORT_TRAININGS.some(type => fields[type].minutes || fields[type].count > added(type));
-    const entry = typed ? MEASUREMENT_CLEANERS.summaries({ date: week, ...fields }) : null;
-    this.summaries = this.summaries.filter(item => item.date !== week);
-    // Stały identyfikator: ten sam tydzień na dwóch urządzeniach to jeden wpis.
-    if (entry) this.summaries.push({ id: `s_${week.replace(/-/g, '')}`, date: week, ...entry });
-    this.saveData();
-  },
-
-  // Tabela w układzie arkusza dietetyka. Imię i nazwisko nie są nigdzie zapisywane.
-  dietitianSheet() {
-    const field = name => document.getElementById(`dietitian-${name}`).value.trim();
-    return buildDietitianSheet({
-      circumferences: this.circumferences,
-      weights: this.weights,
-      trainings: this.trainings,
-      notes: this.notes,
-      summaries: this.summaries,
-      profile: readProfile(),
-      person: { firstName: field('first'), lastName: field('last'), goal: field('goal') },
-      start: field('start')
-    });
-  },
-
-  dietitianFile() {
-    return new File([buildDietitianXlsx(this.dietitianSheet())], `monitorowanie-postepow-${dayKey(new Date())}.xlsx`, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-  },
-
-  async saveDietitianExcel(event) {
-    event.preventDefault();
-    if (isPhoneOrTablet(navigator)) return this.emailDietitian(); // Enter w formularzu
-    const file = this.dietitianFile();
-    this.closeDialog('dietitian-dialog');
-    this.showMessage((await saveFile(file, file.name)).text, 'success');
-  },
-
-  // Telefon i iPad: plik idzie prosto do wybranej aplikacji (np. Mail) i nie zapisuje się na urządzeniu.
-  // Komputer: strona nie może sama dodać załącznika, więc zapisuje plik i otwiera gotową wiadomość.
-  async emailDietitian() {
-    if (!document.getElementById('dietitian-form').reportValidity()) return;
-    const file = this.dietitianFile();
-    const name = ['first', 'last'].map(field => document.getElementById(`dietitian-${field}`).value.trim()).filter(Boolean).join(' ');
-    const message = document.getElementById('dietitian-add-message').checked ? document.getElementById('dietitian-message').value.trim() : '';
-    const title = `Pomiary${name ? ` – ${name}` : ''}`;
-    const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`;
-    if (isPhoneOrTablet(navigator)) {
-      try {
-        await navigator.share({ files: [file], title, text });
-        this.closeDialog('dietitian-dialog');
-        this.markSent();
-      } catch (error) {
-        if (error.name === 'AbortError') return; // zamknięte okno wyboru aplikacji
-        this.closeDialog('dietitian-dialog');
-        this.showMessage('Nie udało się otworzyć poczty. Wyślij pomiary z komputera.', 'error');
-      }
-      return;
-    }
-    this.closeDialog('dietitian-dialog');
-    const saved = await saveFile(file, file.name);
-    this.showMessage(`${saved.text} Dodaj go jako załącznik do otwartej wiadomości.`, 'success');
-    saveProfile(cleanProfile({ ...readProfile(), sentDate: dayKey(new Date()) }));
-    this.renderReminder();
-    openMailDraft(title, text);
-  },
-
-  // PDF robi okno drukowania systemu, na stronie jest wtedy tylko tabela.
-  printDietitian() {
-    if (!document.getElementById('dietitian-form').reportValidity()) return;
-    const area = document.getElementById('dietitian-print');
-    area.innerHTML = dietitianTableHtml(this.dietitianSheet());
-    window.addEventListener('afterprint', () => { area.innerHTML = ''; }, { once: true });
-    this.closeDialog('dietitian-dialog');
-    window.print();
   },
 
   importData() {
