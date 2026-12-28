@@ -437,7 +437,9 @@ function readShoppingChecked() {
 function setShoppingChecked(key, isChecked) {
   const items = readShoppingChecked();
   const item = lastShoppingList.items.find(entry => entry.key === key);
-  if (isChecked) items[key] = item ? Object.fromEntries(item.totals) : true;
+  // Zapisujemy całą kupioną ilość, więc do tego, co przed nami, dochodzi to, co już zużyte.
+  const used = lastShoppingList.used.get(key)?.totals;
+  if (isChecked) items[key] = item ? Object.fromEntries([...item.totals].map(([unit, quantity]) => [unit, quantity + (used?.get(unit) || 0)])) : true;
   else delete items[key];
   localStorage.setItem(isNextWeek() ? NEXT_SHOPPING_CHECKED_KEY : SHOPPING_CHECKED_KEY, JSON.stringify({ weekId: getPlannerWeekMetadata().id, items }));
 }
@@ -854,6 +856,9 @@ function renderWeekLabels() {
   setText('week-calories-label', next ? 'Kalorie w planie' : 'Kalorie ✓');
   setText('recipe-plan-label', next ? 'Dodaj do planu następnego tygodnia' : 'Dodaj do planu');
   document.getElementById('plan-output').classList.toggle('is-next-week', next);
+  // W następnym tygodniu nie ma znaczków, więc „przede mną” to po prostu cały tydzień.
+  const ahead = document.querySelector('#shopping-list-scope option[value="ahead"]');
+  ahead.disabled = ahead.hidden = next;
   const note = document.getElementById('week-note');
   note.hidden = !past && !next;
   note.textContent = past ? 'Miniony tydzień, tylko podgląd.' : next ? 'Planujesz następny tydzień.' : '';
@@ -882,22 +887,31 @@ function renderIngredientSuggestions() {
     }));
 }
 
-let lastShoppingList = { groups: [], items: [] };
+let lastShoppingList = { groups: [], items: [], used: new Map(), unmarked: 0 }; // used i unmarked: tylko w zakresie „To, co przede mną”
 
 function generateShoppingList(selectedByDay, portions = readPortions()) {
   const scope = document.getElementById('shopping-list-scope').value;
-  const selectedDays = scope === 'week' ? DAYS : [scope];
-  const { items } = buildShoppingItems(selectedByDay, selectedDays, portions);
-  const checked = readShoppingChecked();
-  lastShoppingList = { groups: groupShoppingItems(items), items };
+  const isAhead = scope === 'ahead';
+  const selectedDays = isAhead || scope === 'week' ? DAYS : [scope];
+  const { ahead, used } = isAhead ? splitMealsByMark(selectedByDay, { eaten: readMealEaten(), ...readDayChanges() }) : { ahead: selectedByDay, used: {} };
+  const { items } = buildShoppingItems(ahead, selectedDays, portions);
+  const today = getLocalDateKey(new Date());
+  lastShoppingList = {
+    groups: groupShoppingItems(items),
+    items,
+    used: new Map(buildShoppingItems(used, DAYS, portions).items.map(item => [item.key, item])),
+    unmarked: isAhead ? DAYS.filter(day => getLocalDateKey(getPlannerDayDate(day)) < today).reduce((sum, day) => sum + Object.keys(ahead[day] || {}).length, 0) : 0
+  };
+  const checked = readShoppingMarks();
   const shoppingList = document.getElementById('shopping-list');
   shoppingList.replaceChildren();
 
   if (!items.length) {
     const emptyItem = document.createElement('li');
     emptyItem.className = 'muted';
-    emptyItem.textContent = scope === 'week'
-      ? 'Wybierz przepisy w planie, aby wygenerować listę.'
+    emptyItem.textContent = isAhead && Object.values(selectedByDay).some(meals => Object.values(meals).some(Boolean))
+      ? 'Nic już nie trzeba kupować: każdy posiłek ma ✓ albo ✕.'
+      : isAhead || scope === 'week' ? 'Wybierz przepisy w planie, aby wygenerować listę.'
       : `Brak wybranych przepisów dla dnia: ${scope}.`;
     shoppingList.appendChild(emptyItem);
   } else {
@@ -925,69 +939,22 @@ function generateShoppingList(selectedByDay, portions = readPortions()) {
     });
   }
 
-  const printButton = document.getElementById('print-shopping-list-btn');
-  printButton.disabled = items.length === 0;
-  printButton.title = items.length ? 'Pokaż podgląd przed wydrukiem' : 'Brak przepisów do wydrukowania';
   renderShoppingSummary();
 }
 
+// Kupione ilości w pokazanym zakresie: bez tego, co już zużyte.
+function readShoppingMarks() {
+  return Object.fromEntries(Object.entries(readShoppingChecked()).map(([key, mark]) => [key, remainingBought(mark, lastShoppingList.used.get(key))]));
+}
+
 function renderShoppingSummary() {
-  const { items } = lastShoppingList;
-  const checked = readShoppingChecked();
+  const { items, unmarked } = lastShoppingList;
+  const checked = readShoppingMarks();
   const boughtCount = items.filter(item => isShoppingItemBought(item, checked[item.key])).length;
   const invalidAmountCount = items.reduce((total, item) => total + item.invalidAmountCount, 0);
   document.getElementById('shopping-list-summary').textContent = items.length
-    ? `Kupione: ${boughtCount} z ${items.length}.${invalidAmountCount ? ` Składniki bez poprawnej miary: ${invalidAmountCount}.` : ''}`
+    ? `Kupione: ${boughtCount} z ${items.length}.${invalidAmountCount ? ` Składniki bez poprawnej miary: ${invalidAmountCount}.` : ''}${unmarked ? ` Minione posiłki bez ✓ i ✕: ${unmarked}, dlatego są na liście.` : ''}`
     : '';
-}
-
-function getShoppingListText() {
-  const scopeSelect = document.getElementById('shopping-list-scope');
-  const range = scopeSelect.options[scopeSelect.selectedIndex].textContent;
-  const checked = readShoppingChecked();
-  const lines = [];
-  lastShoppingList.groups.forEach(group => {
-    lines.push('', group.category.toLocaleUpperCase('pl-PL'));
-    group.items.forEach(item => lines.push(`${isShoppingItemBought(item, checked[item.key]) ? '[x]' : '[ ]'} ${formatShoppingItem(item)}${describeBoughtAmount(item, checked[item.key])}`));
-  });
-
-  return [
-    'LISTA ZAKUPÓW',
-    `Zakres: ${range}`,
-    dietWeekName(getPlannerWeekMetadata().startDate),
-    ...lines
-  ].join('\n');
-}
-
-function printShoppingList() {
-  const text = document.getElementById('shopping-print-preview').value;
-  const printFrame = document.createElement('iframe');
-  printFrame.title = 'Wydruk listy zakupów';
-  printFrame.style.position = 'fixed';
-  printFrame.style.width = '1px';
-  printFrame.style.height = '1px';
-  printFrame.style.right = '0';
-  printFrame.style.bottom = '0';
-  printFrame.style.border = '0';
-  document.body.appendChild(printFrame);
-
-  const printDocument = printFrame.contentDocument;
-  printDocument.open();
-  printDocument.write('<!doctype html><html lang="pl"><head><meta charset="utf-8"><title>Lista zakupów</title></head><body></body></html>');
-  printDocument.close();
-
-  const style = printDocument.createElement('style');
-  style.textContent = '@page { margin: 18mm; } body { color: #111; font-family: Arial, sans-serif; } pre { margin: 0; white-space: pre-wrap; font: 12pt/1.5 Arial, sans-serif; }';
-  const content = printDocument.createElement('pre');
-  content.textContent = text;
-  printDocument.head.appendChild(style);
-  printDocument.body.appendChild(content);
-
-  const cleanup = () => printFrame.remove();
-  printFrame.contentWindow.addEventListener('afterprint', cleanup, { once: true });
-  printFrame.contentWindow.focus();
-  printFrame.contentWindow.print();
-  setTimeout(cleanup, 60000);
 }
 
 // readRecipes() zwraca świeżo sparsowaną kopię, więc nie trzeba jej dodatkowo klonować.
@@ -2178,7 +2145,6 @@ function setupForm() {
 
   const recipeDialog = document.getElementById('recipe-dialog');
   const shoppingListDialog = document.getElementById('shopping-list-dialog');
-  const shoppingPrintDialog = document.getElementById('shopping-print-dialog');
   const mealReplaceDialog = document.getElementById('meal-replace-dialog');
   const showRecipeTab = document.getElementById('show-recipe-tab');
   const showShoppingListTab = document.getElementById('show-shopping-list-tab');
@@ -2227,24 +2193,12 @@ function setupForm() {
   });
 
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && shoppingPrintDialog.open) {
-      event.preventDefault();
-      shoppingPrintDialog.close();
-    } else if (event.key === 'Escape' && document.querySelector('#recipe-preview-dialog[open], #pdf-scan-dialog[open], #meal-replace-dialog[open]')) {
+    if (event.key === 'Escape' && document.querySelector('#recipe-preview-dialog[open], #pdf-scan-dialog[open], #meal-replace-dialog[open]')) {
       // Okno nad centrum przepisów zamyka się samo (domyślna obsługa Escape).
     } else if (event.key === 'Escape' && (recipeDialog.open || shoppingListDialog.open)) {
       event.preventDefault();
       setDrawerOpen(null);
     }
-  });
-
-  shoppingPrintDialog.addEventListener('click', event => {
-    if (event.target === shoppingPrintDialog) shoppingPrintDialog.close();
-  });
-
-  shoppingPrintDialog.addEventListener('cancel', event => {
-    event.preventDefault();
-    shoppingPrintDialog.close();
   });
 
   recipeDialog.addEventListener('close', () => {
@@ -2298,21 +2252,6 @@ function setupForm() {
 
   document.getElementById('daily-recipe-day').addEventListener('change', () => {
     buildPlanAndShoppingList();
-  });
-
-  document.getElementById('print-shopping-list-btn').addEventListener('click', () => {
-    document.getElementById('shopping-print-preview').value = getShoppingListText();
-    document.getElementById('shopping-print-dialog').showModal();
-  });
-
-  document.getElementById('confirm-print-shopping-list-btn').addEventListener('click', () => {
-    printShoppingList();
-    shoppingPrintDialog.close();
-    setDrawerOpen(null);
-  });
-
-  document.getElementById('close-shopping-print-dialog').addEventListener('click', () => {
-    shoppingPrintDialog.close();
   });
 
   document.getElementById('close-meal-replace-dialog').addEventListener('click', () => {

@@ -1672,37 +1672,6 @@ button:hover {
   line-height: 1.45;
 }
 
-.shopping-list-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 14px;
-}
-
-.shopping-list-actions button {
-  width: auto;
-  min-width: 92px;
-  padding: 8px 14px;
-  font-size: 0.72rem;
-}
-
-.shopping-list-actions button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-  filter: grayscale(0.7);
-  box-shadow: none;
-}
-
-.shopping-print-preview {
-  width: 100%;
-  min-height: 240px;
-  max-height: 50vh;
-  resize: vertical;
-  white-space: pre-wrap;
-  font-family: Consolas, "Courier New", monospace;
-  font-size: 0.78rem;
-  line-height: 1.5;
-}
-
 .muted {
   color: var(--muted);
 }
@@ -2515,6 +2484,7 @@ button:hover {
           <div class="shopping-list-controls">
             <select id="shopping-list-scope" aria-label="Zakres listy zakupów">
               <option value="week">Cały tydzień</option>
+              <option value="ahead">To, co przede mną (bez ✓ i ✕)</option>
               <option value="Poniedziałek">Poniedziałek</option>
               <option value="Wtorek">Wtorek</option>
               <option value="Środa">Środa</option>
@@ -2528,23 +2498,9 @@ button:hover {
           <ul id="shopping-list" class="shopping-list">
             <li class="muted">Wybierz przepisy, aby wygenerować listę.</li>
           </ul>
-          <div class="shopping-list-actions">
-            <button type="button" id="print-shopping-list-btn" disabled>Drukuj</button>
-          </div>
         </div>
       </dialog>
       <button type="button" id="show-shopping-list-tab" class="show-recipe-tab show-shopping-list-tab">🛒 Lista zakupów</button>
-
-      <dialog id="shopping-print-dialog" class="water-dialog" aria-labelledby="shopping-print-title">
-        <div class="water-dialog-content">
-          <h3 id="shopping-print-title">Podgląd listy zakupów</h3>
-          <textarea id="shopping-print-preview" class="shopping-print-preview" aria-label="Edytowalny podgląd listy zakupów przed wydrukiem"></textarea>
-          <div class="water-dialog-actions">
-            <button type="button" id="confirm-print-shopping-list-btn">Drukuj</button>
-            <button type="button" id="close-shopping-print-dialog" class="water-cancel-btn">Zamknij</button>
-          </div>
-        </div>
-      </dialog>
 
       <dialog id="recipe-preview-dialog" class="water-dialog" aria-labelledby="recipe-preview-title">
         <div class="water-dialog-content">

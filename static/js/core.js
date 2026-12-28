@@ -303,6 +303,26 @@ function buildShoppingItems(selectedByDay, days, portions = {}) {
   return { items, ingredientEntries };
 }
 
+// Zakres „To, co przede mną”: ahead = posiłki bez znaczka, used = zjedzone (✓), których składniki są już zużyte.
+// Danie z ✕ albo zastąpione czymś spoza bazy nie jest ani tu, ani tu: jego składników nie trzeba kupować, a kupione zostały.
+function splitMealsByMark(selectedByDay, { eaten = {}, skipped = {}, extras = {} } = {}) {
+  const ahead = {};
+  const used = {};
+  Object.entries(selectedByDay || {}).forEach(([day, meals]) => Object.entries(meals || {}).forEach(([meal, recipe]) => {
+    if (!recipe || skipped[day]?.[meal] || isMealReplaced(extras[day], meal)) return;
+    const target = eaten[day]?.[meal] ? used : ahead;
+    target[day] = { ...target[day], [meal]: recipe };
+  }));
+  return { ahead, used };
+}
+
+// Ile z kupionej ilości jeszcze jest, po odjęciu zużytej. Gdy nic nie zostało, produkt znów jest do kupienia.
+function remainingBought(mark, used) {
+  if (!mark || mark === true || !used) return mark;
+  const rest = Object.entries(mark).map(([unit, quantity]) => [unit, Math.max(0, (Number(quantity) || 0) - (used.totals.get(unit) || 0))]);
+  return rest.length && rest.every(([, quantity]) => quantity < 0.01) ? undefined : Object.fromEntries(rest.filter(([, quantity]) => quantity >= 0.01));
+}
+
 // Zaznaczenie „kupione” pamięta ilość: { g: 200 }. Starsze zaznaczenia (true) jej nie mają.
 function isShoppingItemBought(item, mark) {
   if (!mark) return false;
