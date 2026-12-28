@@ -778,7 +778,10 @@ function renderWeekView() {
 
 function checkForWeekRollover() {
   const currentWeek = getCurrentWeekMetadata();
-  if (localStorage.getItem(ACTIVE_WEEK_KEY) === currentWeek.id) return;
+  if (localStorage.getItem(ACTIVE_WEEK_KEY) === currentWeek.id) {
+    if (summaryDate !== getLocalDateKey(new Date())) renderDayCalories(lastSelectedByDay); // minęła północ
+    return;
+  }
 
   weeklyPlanReady = false;
   plannerWeek = 'current';
@@ -1609,6 +1612,45 @@ function renderWeekSummary(selectedByDay, eaten, portions) {
   if (!isNextWeek()) setText('week-meals-label', `Posiłki ✓${notes.length ? ` (${notes.join(', ')})` : ''}`);
   setText('week-calories', isNextWeek() ? `${week.plannedCalories} kcal` : `${week.eatenCalories} z ${week.plannedCalories} kcal`);
   setText('week-average', week.averageCalories ? `${week.averageCalories} kcal` : '–');
+  renderDaySummary(selectedByDay, eaten, portions);
+}
+
+const getTodayName = () => DAYS[(new Date().getDay() + 6) % 7];
+let summaryDate = ''; // po północy trzeba przeliczyć na nowy dzień
+
+// Dzisiejszy dzień nad podsumowaniem tygodnia. Przy minionym i następnym tygodniu go nie ma.
+function renderDaySummary(selectedByDay, eaten, portions) {
+  const box = document.getElementById('day-summary');
+  summaryDate = getLocalDateKey(new Date());
+  box.hidden = isNextWeek() || Boolean(shownPastWeek());
+  if (box.hidden) return;
+  const day = getTodayName();
+  const { skipped, extras } = readDayChanges();
+  const one = data => ({ [day]: data[day] });
+  const meals = summarizeWeek(one(selectedByDay), one(eaten), one(portions), { skipped: one(skipped), extras: one(extras) });
+  const { planned, eaten: done } = summarizeDay(selectedByDay[day], eaten[day], portions[day], extras[day]);
+  const balance = done.calories - planned.calories;
+  const setText = (id, text) => { document.getElementById(id).textContent = text; };
+  const notes = [meals.addedMeals && `w tym dodatkowe: ${meals.addedMeals}`, meals.skippedMeals && `pominięte: ${meals.skippedMeals}`].filter(Boolean);
+  setText('day-summary-title', `Podsumowanie dnia: ${day.toLowerCase()}, ${getPlannerDayDate(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' })}`);
+  setText('day-meals-label', `Posiłki ✓${notes.length ? ` (${notes.join(', ')})` : ''}`);
+  setText('day-meals', `${meals.eatenMeals} z ${meals.plannedMeals}`);
+  setText('day-calories', `${done.calories} z ${planned.calories} kcal`);
+  const note = document.getElementById('day-calories-note');
+  note.textContent = !planned.calories ? 'brak planu na dziś'
+    : balance < 0 ? `zostało ${-balance} kcal`
+      : balance > 0 ? `o ${balance} kcal więcej, niż było w planie` : 'zgodnie z planem';
+  [note, document.getElementById('day-calories')].forEach(element => {
+    element.classList.toggle('is-good', planned.calories > 0 && balance === 0);
+    element.classList.toggle('is-watch', planned.calories > 0 && balance > 0);
+  });
+  const hasMacros = MACRO_FIELDS.some(field => planned[field] > 0);
+  document.getElementById('day-macros').replaceChildren(...(hasMacros ? MACRO_FIELDS.map(field => {
+    const item = document.createElement('span');
+    item.textContent = `${MACRO_LABELS[field]} ${done[field]} z ${planned[field]} g`;
+    return item;
+  }) : ['–']));
+  setText('day-macros-note', hasMacros && Object.values(extras[day] || {}).some(isExtraEaten) ? 'bez dań spoza bazy, mają tylko kalorie' : '');
 }
 
 function renderDayCalories(selectedByDay, portions = readPortions()) {
@@ -1635,7 +1677,7 @@ function renderDayCalories(selectedByDay, portions = readPortions()) {
 
     // Pomarańczowy komunikat, gdy odhaczone i dodatkowe jedzenie ma więcej kalorii niż plan dnia.
     const over = document.querySelector(`.day-over[data-day="${day}"]`);
-    over.hidden = !isOver;
+    over.hidden = !isOver || day === getTodayName(); // dzisiaj mówi o tym podsumowanie dnia
     over.textContent = over.hidden ? '' : `O ${balance} kcal więcej, niż było w planie na ten dzień.`;
 
     const macrosOutput = document.querySelector(`.day-macros[data-day="${day}"]`);
