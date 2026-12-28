@@ -1,5 +1,5 @@
 // Zapis plików (kopie, Excel, przepisy): w wybranym folderze albo, gdy przeglądarka tego nie umie, w Pobranych.
-// Folder wybiera się raz na stronie głównej. Przeglądarka daje dostęp tylko do niego i może prosić o potwierdzenie.
+// Folder wybiera się raz w Ustawieniach. Przeglądarka daje dostęp tylko do niego i może prosić o potwierdzenie.
 
 // Pliki zapisuje się tylko na komputerze. iPad przedstawia się jako Mac, ale ma ekran dotykowy.
 const isPhoneOrTablet = ({ userAgent, maxTouchPoints }) => /iPhone|iPad|iPod|Android/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1);
@@ -84,7 +84,7 @@ async function saveFile(blob, name) {
   }
 }
 
-// ---------- Ustawienie na stronie głównej ----------
+// ---------- Strona „Ustawienia” ----------
 
 function renderSaveFolder() {
   document.getElementById('folder-info').textContent = !canChooseFolder

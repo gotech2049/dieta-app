@@ -1,4 +1,4 @@
-// Jedna kopia danych wszystkich aplikacji (strona główna).
+// Jedna kopia danych wszystkich aplikacji (strona „Ustawienia”) i przypomnienie na stronie głównej.
 
 const FULL_BACKUP_FORMAT = 'dieta-kopia-calosci';
 const FULL_BACKUP_VERSION = 1;
@@ -156,11 +156,15 @@ function showBackupMessage(text, isError = false) {
 
 function renderBackupStatus() {
   const { text, due } = describeLastBackup(localStorage.getItem(LAST_BACKUP_KEY));
-  const element = document.getElementById('backup-status');
-  element.textContent = text;
-  element.classList.toggle('is-due', due);
-  // Pasek u góry strony: tylko gdy jest co kopiować. Na telefonie i iPadzie ukrywa go files.js.
-  document.getElementById('backup-reminder').hidden = !due || !Object.keys(readAllData(localStorage)).length;
+  const status = document.getElementById('backup-status');
+  if (status) {
+    status.textContent = text;
+    status.classList.toggle('is-due', due);
+  }
+  // Pasek na stronie głównej: tylko gdy jest co kopiować. Na telefonie i iPadzie ukrywa go files.js.
+  const reminder = document.getElementById('backup-reminder');
+  if (!reminder) return;
+  reminder.hidden = !due || !Object.keys(readAllData(localStorage)).length;
   document.getElementById('backup-reminder-text').textContent = due ? `Zrób kopię danych na tym komputerze. ${text.replace(' Czas na nową.', '')}` : '';
 }
 
@@ -226,11 +230,8 @@ async function restoreEverything(file) {
 
 window.addEventListener('DOMContentLoaded', () => {
   const input = document.getElementById('restore-all-input');
+  if (!input) return; // strona główna
   document.getElementById('backup-all-btn').addEventListener('click', backupEverything);
-  document.getElementById('backup-reminder-btn').addEventListener('click', async () => {
-    await backupEverything();
-    document.getElementById('backup-message').scrollIntoView({ block: 'center' }); // tam jest nazwa pliku
-  });
   document.getElementById('restore-all-btn').addEventListener('click', () => input.click());
   input.addEventListener('change', async () => {
     await restoreEverything(input.files[0]);
@@ -241,5 +242,5 @@ window.addEventListener('DOMContentLoaded', () => {
 // Działa też po powrocie strzałką „wstecz”.
 window.addEventListener('pageshow', () => {
   renderBackupStatus();
-  if (!isPhoneOrTablet(navigator)) syncCheck = modulesToSync();
+  if (document.getElementById('backup-all-btn') && !isPhoneOrTablet(navigator)) syncCheck = modulesToSync();
 });

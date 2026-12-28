@@ -1,7 +1,8 @@
 // Service worker: najpierw sieć (świeże przepisy i kod), a bez połączenia - kopia z pamięci podręcznej.
-const CACHE_NAME = 'planner-v30';
+const CACHE_NAME = 'planner-v31';
 const APP_SHELL = [
   'index.html',
+  'app-settings.html',
   'app-recipes.html',
   'app-measurements.html',
   'app-trainings.html',
@@ -30,7 +31,12 @@ const APP_SHELL = [
   // Bez data/recipes-index.js - nie ma go w repozytorium (same dane), a brak pliku przerwałby instalację.
   // Trafia do pamięci podręcznej przy pierwszym wczytaniu (obsługa fetch niżej).
   'static/icon.svg',
-  'static/icon-180.png'
+  'static/icon-180.png',
+  'static/icon-recipes.svg',
+  'static/icon-trainings.svg',
+  'static/icon-measurements.svg',
+  'static/icon-dietitian.svg',
+  'static/icon-settings.svg'
 ];
 
 self.addEventListener('install', event => {

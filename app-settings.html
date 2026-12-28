@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Dieta" />
+    <link rel="apple-touch-icon" href="static/icon-180.png" />
+    <meta name="theme-color" content="#090d18" />
+    <title>Dieta - Ustawienia</title>
+    <link rel="stylesheet" href="static/measurements.css" />
+  </head>
+  <body class="settings-page">
+    <div class="container">
+      <header>
+        <div>
+          <a href="index.html" class="home-link">← <img src="static/icon.svg" alt="" width="20" height="20" style="vertical-align: -5px; border-radius: 5px;" /> Dieta</a>
+          <h1><img class="title-icon" src="static/icon-settings.svg" alt="" width="34" height="34" />Ustawienia</h1>
+        </div>
+      </header>
+
+      <section class="section" data-saves-file>
+        <div class="settings-row">
+          <div>
+            <h2>Kopia danych</h2>
+            <p>Jeden plik z przepisami, planem i pomiarami. Trzymaj go też poza tym komputerem, np. na pendrivie.</p>
+            <p id="backup-status"></p>
+          </div>
+          <div class="settings-actions">
+            <button type="button" id="backup-all-btn" class="primary">Zrób kopię wszystkiego</button>
+            <button type="button" id="restore-all-btn" class="secondary">Wczytaj kopię</button>
+            <input type="file" id="restore-all-input" accept=".json" hidden />
+          </div>
+        </div>
+        <p id="backup-message" aria-live="polite"></p>
+      </section>
+
+      <section class="section" data-saves-file>
+        <div class="settings-row">
+          <div>
+            <h2>Folder na pliki</h2>
+            <p id="folder-info"></p>
+          </div>
+          <div class="settings-actions">
+            <button type="button" id="folder-choose" class="secondary" hidden>Wybierz folder</button>
+            <button type="button" id="folder-forget" class="secondary" hidden>Wróć do Pobranych</button>
+          </div>
+        </div>
+        <p id="folder-message" aria-live="polite"></p>
+      </section>
+
+      <section class="section">
+        <div class="settings-row">
+          <div>
+            <h2 id="synchronizacja">Synchronizacja</h2>
+            <p id="sync-info"></p>
+          </div>
+          <div id="sync-connected" class="settings-actions" hidden>
+            <button type="button" id="sync-disconnect" class="secondary">Odłącz to urządzenie</button>
+          </div>
+        </div>
+        <form id="sync-form" class="sync-form" autocomplete="off" hidden>
+          <label>Prywatne repozytorium <input name="repo" placeholder="login/dieta-dane" autocapitalize="none" spellcheck="false" required /></label>
+          <label>Klucz dostępu <input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required /></label>
+          <button type="submit" class="primary">Połącz</button>
+        </form>
+        <p id="sync-message" aria-live="polite"></p>
+      </section>
+
+      <p id="privacy-note" class="field-hint">Dane zostają w tej przeglądarce i nigdzie nie są wysyłane.</p>
+    </div>
+
+    <script src="static/js/files.js"></script>
+    <script src="static/js/backup.js"></script>
+    <script src="static/js/sync.js"></script>
+  </body>
+</html>

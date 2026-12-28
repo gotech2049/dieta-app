@@ -68,6 +68,13 @@ h1 {
   text-transform: uppercase;
 }
 
+.brand-icon {
+  margin-right: 12px;
+  border: 1px solid rgba(123, 223, 242, 0.35);
+  border-radius: 10px;
+  vertical-align: middle;
+}
+
 h1::after {
   content: "";
   display: block;
@@ -83,8 +90,7 @@ h1::after {
   gap: 20px;
 }
 
-.app-card,
-.backup {
+.app-card {
   border: 1.5px solid rgba(142, 203, 255, 0.22);
   border-left: 2px solid rgba(82, 229, 209, 0.7);
   border-radius: 26px;
@@ -116,12 +122,16 @@ button:focus-visible {
 }
 
 .app-icon {
-  margin-bottom: 10px;
-  font-size: 2.2rem;
+  margin-bottom: 14px;
 }
 
-.app-title,
-.backup h2 {
+.app-icon img {
+  display: block;
+  border: 1px solid rgba(123, 223, 242, 0.35);
+  border-radius: 14px;
+}
+
+.app-title {
   margin-bottom: 8px;
   font-size: 1rem;
   font-weight: 500;
@@ -187,58 +197,36 @@ button:focus-visible {
   filter: brightness(1.05);
 }
 
-.backup {
-  margin-top: 20px;
-  padding: 22px 24px;
-  color: var(--muted);
-  font-size: 0.84rem;
-  line-height: 1.6;
-}
-
-.backup h2 {
-  color: var(--text);
-}
-
-.backup-row {
-  display: flex;
-  flex-wrap: wrap;
+.app-card.is-wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
 }
 
-.backup-row > div:first-child {
-  flex: 1 1 320px;
+.app-card.is-wide > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 18px;
+  align-items: center;
 }
 
-.backup-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+.app-card.is-wide .app-icon {
+  grid-row: 1 / 3;
+  margin: 0;
 }
 
-.backup-secondary {
-  border-color: rgba(255, 110, 219, 0.55);
-  background: linear-gradient(135deg, rgba(9, 13, 24, 0.95), rgba(24, 12, 32, 0.95));
-  color: #ffd9f4;
-  box-shadow: 0 0 12px rgba(255, 110, 219, 0.2);
+.app-card.is-wide .app-title {
+  align-self: end;
+  margin-bottom: 4px;
 }
 
-#backup-status {
-  color: #89f0ca;
+.app-card.is-wide .app-description {
+  align-self: start;
+  margin: 0;
 }
 
-#backup-status.is-due {
-  color: #ffd28a;
-}
-
-#backup-message:not(:empty) {
-  margin-top: 12px;
-  overflow-wrap: anywhere;
-}
-
-#backup-message.is-error {
-  color: #ff9d9d;
+.backup-reminder .app-button {
+  text-decoration: none;
 }
 
 .footer {
@@ -274,8 +262,7 @@ button:focus-visible {
     gap: 12px;
   }
 
-  .app-card,
-  .backup {
+  .app-card {
     padding: 18px;
     border-radius: 18px;
   }
@@ -312,11 +299,6 @@ button:focus-visible {
   .app-card .app-button {
     display: none;
   }
-
-  .backup-actions,
-  .backup-actions .app-button {
-    width: 100%;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -344,57 +326,23 @@ button:focus-visible {
 [hidden] {
   display: none !important;
 }
-
-.sync-form {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  gap: 12px;
-  align-items: end;
-  margin-top: 14px;
-}
-
-.sync-form input {
-  display: block;
-  width: 100%;
-  margin-top: 4px;
-  padding: 10px 12px;
-  border: 1px solid rgba(142, 203, 255, 0.3);
-  border-radius: 10px;
-  background: rgba(10, 15, 25, 0.96);
-  color: var(--text);
-  font: inherit;
-}
-
-#sync-message:not(:empty) {
-  margin-top: 12px;
-}
-
-#sync-message.is-error {
-  color: #ff9d9d;
-}
-
-@media (max-width: 700px) {
-  .sync-form {
-    grid-template-columns: 1fr;
-  }
-}
     </style>
   </head>
   <body>
     <div class="container">
       <header>
-        <h1>🍽️ Dieta</h1>
+        <h1><img class="brand-icon" src="static/icon.svg" alt="" width="40" height="40" />Dieta</h1>
       </header>
 
       <div id="backup-reminder" class="backup-reminder" data-saves-file hidden>
         <span id="backup-reminder-text"></span>
-        <button type="button" id="backup-reminder-btn" class="app-button">Zrób kopię</button>
+        <a href="app-settings.html" class="app-button">Zrób kopię</a>
       </div>
 
       <div class="apps">
         <a href="app-recipes.html" class="app-card">
           <div>
-            <div class="app-icon">🍽️</div>
+            <div class="app-icon"><img src="static/icon-recipes.svg" alt="" width="56" height="56" /></div>
             <div class="app-title">Przepisy i plan</div>
             <div class="app-description">Baza przepisów, plan posiłków na tydzień i lista zakupów</div>
             <ul class="app-features">
@@ -410,7 +358,7 @@ button:focus-visible {
 
         <a href="app-trainings.html" class="app-card">
           <div>
-            <div class="app-icon">🏃</div>
+            <div class="app-icon"><img src="static/icon-trainings.svg" alt="" width="56" height="56" /></div>
             <div class="app-title">Treningi i aktywność</div>
             <div class="app-description">Zobacz, ile i jak regularnie ćwiczysz</div>
             <ul class="app-features">
@@ -425,7 +373,7 @@ button:focus-visible {
 
         <a href="app-measurements.html" class="app-card">
           <div>
-            <div class="app-icon">📊</div>
+            <div class="app-icon"><img src="static/icon-measurements.svg" alt="" width="56" height="56" /></div>
             <div class="app-title">Pomiary i postępy</div>
             <div class="app-description">Sprawdzaj, jak zmienia się waga i sylwetka</div>
             <p id="measure-reminder-tile" class="app-reminder" hidden></p>
@@ -440,7 +388,7 @@ button:focus-visible {
 
         <a href="app-dietitian.html" class="app-card">
           <div>
-            <div class="app-icon">📨</div>
+            <div class="app-icon"><img src="static/icon-dietitian.svg" alt="" width="56" height="56" /></div>
             <div class="app-title">Dla dietetyka</div>
             <div class="app-description">Przygotuj i wyślij tabelę z pomiarami</div>
             <p id="send-reminder-tile" class="app-reminder" hidden></p>
@@ -452,59 +400,19 @@ button:focus-visible {
           </div>
           <span class="app-button">Otwórz →</span>
         </a>
+
+        <a href="app-settings.html" class="app-card is-wide">
+          <div>
+            <div class="app-icon"><img src="static/icon-settings.svg" alt="" width="56" height="56" /></div>
+            <div class="app-title">Ustawienia</div>
+            <div class="app-description">Kopia danych, folder na pliki i synchronizacja urządzeń</div>
+          </div>
+          <span class="app-button">Otwórz →</span>
+        </a>
       </div>
 
-      <section class="backup" data-saves-file>
-        <div class="backup-row">
-          <div>
-            <h2>Kopia danych</h2>
-            <p>Jeden plik z przepisami, planem i pomiarami. Trzymaj go też poza tym komputerem, np. na pendrivie.</p>
-            <p id="backup-status"></p>
-          </div>
-          <div class="backup-actions">
-            <button type="button" id="backup-all-btn" class="app-button">Zrób kopię wszystkiego</button>
-            <button type="button" id="restore-all-btn" class="app-button backup-secondary">Wczytaj kopię</button>
-            <input type="file" id="restore-all-input" accept=".json" hidden />
-          </div>
-        </div>
-        <p id="backup-message" aria-live="polite"></p>
-      </section>
-
-      <section class="backup" data-saves-file>
-        <div class="backup-row">
-          <div>
-            <h2>Folder na pliki</h2>
-            <p id="folder-info"></p>
-          </div>
-          <div class="backup-actions">
-            <button type="button" id="folder-choose" class="app-button backup-secondary" hidden>Wybierz folder</button>
-            <button type="button" id="folder-forget" class="app-button backup-secondary" hidden>Wróć do Pobranych</button>
-          </div>
-        </div>
-        <p id="folder-message" aria-live="polite"></p>
-      </section>
-
-      <section class="backup">
-        <div class="backup-row">
-          <div>
-            <h2 id="synchronizacja">Synchronizacja</h2>
-            <p id="sync-info"></p>
-          </div>
-          <div id="sync-connected" class="backup-actions" hidden>
-            <button type="button" id="sync-disconnect" class="app-button backup-secondary">Odłącz to urządzenie</button>
-          </div>
-        </div>
-        <form id="sync-form" class="sync-form" autocomplete="off" hidden>
-          <label>Prywatne repozytorium <input name="repo" placeholder="login/dieta-dane" autocapitalize="none" spellcheck="false" required /></label>
-          <label>Klucz dostępu <input name="token" type="password" placeholder="github_pat_…" autocomplete="off" required /></label>
-          <button type="submit" class="app-button">Połącz</button>
-        </form>
-        <p id="sync-message" aria-live="polite"></p>
-      </section>
-
       <div class="footer">
-        <p id="privacy-note">Dane zostają w tej przeglądarce i nigdzie nie są wysyłane.</p>
-        <p>📁 <a href="app-recipes.html">Przepisy</a> • <a href="app-trainings.html">Treningi</a> • <a href="app-measurements.html">Pomiary</a> • <a href="app-dietitian.html">Dla dietetyka</a></p>
+        <p>📁 <a href="app-recipes.html">Przepisy</a> • <a href="app-trainings.html">Treningi</a> • <a href="app-measurements.html">Pomiary</a> • <a href="app-dietitian.html">Dla dietetyka</a> • <a href="app-settings.html">Ustawienia</a></p>
       </div>
     </div>
     <script src="static/js/files.js"></script>

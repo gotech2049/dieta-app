@@ -16,9 +16,9 @@
     <div class="container">
       <header>
         <div>
-          <a href="index.html" class="home-link">← Dieta</a>
-          <h1>🏃 Treningi i aktywność</h1>
-          <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="index.html#synchronizacja">Połącz</a></span>
+          <a href="index.html" class="home-link">← <img src="static/icon.svg" alt="" width="20" height="20" style="vertical-align: -5px; border-radius: 5px;" /> Dieta</a>
+          <h1><img class="title-icon" src="static/icon-trainings.svg" alt="" width="34" height="34" />Treningi i aktywność</h1>
+          <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="app-settings.html#synchronizacja">Połącz</a></span>
         </div>
         <div class="header-actions">
           <button class="primary" data-click="app.showTrainingDialog()">+ Dodaj trening</button>
@@ -26,6 +26,8 @@
       </header>
 
       <div id="message" class="message info hidden"></div>
+
+      <p id="activity-alert" class="week-status activity-alert" role="status" hidden></p>
 
       <p id="strava-empty" class="week-status" hidden></p>
 
@@ -54,7 +56,7 @@
 
       <div class="section">
         <h2>Dodane ręcznie</h2>
-        <p id="training-hint" class="field-hint">Dla treningów, których nie ma w Stravie. Liczą się osobno i trafiają do raportu dla dietetyka (oprócz spacerów).</p>
+        <p id="training-hint" class="field-hint">Dla treningów, których nie ma w Stravie. Podaj datę, typ, czas i krótki opis. Liczą się osobno i trafiają do raportu dla dietetyka (oprócz spacerów).</p>
         <div id="training-metrics" class="metrics-row"></div>
         <div id="training-list" class="measurement-list"></div>
       </div>
@@ -66,12 +68,14 @@
         <h3 id="training-dialog-title">Dodaj trening</h3>
         <form id="training-form" data-submit="app.saveTraining(event)">
           <div class="input-group">
-            <label>Data</label>
+            <p class="field-hint">Pola z * są wymagane. Z czasu liczy się dzienne 30 minut ruchu.</p>
+            <label for="training-date">Data *</label>
             <input id="training-date" type="date" required />
           </div>
           <div class="input-group">
-            <label>Typ treningu</label>
-            <select id="training-type">
+            <label for="training-type">Typ treningu *</label>
+            <select id="training-type" required>
+              <option value="">wybierz</option>
               <option value="cardio">Cardio</option>
               <option value="strength">Siłowy</option>
               <option value="interval">Interwałowy</option>
@@ -82,12 +86,17 @@
             </select>
           </div>
           <div class="input-group">
-            <label>Opis / Ilość minut</label>
-            <input id="training-description" placeholder="np. Bieganie 30 min" required />
+            <label for="training-minutes">Czas w minutach *</label>
+            <input id="training-minutes" type="number" inputmode="numeric" min="1" max="600" step="1" placeholder="np. 30" required />
           </div>
           <div class="input-group">
-            <label>Intensywność</label>
+            <label for="training-description">Opis *</label>
+            <input id="training-description" maxlength="200" placeholder="np. Bieganie w parku" pattern=".*\S.*" title="Napisz krótko, co to był za trening" required />
+          </div>
+          <div class="input-group">
+            <label for="training-intensity">Intensywność (nieobowiązkowo)</label>
             <select id="training-intensity">
+              <option value="">nie podano</option>
               <option value="low">Niska</option>
               <option value="medium">Średnia</option>
               <option value="high">Wysoka</option>

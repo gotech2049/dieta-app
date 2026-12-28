@@ -1,5 +1,34 @@
 // Treningi: wpisy dodane ręcznie. Podgląd ze Stravy jest w strava.js, a zapis danych w measurements-data.js.
 
+const DAILY_MINUTES = 30;
+
+// Starsze wpisy nie mają osobnego pola z czasem, więc czytamy go z opisu: „Bieganie 30 min”, „1 godz. 15 min”, „1,5 h” albo sama liczba. 0 = nie podano.
+function minutesFromText(text) {
+  const number = match => match ? Number(match[1].replace(',', '.')) : 0;
+  const minutes = number(/(\d+(?:[.,]\d+)?)\s*min/i.exec(text)) + 60 * number(/(\d+(?:[.,]\d+)?)\s*(?:godz|h(?![a-ząćęłńóśźż]))/i.exec(text));
+  return Math.min(1440, Math.round(minutes || number(/^\s*(\d+)\s*$/.exec(text))));
+}
+
+const trainingMinutes = item => item.minutes || minutesFromText(item.description);
+
+// Alert, gdy dzisiaj jest mniej niż 30 minut ruchu, razem ze spacerami. Pusty tekst = wystarczy albo nie ma skąd wiedzieć.
+// copy: kopia ze Stravy albo null. Automat pobiera ją dwa razy dziennie, więc alert mówi, z kiedy są dane.
+function activityAlert({ trainings, copy, today = dayKey(new Date()) }) {
+  if (!copy && !trainings.length) return '';
+  const manual = trainings.filter(item => item.date === today).map(trainingMinutes);
+  const synced = copy ? mergeStravaDuplicates(copy.activities).filter(item => item.date === today) : [];
+  const minutes = Math.round(sumOf(synced, 'seconds') / 60) + manual.reduce((sum, value) => sum + value, 0);
+  if (minutes >= DAILY_MINUTES) return '';
+  const fetched = copy && new Date(copy.fetchedAt);
+  return [
+    `Dziś masz ${minutes} z ${DAILY_MINUTES} minut ruchu. Brakuje ${DAILY_MINUTES - minutes} min, wystarczy na przykład spacer.`,
+    manual.includes(0) ? 'Dzisiejszy wpis ręczny nie ma podanego czasu. Kliknij przy nim „popraw” i wpisz minuty.' : '',
+    !copy ? '' : dayKey(fetched) === today
+      ? `Dane ze Stravy są z godz. ${fetched.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}, późniejszy ruch doliczy się po następnym pobraniu.`
+      : 'Dzisiejszych danych ze Stravy jeszcze nie ma, pobierają się po południu i przed północą.'
+  ].filter(Boolean).join(' ');
+}
+
 let app = {
   ...sharedActions,
 
@@ -20,6 +49,13 @@ let app = {
 
   render() {
     this.renderTrainings();
+    this.renderActivityAlert();
+  },
+
+  renderActivityAlert() {
+    const alert = document.getElementById('activity-alert');
+    alert.textContent = activityAlert({ trainings: this.trainings, copy: strava.read() });
+    alert.hidden = !alert.textContent;
   },
 
   // Liczba treningów w tym i poprzednim tygodniu oraz średnia z czterech tygodni.
@@ -58,13 +94,15 @@ let app = {
 
     list.innerHTML = sorted.map(t => this.renderEntry(t.id, 'Training', `
       <div class="measurement-date">${this.formatDate(t.date)}</div>
-      <div class="measurement-value">${typeIcons[t.type] || '•'} ${this.escapeHtml(t.description)}</div>
+      <div class="measurement-value">${typeIcons[t.type] || '•'} ${this.escapeHtml(t.description)}${t.minutes ? ` · ${t.minutes} min` : ''}</div>
       ${INTENSITY_LABELS[t.intensity] ? `<div class="measurement-meta">intensywność ${INTENSITY_LABELS[t.intensity]}</div>` : ''}
     `)).join('');
   },
 
   showTrainingDialog(id) {
-    this.openEntryDialog('training', this.trainings.find(t => t.id === id), ['Dodaj trening', 'Popraw trening']);
+    const training = this.trainings.find(t => t.id === id);
+    this.openEntryDialog('training', training, ['Dodaj trening', 'Popraw trening']);
+    if (training) document.getElementById('training-minutes').value = trainingMinutes(training) || '';
   },
 
   saveTraining(event) {
@@ -74,7 +112,8 @@ let app = {
       id: this.newId('t'),
       date: document.getElementById('training-date').value,
       type: document.getElementById('training-type').value,
-      description: document.getElementById('training-description').value,
+      minutes: Number(document.getElementById('training-minutes').value),
+      description: document.getElementById('training-description').value.trim(),
       intensity: document.getElementById('training-intensity').value
     };
 

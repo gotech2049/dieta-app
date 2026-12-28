@@ -378,7 +378,7 @@ async function githubRequest(config, path, { method = 'GET', body, accept = 'app
   } finally {
     clearTimeout(timer);
   }
-  if (response.status === 401) throw new SyncError('Klucz dostępu wygasł lub został unieważniony. Połącz się ponownie na stronie głównej.', { stop: true });
+  if (response.status === 401) throw new SyncError('Klucz dostępu wygasł lub został unieważniony. Połącz się ponownie w Ustawieniach.', { stop: true });
   if (response.status === 403 || response.status === 429) {
     if (response.status === 429 || response.headers.get('x-ratelimit-remaining') === '0') throw new SyncError('GitHub prosi o przerwę. Spróbuję ponownie za chwilę.');
     throw new SyncError('Klucz nie ma prawa zapisu. Nadaj mu uprawnienie Contents: Read and write.', { stop: true });
@@ -679,7 +679,7 @@ function setupSync(profile = syncProfile) {
   attempt();
 }
 
-// ---------- Ustawienia na stronie głównej ----------
+// ---------- Strona „Ustawienia” ----------
 
 // Czy na GitHubie są zmiany, których to urządzenie jeszcze nie pobrało. Tylko sprawdza, niczego nie zmienia.
 // Zwraca nazwy modułów do otwarcia albo null, gdy nie udało się sprawdzić.

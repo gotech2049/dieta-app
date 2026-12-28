@@ -146,6 +146,99 @@ h1 {
   z-index: 1;
 }
 
+/* Strona „Ustawienia” */
+.settings-page [hidden] {
+  display: none !important;
+}
+
+.settings-page .section p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.6;
+}
+
+.settings-page .section h2 {
+  margin: 0 0 8px;
+}
+
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-row > div:first-child {
+  flex: 1 1 320px;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.settings-page button {
+  padding: 11px 16px;
+  font-size: 0.8rem;
+}
+
+.settings-page .section #backup-status,
+.settings-page .section #folder-message {
+  color: #89f0ca;
+}
+
+.settings-page .section #backup-status.is-due {
+  color: #ffd28a;
+}
+
+.settings-page .section :is(#backup-message, #sync-message, #folder-message):not(:empty) {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+}
+
+.settings-page .section :is(#backup-message, #sync-message).is-error {
+  color: #ff9d9d;
+}
+
+.sync-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  align-items: end;
+  margin-top: 14px;
+}
+
+.sync-form input {
+  margin-top: 4px;
+}
+
+@media (max-width: 700px) {
+  .sync-form {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-actions,
+  .settings-actions button {
+    width: 100%;
+  }
+}
+
+/* Alert w Treningach */
+.activity-alert {
+  margin-bottom: 18px;
+  font-size: 0.86rem;
+}
+
+.title-icon {
+  margin-right: 10px;
+  border: 1px solid rgba(123, 223, 242, 0.35);
+  border-radius: 9px;
+  vertical-align: -9px;
+}
+
 h1::after {
   content: "";
   display: block;

@@ -178,13 +178,14 @@ const strava = {
 
   render() {
     if (!document.getElementById('strava-section')) return app.renderCalories(); // zakładka „Kalorie” w Pomiarach
+    app.renderActivityAlert(); // trainings.js
     const data = this.read();
     document.getElementById('strava-section').hidden = !data;
     const empty = document.getElementById('strava-empty');
     empty.hidden = Boolean(data);
     empty.textContent = readSyncConfig()
       ? 'Nie ma treningów ze Stravy z ostatnich dni. Sprawdź na GitHubie, w repozytorium z danymi, zakładkę Actions → Strava.'
-      : 'Treningi ze Stravy zobaczysz po połączeniu tego urządzenia z GitHubem na stronie głównej.';
+      : 'Treningi ze Stravy zobaczysz po połączeniu tego urządzenia z GitHubem w Ustawieniach.';
     if (!data) return;
     const trainings = mergeStravaDuplicates(data.activities);
     const status = document.getElementById('strava-status');
