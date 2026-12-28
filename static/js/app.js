@@ -859,7 +859,7 @@ function renderWeekLabels() {
   const week = getPlannerWeekMetadata();
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
   const past = shownPastWeek();
-  setText('weekly-plan-period', dietWeekName((past || week).startDate));
+  ['weekly-plan-period', 'week-summary-name'].forEach(id => setText(id, dietWeekName((past || week).startDate)));
   setText('shopping-list-title', `Lista zakupów · ${weekDates(week.startDate)}`);
   setText('week-summary-title', next ? 'Podsumowanie następnego tygodnia' : 'Podsumowanie tygodnia');
   setText('week-meals-label', next ? 'Posiłki w planie' : 'Posiłki ✓');
@@ -1402,8 +1402,8 @@ function extraRow(tag, day, id, extra) {
     <div class="meal-mini-actions">
       <select class="meal-portion-select" data-extra="portion" title="Liczba porcji" aria-label="Porcje: ${name} (${day})">${portionOptionsHtml(normalizePortion(extra.portion ?? 1))}</select>
       <label class="meal-eaten-toggle" title="Odhacz posiłek"><input type="checkbox" data-extra="eaten" aria-label="Odhacz: ${name} (${day})" ${isExtraEaten(extra) ? 'checked' : ''} /></label>
-      <button type="button" class="extra-btn" data-extra="edit" aria-label="Zmień: ${name} (${day})">Zmień</button>
-      <button type="button" class="extra-btn" data-extra="remove" aria-label="Usuń: ${name} (${day})">Usuń</button>
+      <button type="button" class="extra-remove-btn" data-extra="remove" title="Usuń" aria-label="Usuń: ${name} (${day})">✕</button>
+      <button type="button" class="extra-edit-btn" data-extra="edit" title="Zmień" aria-label="Zmień: ${name} (${day})">⇄</button>
     </div>`;
   const on = (action, type, handler) => {
     const element = row.querySelector(`[data-extra="${action}"]`);
@@ -1448,7 +1448,7 @@ function renderDayExtras() {
     if (planned) {
       const note = document.createElement('p');
       note.className = 'extra-hint';
-      note.textContent = `Zamiast: ${planned}. „Usuń” przywraca to danie.`;
+      note.textContent = `Zamiast: ${planned}. ✕ przywraca to danie.`;
       box.append(note);
     }
     entry.classList.remove('is-skipped');
@@ -1656,7 +1656,6 @@ function renderDayCalories(selectedByDay, portions = readPortions()) {
     const isPast = getLocalDateKey(getPlannerDayDate(day)) < getLocalDateKey(new Date());
     output.classList.toggle('is-watch', isOver || (!isNextWeek() && isPast && balance < 0));
     output.classList.toggle('is-good', !isNextWeek() && totalCalories > 0 && balance === 0);
-    output.closest('.day-box').classList.toggle('is-over', isOver);
 
     // Pomarańczowy komunikat, gdy odhaczone i dodatkowe jedzenie ma więcej kalorii niż plan dnia.
     const over = document.querySelector(`.day-over[data-day="${day}"]`);
@@ -1670,6 +1669,30 @@ function renderDayCalories(selectedByDay, portions = readPortions()) {
       macrosOutput.textContent = showMacros ? `Makro (plan): ${formatMacros(planned)}` : '';
       macrosOutput.title = showMacros ? `Odhaczone ✓: ${formatMacros(eatenTotals)}` : '';
     }
+  });
+}
+
+// Gdy dzień przekracza plan, pomarańczową ramkę dostaje tylko to, co podbiło kalorie:
+// jedzenie spoza bazy, które ma więcej kcal niż danie z planu, i zjedzone pozycje dodatkowe.
+function markMealsOverPlan(selectedByDay, portions) {
+  const eaten = readMealEaten();
+  const { extras } = readDayChanges();
+  const mark = (element, isOver) => element.classList.toggle('is-over-plan', isOver);
+  DAYS.forEach(day => {
+    const totals = summarizeDay(selectedByDay[day], eaten[day], portions[day], extras[day]);
+    const isOver = !isNextWeek() && totals.planned.calories > 0 && totals.eaten.calories > totals.planned.calories;
+    document.querySelectorAll(`.meal-extras[data-day="${day}"]`).forEach(box => {
+      const { meal } = box.dataset;
+      const recipe = selectedByDay[day]?.[meal];
+      const planned = recipe ? recipeNutrition(recipe, normalizePortion(portions[day]?.[meal])).calories : 0;
+      mark(box.closest('.meal-entry'), isOver && sumExtras(mealExtras(extras[day], meal)).calories > Math.round(planned));
+    });
+    const list = document.querySelector(`.day-extras-list[data-day="${day}"]`);
+    if (!list) return;
+    const added = Object.values(extras[day] || {}).filter(extra => !extra.meal);
+    const raises = added.map(extra => isOver && isExtraEaten(extra) && extraCalories(extra) > 0);
+    [...list.children].forEach((row, index) => mark(row, raises[index]));
+    mark(list.closest('.extras-box'), raises.some(Boolean));
   });
 }
 
@@ -1703,6 +1726,7 @@ function buildPlanAndShoppingList() {
   renderSwapNotes(selectedByDay, portions);
   syncMealEatenCheckboxes();
   renderDayExtras();
+  markMealsOverPlan(selectedByDay, portions);
   saveCurrentWeeklyPlan(recipes);
 }
 

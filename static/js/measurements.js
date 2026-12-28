@@ -10,7 +10,6 @@ function circumferenceDifference(entry, earlier) {
 const daysBetween = (from, to) => Math.round((parseDay(to) - parseDay(from)) / 86400000);
 // Kolor zmiany według celu: 'good' = zgodnie z celem, 'watch' = w drugą stronę, '' = bez oceny (brak celu albo zmiana w granicy błędu).
 // kind: 'kg', 'cm' (jeden obwód) albo 'cmTotal' (suma obwodów).
-const LOW_BMI = 18.5;
 const STEADY_WEIGHT = 0.02; // przy utrzymaniu wagi: do 2% wagi to zwykłe wahanie
 const TONE_LIMITS = { kg: 0.1, cm: CM_ERROR, cmTotal: CM_TOTAL_ERROR };
 const STEADY_CM = { cm: 2, cmTotal: 4 };
@@ -610,10 +609,15 @@ let app = {
     look.innerHTML = boxes(HEALTH_LOOK, health?.look);
     name.value = health?.name || '';
     const checked = element => [...element.querySelectorAll('input:checked')].map(input => input.value);
-    const showOther = () => { document.getElementById('health-other').hidden = !checked(problems).includes('other'); };
-    showOther();
+    // Pole „Inne” i opisy reguł widać dopiero po zaznaczeniu.
+    const showChosen = () => {
+      const chosen = checked(problems);
+      document.getElementById('health-other').hidden = !chosen.includes('other');
+      document.querySelectorAll('#health-rules [data-rule]').forEach(rule => { rule.hidden = !chosen.includes(rule.dataset.rule); });
+    };
+    showChosen();
     document.getElementById('health-form').addEventListener('change', () => {
-      showOther();
+      showChosen();
       saveHealth({ watch: checked(problems), name: name.value, look: checked(look) });
       renderReminders();
       document.getElementById('health-saved').textContent = '✓ Zapisano na tym urządzeniu.';

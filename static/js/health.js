@@ -1,6 +1,6 @@
-// „Na co uważać” z „Moich danych”: znane problemy zdrowotne i czerwone ostrzeżenia w modułach.
+// „Na co uważać” z „Moich danych”: znane problemy zdrowotne, leki i czerwone ostrzeżenia w modułach.
 // Zapis zostaje tylko w tej przeglądarce: klucz „dieta_…” nie trafia do kopii, na GitHub, do raportu ani do e-maila.
-// Ostrzeżenie nigdy nie wymienia problemu zdrowotnego, bo widać je na ekranie. Progi są ogólne i nie zastępują lekarza.
+// Ostrzeżenie nigdy nie wymienia problemu ani leku, bo widać je na ekranie. Progi są ogólne i nie zastępują lekarza.
 
 const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], name: 'nazwa przy „Inne”', look: ['weight', …] }
 const HEALTH_PROBLEMS = {
@@ -9,6 +9,8 @@ const HEALTH_PROBLEMS = {
   thyroid: 'Tarczyca',
   joints: 'Stawy lub kręgosłup',
   kidney: 'Nerki',
+  antidepressants: 'Antydepresanty',
+  sleeping: 'Leki na sen',
   other: 'Inne'
 };
 const HEALTH_LOOK = { weight: 'Waga', training: 'Treningi', food: 'Jedzenie' }; // co obserwować przy „Inne”
@@ -19,6 +21,9 @@ const SUDDEN_KG = 2; // przyrost w kilka dni, od którego radzi się zgłosić d
 const MAX_PROTEIN = 1.3; // g na kg wagi dziennie (KDIGO 2024)
 const LONG_TRAINING = 60; // minuty; ten próg i następny to założenia aplikacji
 const TRAINING_STREAK = 4; // dni z rzędu
+const MORNING_HOUR = 10; // trening przed tą godziną wypada jeszcze w czasie możliwej porannej senności
+const SLOW_CHANGE = 0.02; // zmiana wagi wbrew celowi w ciągu 2–6 tygodni
+const LOW_BMI = 18.5; // poniżej waga jest uznawana za zbyt niską
 const THYROID_CHANGE = 0.02;
 const THYROID_DAYS = 10; // tyle pełnych dni trzeba, żeby bilans coś mówił
 
@@ -65,14 +70,14 @@ function healthWeights() {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-// Wpisy ręczne i kopia ze Stravy w jednej postaci: { date, kind, minutes, hard, run }.
+// Wpisy ręczne i kopia ze Stravy w jednej postaci: { date, kind, minutes, hard, run, time }. Godzinę zna tylko Strava.
 function healthTrainings() {
   const manual = healthList('measurements_training_v1').filter(item => isReminderDate(item?.date))
     .map(item => ({ date: item.date, kind: item.type === 'walk' ? 'other' : item.type, minutes: trainingMinutes({ ...item, description: String(item.description || '') }), intensity: item.intensity, text: String(item.description || '') }));
   const copy = readStrava();
-  const synced = copy ? mergeStravaDuplicates(copy.activities).map(item => ({ date: item.date, kind: item.kind, minutes: Math.round(item.seconds / 60), text: item.name, isRun: /^(Run|TrailRun|VirtualRun)$/.test(item.type) })) : [];
-  return [...manual, ...synced].map(({ date, kind, minutes, intensity, text, isRun }) => ({
-    date, kind, minutes,
+  const synced = copy ? mergeStravaDuplicates(copy.activities).map(item => ({ date: item.date, kind: item.kind, minutes: Math.round(item.seconds / 60), text: item.name, time: item.local.slice(11), isRun: /^(Run|TrailRun|VirtualRun)$/.test(item.type) })) : [];
+  return [...manual, ...synced].map(({ date, kind, minutes, intensity, text, isRun, time = '' }) => ({
+    date, kind, minutes, time,
     hard: kind === 'interval' || intensity === 'high',
     run: kind !== 'other' && Boolean(isRun || /bieg/i.test(text))
   }));
@@ -109,6 +114,27 @@ function healthFood(weeks, date) {
   };
 }
 
+// Grejpfrut albo dziurawiec w planie od dzisiaj do niedzieli: { food, day, name } albo undefined. Pominiętych dań nie liczy.
+function riskyFood(weeks, today) {
+  const week = weeks.get(mondayKey(today));
+  const list = DAYS.slice((parseDay(today).getDay() + 6) % 7).flatMap(day => {
+    const extras = week?.extras?.[day];
+    const recipes = Object.entries(week?.meals?.[day] || {})
+      .filter(([meal, recipe]) => recipe && !week.skipped?.[day]?.[meal] && !isMealReplaced(extras, meal))
+      .map(([meal, recipe]) => applySwaps(recipe, week.swaps?.[day]?.[meal]))
+      .map(recipe => ({ day, name: recipe.name, text: [recipe.name, ...(recipe.ingredients || []).map(item => item.name)].join(' ') }));
+    return [...recipes, ...Object.values(extras || {}).map(({ name }) => ({ day, name, text: String(name) }))];
+  });
+  return list.map(({ day, name, text }) => ({ day, name, food: /grejpfrut|grapefruit/i.test(text) ? 'grejpfrut' : /dziurawiec|dziurawca/i.test(text) ? 'dziurawiec' : '' })).find(({ food }) => food);
+}
+
+// Alkohol zapisany w danym dniu jako jedzenie spoza bazy. Wino w składnikach dania się nie liczy.
+const ALCOHOL = /(^|[^\p{L}])(piw[oa]|win[oa]|prosecco|szampan|wódk[ai]|whisky|whiskey|gin|rum|likier|nalewka|aperol|drinki?)(?!\p{L})/iu;
+function hasAlcohol(weeks, date) {
+  const extras = weeks.get(mondayKey(date))?.extras?.[DAYS[(parseDay(date).getDay() + 6) % 7]];
+  return Object.values(extras || {}).some(extra => isExtraEaten(extra) && ALCOHOL.test(extra.name) && !/bezalkohol|0 ?%|ocet/i.test(extra.name));
+}
+
 // ---------- Ostrzeżenia ----------
 
 const inDays = count => count === 1 ? '1 dnia' : `${count} dni`;
@@ -139,7 +165,7 @@ function suddenChange(weights, now) {
 // Waga idzie w drugą stronę, niż wynika z odhaczonych posiłków. Kopia ze Stravy sięga tylko 7 dni, więc treningów nie doliczamy.
 // Przy wzroście wagi to nie szkodzi (z nimi niedobór byłby większy), a przy spadku duży zapas pokrywa nawet częste treningi.
 function isWeightAgainstFood({ last, earlier, days, change }) {
-  if (Math.abs(change) / earlier.value < THYROID_CHANGE) return false;
+  if (Math.abs(change) / earlier.value < THYROID_CHANGE - 1e-6) return false;
   const profile = reminderData('measurements_profile_v1');
   const weeks = plannerWeeks();
   const lastDay = parseDay(last.date);
@@ -150,10 +176,18 @@ function isWeightAgainstFood({ last, earlier, days, change }) {
   return change > 0 ? ratio < 0.9 && !isPeriodWeek(last.date) : ratio > 1.4;
 }
 
-// Tempo powyżej 1% na tydzień ostrzega każdego, reszta zależy od zaznaczonych problemów.
+// Cel z „Moich danych”. Bez celu niepokoi tylko wzrost.
+const isAgainstGoal = (change, goal) => goal === 'maintain' || (goal === 'gain' ? change < 0 : change > 0);
+
+// Zbyt szybka zmiana i redukcja przy zbyt niskiej wadze ostrzegają każdego, reszta zależy od zaznaczonych problemów.
 function weightWarnings(now = new Date(), health = readHealth()) {
   const weights = healthWeights();
   const list = [];
+  const { goal: chosenGoal, height } = reminderData('measurements_profile_v1') || {};
+  const goal = Object.hasOwn(GOALS, chosenGoal || '') ? chosenGoal : '';
+  if (goal === 'loss' && height > 0 && weights.length && weights[weights.length - 1].value / (height / 100) ** 2 < LOW_BMI) {
+    return [warning('waga jest już poniżej zakresu uznawanego za prawidłowy, a cel to redukcja wagi. Zanim będziesz dalej ją obniżać, porozmawiaj z lekarzem lub dietetykiem.')];
+  }
   const sudden = suddenChange(weights, now);
   if (sudden && sudden.kg > 0 && isWatched(health, 'heart')) {
     list.push(warning(`waga wzrosła o ${oneDecimal(sudden.kg)} kg w ciągu ${inDays(sudden.days)}. Tak nagły wzrost może oznaczać zatrzymanie wody. Skontaktuj się z lekarzem, a przy duszności lub obrzękach od razu.`));
@@ -169,6 +203,12 @@ function weightWarnings(now = new Date(), health = readHealth()) {
   }
   if (isWatched(health, 'thyroid') && isWeightAgainstFood(span)) {
     list.push(warning(`waga ${span.change > 0 ? 'rośnie, choć z odhaczonych posiłków wynika niedobór kalorii' : 'spada, choć z odhaczonych posiłków wynika nadwyżka kalorii'}. Powiedz o tym lekarzowi.`));
+  }
+  // Wolniejsza zmiana wbrew celowi. Pilnowana tylko przy problemach, które same wpływają na wagę.
+  const affectsWeight = ['antidepressants', 'thyroid'].some(problem => isWatched(health, problem)) || isLookedAt(health, 'weight');
+  if (!list.length && affectsWeight && Math.abs(span.change) / span.earlier.value >= SLOW_CHANGE - 1e-6
+    && isAgainstGoal(span.change, goal) && !(span.change > 0 && isPeriodWeek(span.last.date))) {
+    list.push(warning(`waga ${span.change > 0 ? 'wzrosła' : 'spadła'} o ${oneDecimal(Math.abs(span.change))} kg w ciągu ${span.days} dni${goal ? `, a cel to ${GOALS[goal]}` : ''}. Powiedz o tym lekarzowi i niczego nie zmieniaj na własną rękę.`));
   }
   return list;
 }
@@ -207,6 +247,13 @@ function trainingWarnings(now = new Date(), health = readHealth()) {
     if (reasons.length) list.push(warning(`${reasons.join(', ')}. Jeśli ból trwa ponad godzinę po treningu, było za dużo. Łagodniejsze są rower i pływanie.`));
   }
   const demanding = hard || long;
+  if (demanding && isWatched(health, 'antidepressants') && [5, 6, 7].includes(now.getMonth())) { // czerwiec–sierpień
+    list.push(warning(`${demanding.word} był ${hard ? 'intensywny' : 'długi'} trening, a latem łatwiej o przegrzanie. Pij wodę, ćwicz w chłodzie i przerwij przy zawrotach głowy.`));
+  }
+  const early = find(item => isExercise(item) && item.time && Number(item.time.slice(0, 2)) < MORNING_HOUR);
+  if (early && isWatched(health, 'sleeping')) {
+    list.push(warning(`${early.word} trening zaczął się o ${early.item.time}. Jeśli rano czujesz senność, ćwicz później, a na rower i za kierownicę nie wsiadaj, dopóki nie minie.`));
+  }
   if (demanding && isLookedAt(health, 'training')) {
     list.push(warning(`${demanding.word} był ${hard ? 'intensywny' : 'długi'} trening. Obserwuj samopoczucie, a przy dolegliwościach zrób przerwę.`));
   }
@@ -224,8 +271,14 @@ function foodWarnings(now = new Date(), health = readHealth()) {
     const weight = healthWeights().pop()?.value;
     const average = protein.reduce((sum, value) => sum + value, 0) / protein.length;
     if (weight && protein.length >= 3 && average / weight > MAX_PROTEIN) {
-      list.push(warning(`w planie na ten tydzień jest dużo białka: średnio ${Math.round(average)} g dziennie, czyli ${oneDecimal(average / weight)} g na kg wagi. Omów to z lekarzem lub dietetykiem.`));
+      list.push(warning(`w planie na ten tydzień jest dużo białka: średnio ${Math.round(average)} g dziennie, czyli ${oneDecimal(average / weight)} g na kg wagi. ${reminderData('measurements_profile_v1')?.goal === 'gain' ? 'Przy budowaniu masy łatwo o nadmiar. ' : ''}Omów to z lekarzem lub dietetykiem.`));
     }
+  }
+  const risky = isWatched(health, 'antidepressants') && riskyFood(weeks, today);
+  if (risky) list.push(warning(`w planie jest ${risky.food} (${risky.day.toLowerCase()}: ${risky.name}). Zanim to zjesz, zapytaj lekarza lub farmaceutę, czy możesz.`));
+  if (isWatched(health, 'antidepressants') || isWatched(health, 'sleeping')) {
+    const drink = [['dziś', today], ['wczoraj', daysAgo(now, 1)]].find(([, date]) => hasAlcohol(weeks, date));
+    if (drink) list.push(warning(`${drink[0]} jest zapisany alkohol. W Twojej sytuacji jest odradzany, zapytaj o niego lekarza lub farmaceutę.`));
   }
   if (isLookedAt(health, 'food')) {
     const day = [['dziś', today], ['wczoraj', daysAgo(now, 1)]].map(([word, date]) => ({ word, skipped: healthFood(weeks, date).skipped })).find(({ skipped }) => skipped >= 2);

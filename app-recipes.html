@@ -1323,6 +1323,7 @@ button:hover {
 }
 
 .meal-skip-btn,
+.extra-remove-btn,
 .extra-btn {
   width: auto;
   height: 34px;
@@ -1336,7 +1337,8 @@ button:hover {
   font-weight: 500;
 }
 
-.meal-skip-btn {
+.meal-skip-btn,
+.extra-remove-btn {
   width: 34px;
   min-width: 0;
   padding: 0;
@@ -1344,7 +1346,8 @@ button:hover {
   font-size: 1rem;
 }
 
-.meal-skip-btn:hover:not(:disabled) {
+.meal-skip-btn:hover:not(:disabled),
+.extra-remove-btn:hover {
   border-color: #ffb74d;
 }
 
@@ -1404,7 +1407,7 @@ button:hover {
   border-top: 1px solid rgba(123, 223, 242, 0.18);
 }
 
-/* Dodatkowe pozycje dnia: jedna ramka, pomarańczowa, gdy dzień przekracza plan */
+/* Dodatkowe pozycje dnia: jedna ramka */
 .extras-box {
   margin: 8px 0;
   padding: 4px 10px;
@@ -1413,7 +1416,10 @@ button:hover {
   background: rgba(8, 14, 24, 0.62);
 }
 
-.day-box.is-over .extras-box {
+/* Pomarańczowe jest tylko to, co podbiło kalorie dnia ponad plan */
+.meal-entry.is-over-plan,
+.extras-box.is-over-plan,
+.extra-entry.is-over-plan .extra-name {
   border-color: #ffb74d;
 }
 
@@ -1554,7 +1560,8 @@ button:hover {
   }
 }
 
-.meal-replace-btn {
+.meal-replace-btn,
+.extra-edit-btn {
   width: 34px;
   min-width: 34px;
   padding: 6px 6px;
@@ -2272,7 +2279,8 @@ button:hover {
   .meal-mini-actions .meal-portion-select,
   .meal-mini-actions .meal-eaten-toggle,
   .meal-mini-actions .meal-skip-btn,
-  .meal-mini-actions .extra-btn,
+  .meal-mini-actions .extra-remove-btn,
+  .meal-mini-actions .extra-edit-btn,
   .meal-mini-actions .meal-replace-btn {
     flex: 1;
     width: auto;
@@ -2363,7 +2371,7 @@ button:hover {
       </section>
 
       <section id="week-summary" class="metrics-row" aria-label="Podsumowanie tygodnia">
-        <h2 id="week-summary-title" class="metrics-title">Podsumowanie tygodnia</h2>
+        <h2 class="metrics-title"><span id="week-summary-title">Podsumowanie tygodnia</span> <span id="week-summary-name" class="week-name"></span></h2>
         <div class="metric-tile">
           <span id="week-meals-label" class="metric-label">Posiłki ✓</span>
           <span class="metric-value" id="week-meals">0 z 0</span>
