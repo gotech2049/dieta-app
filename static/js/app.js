@@ -22,6 +22,8 @@ const OUTSIDE_OPTION = '__spoza__'; // pozycja „+ Spoza bazy przepisów” na 
 let weeklyPlanReady = false;
 // Tydzień pokazywany w planie: 'current' albo 'next'.
 let plannerWeek = 'current';
+// Id oglądanego minionego tygodnia albo null. To tylko podgląd: plan pod spodem jest wtedy bieżący.
+let pastWeek = null;
 
 function readRecipes() {
   const saved = localStorage.getItem(STORAGE_KEY);
@@ -299,6 +301,7 @@ function openRecipePreview(recipe, { saved = false } = {}) {
 
 // Wstawia przepis do wybranego posiłku w planie tygodnia (jak wybór z listy w planie).
 function addRecipeToPlan(name, day, meal) {
+  if (pastWeek) movePlannerWeek('today'); // minionego tygodnia się nie zmienia
   const target = document.querySelector(`select[data-day="${day}"][data-meal="${meal}"]`);
   const option = target && [...target.options].find(item => sameRecipeName(item.value, name));
   if (!option) {
@@ -577,7 +580,7 @@ function archiveWeek(draft) {
   saveWeeklyArchives(archives);
 }
 
-// Przygotowany plan staje się bieżącym, gdy zacznie się jego tydzień. Jeśli ten tydzień minął bez otwierania aplikacji, plan trafia do Historii.
+// Przygotowany plan staje się bieżącym, gdy zacznie się jego tydzień. Jeśli ten tydzień minął bez otwierania aplikacji, plan trafia do minionych tygodni.
 function promoteNextWeek(currentWeek) {
   const next = readWeeklyDraft(NEXT_DRAFT_KEY);
   if (!next?.weekId || next.startDate > currentWeek.startDate) return;
@@ -641,20 +644,8 @@ function getWeekMeasurements(startDate, endDate) {
 }
 
 function renderArchivedWeek(archive) {
-  const content = document.getElementById('weekly-history-content');
+  const content = document.getElementById('past-week');
   content.replaceChildren();
-  if (!archive) {
-    const empty = document.createElement('p');
-    empty.className = 'weekly-history-summary';
-    empty.textContent = 'Brak zapisanych tygodni. Pierwszy wpis pojawi się po rozpoczęciu kolejnego tygodnia.';
-    content.appendChild(empty);
-    return;
-  }
-
-  const summary = document.createElement('p');
-  summary.className = 'weekly-history-summary';
-  summary.textContent = dietWeekName(archive.startDate);
-  content.appendChild(summary);
 
   const mealLabels = MEAL_LABELS;
   DAYS.forEach((day, dayIndex) => {
@@ -750,27 +741,39 @@ function renderArchivedWeek(archive) {
   }));
 }
 
-function renderWeeklyHistory() {
-  const archives = readWeeklyArchives().filter(week => week.startDate >= (dietStartWeek() || '')); // od tygodnia 0, starsze zostają zapisane
-  const select = document.getElementById('weekly-history-select');
-  select.replaceChildren();
-  if (!archives.length) {
-    const option = document.createElement('option');
-    option.textContent = 'Brak zapisanych tygodni';
-    select.appendChild(option);
-    select.disabled = true;
-    renderArchivedWeek(null);
-    return;
-  }
+// Minione tygodnie od najnowszego, najdalej do tygodnia 0. Starsze zostają zapisane.
+function pastWeeks() {
+  const current = getCurrentWeekMetadata().startDate;
+  return readWeeklyArchives()
+    .filter(week => week.startDate < current && week.startDate >= (dietStartWeek() || ''))
+    .sort((first, second) => second.startDate.localeCompare(first.startDate));
+}
 
-  select.disabled = false;
-  archives.forEach(archive => {
-    const option = document.createElement('option');
-    option.value = archive.weekId;
-    option.textContent = dietWeekName(archive.startDate);
-    select.appendChild(option);
-  });
-  renderArchivedWeek(archives[0]);
+const shownPastWeek = () => (pastWeek && pastWeeks().find(week => week.weekId === pastWeek)) || null;
+
+// Strzałki nad planem: następny tydzień (-1), bieżący (0), minione (1, 2…).
+function movePlannerWeek(step) {
+  checkForWeekRollover();
+  const weeks = pastWeeks();
+  const shown = isNextWeek() ? -1 : weeks.findIndex(week => week.weekId === pastWeek) + 1;
+  const target = step === 'today' ? 0 : Math.min(weeks.length, Math.max(-1, shown + (step === 'prev' ? 1 : -1)));
+  pastWeek = target > 0 ? weeks[target - 1].weekId : null;
+  switchPlannerWeek(target < 0 ? 'next' : 'current');
+  showPlannerMessage('');
+  renderWeekView();
+}
+
+// Plan do edycji albo podgląd minionego tygodnia, razem z podsumowaniem i napisami.
+function renderWeekView() {
+  const past = shownPastWeek();
+  if (!past) pastWeek = null;
+  document.getElementById('plan-output').hidden = Boolean(past);
+  document.getElementById('past-week').hidden = !past;
+  document.querySelector('.toolbar-actions').hidden = Boolean(past);
+  document.querySelector('.daily-recipe-card').hidden = Boolean(past);
+  if (past) renderArchivedWeek(past);
+  renderWeekLabels();
+  renderWeekSummary(lastSelectedByDay, readMealEaten(), readPortions());
 }
 
 function checkForWeekRollover() {
@@ -779,10 +782,11 @@ function checkForWeekRollover() {
 
   weeklyPlanReady = false;
   plannerWeek = 'current';
+  pastWeek = null;
   const draft = prepareCurrentWeek();
   showWeekPlan(draft);
   renderRecipeDrawer();
-  showPlannerMessage(`Rozpoczął się nowy tydzień. Poprzedni plan zapisano w Historii.${weekRecipeNames(draft).length ? ' Wczytano przygotowany plan.' : ''}`);
+  showPlannerMessage(`Rozpoczął się nowy tydzień. Poprzedni plan znajdziesz pod przyciskiem „Poprzedni”.${weekRecipeNames(draft).length ? ' Wczytano przygotowany plan.' : ''}`);
 }
 
 // Pokazuje dane zapisane w przeglądarce poza tą stroną (synchronizacja, druga karta). Tydzień i rozwinięte dni zostają.
@@ -816,6 +820,7 @@ function showWeekPlan(draft) {
   showOnlyCurrentDay();
   weeklyPlanReady = true;
   buildPlanAndShoppingList();
+  renderWeekView();
 }
 
 function switchPlannerWeek(week) {
@@ -837,16 +842,21 @@ function renderWeekLabels() {
   const next = isNextWeek();
   const week = getPlannerWeekMetadata();
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
-  setText('weekly-plan-period', dietWeekName(week.startDate));
+  const past = shownPastWeek();
+  setText('weekly-plan-period', dietWeekName((past || week).startDate));
   setText('shopping-list-title', `Lista zakupów · ${weekDates(week.startDate)}`);
   setText('week-summary-title', next ? 'Podsumowanie następnego tygodnia' : 'Podsumowanie tygodnia');
   setText('week-meals-label', next ? 'Posiłki w planie' : 'Posiłki ✓');
   setText('week-calories-label', next ? 'Kalorie w planie' : 'Kalorie ✓');
   setText('recipe-plan-label', next ? 'Dodaj do planu następnego tygodnia' : 'Dodaj do planu');
   document.getElementById('plan-output').classList.toggle('is-next-week', next);
-  document.querySelectorAll('.week-switch button').forEach(button => {
-    button.setAttribute('aria-pressed', String(button.dataset.week === plannerWeek));
-  });
+  const note = document.getElementById('week-note');
+  note.hidden = !past && !next;
+  note.textContent = past ? 'Miniony tydzień, tylko podgląd.' : next ? 'Planujesz następny tydzień.' : '';
+  const weeks = pastWeeks();
+  document.getElementById('planner-week-prev').disabled = past ? past.weekId === weeks[weeks.length - 1].weekId : !next && !weeks.length;
+  document.getElementById('planner-week-today').disabled = !past && !next;
+  document.getElementById('planner-week-next').disabled = next;
 }
 
 function renderIngredientSuggestions() {
@@ -1582,9 +1592,15 @@ function setupExtraForms() {
   });
 }
 
+function summarizePastWeek({ meals, swaps, eaten, portions, skipped, extras }) {
+  const selected = Object.fromEntries(DAYS.map(day => [day, Object.fromEntries(Object.entries(meals?.[day] || {}).map(([meal, recipe]) => [meal, applySwaps(recipe, swaps?.[day]?.[meal])]))]));
+  return summarizeWeek(selected, eaten, portions, { skipped, extras });
+}
+
 // Podsumowanie tygodnia nad planem.
 function renderWeekSummary(selectedByDay, eaten, portions) {
-  const week = summarizeWeek(selectedByDay, eaten, portions, readDayChanges());
+  const past = shownPastWeek();
+  const week = past ? summarizePastWeek(past) : summarizeWeek(selectedByDay, eaten, portions, readDayChanges());
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
   const notes = [week.addedMeals && `w tym dodatkowe: ${week.addedMeals}`, week.skippedMeals && `pominięte: ${week.skippedMeals}`].filter(Boolean);
   setText('week-meals', isNextWeek() ? `${week.plannedMeals} z ${DAYS.length * MEAL_TYPES.length}` : `${week.eatenMeals} z ${week.plannedMeals}`);
@@ -2109,7 +2125,6 @@ function setupForm() {
   });
 
   const recipeDialog = document.getElementById('recipe-dialog');
-  const weeklyHistoryDialog = document.getElementById('weekly-history-dialog');
   const shoppingListDialog = document.getElementById('shopping-list-dialog');
   const shoppingPrintDialog = document.getElementById('shopping-print-dialog');
   const mealReplaceDialog = document.getElementById('meal-replace-dialog');
@@ -2163,9 +2178,6 @@ function setupForm() {
     if (event.key === 'Escape' && shoppingPrintDialog.open) {
       event.preventDefault();
       shoppingPrintDialog.close();
-    } else if (event.key === 'Escape' && weeklyHistoryDialog.open) {
-      event.preventDefault();
-      weeklyHistoryDialog.close();
     } else if (event.key === 'Escape' && document.querySelector('#recipe-preview-dialog[open], #pdf-scan-dialog[open], #meal-replace-dialog[open]')) {
       // Okno nad centrum przepisów zamyka się samo (domyślna obsługa Escape).
     } else if (event.key === 'Escape' && (recipeDialog.open || shoppingListDialog.open)) {
@@ -2197,9 +2209,9 @@ function setupForm() {
     generateWeekMeals();
   });
 
-  document.querySelector('.week-switch').addEventListener('click', event => {
-    const button = event.target.closest('button[data-week]');
-    if (button) switchPlannerWeek(button.dataset.week);
+  document.getElementById('planner-week-nav').addEventListener('click', event => {
+    const button = event.target.closest('button[data-step]');
+    if (button) movePlannerWeek(button.dataset.step);
   });
 
   document.getElementById('ingredient-swap-form').addEventListener('submit', submitCustomSubstitute);
@@ -2222,29 +2234,6 @@ function setupForm() {
     listItem.classList.toggle('is-checked', checkbox.checked);
     listItem.querySelector('span').textContent = formatShoppingItem(lastShoppingList.items.find(item => item.key === checkbox.dataset.key));
     renderShoppingSummary();
-  });
-
-  document.getElementById('show-weekly-history-btn').addEventListener('click', () => {
-    renderWeeklyHistory();
-    weeklyHistoryDialog.showModal();
-  });
-
-  document.getElementById('weekly-history-select').addEventListener('change', event => {
-    const archive = readWeeklyArchives().find(item => item.weekId === event.currentTarget.value);
-    renderArchivedWeek(archive);
-  });
-
-  document.getElementById('close-weekly-history-dialog').addEventListener('click', () => {
-    weeklyHistoryDialog.close();
-  });
-
-  weeklyHistoryDialog.addEventListener('click', event => {
-    if (event.target === weeklyHistoryDialog) weeklyHistoryDialog.close();
-  });
-
-  weeklyHistoryDialog.addEventListener('cancel', event => {
-    event.preventDefault();
-    weeklyHistoryDialog.close();
   });
 
   document.getElementById('refresh-week-btn').addEventListener('click', () => {

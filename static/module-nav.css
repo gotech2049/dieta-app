@@ -1,4 +1,4 @@
-/* Pasek modułów: ten sam na każdej stronie oprócz głównej, zostaje na górze przy przewijaniu. */
+/* Pasek modułów: ten sam na każdej stronie oprócz głównej, zostaje na górze przy przewijaniu. Niżej wspólne przyciski „Poprzedni / Dziś / Następny”. */
 html {
   scroll-padding-top: 110px; /* miejsce skoku nie chowa się pod paskiem */
 }
@@ -6,17 +6,16 @@ html {
 .module-nav {
   position: sticky;
   z-index: 18; /* pod oknami i panelami */
-  top: 8px;
+  top: 0;
   display: flex;
   align-items: center;
   gap: 4px;
   max-width: 1220px;
   margin: 0 auto 18px;
-  padding: 6px;
-  border: 1px solid rgba(123, 223, 242, 0.3);
-  border-radius: 14px;
+  padding: 6px 0;
   background: #0b1220;
-  box-shadow: 0 8px 22px rgba(3, 7, 15, 0.6);
+  /* Kryjące tło na całą szerokość okna i nad paskiem, pod nim neonowa linia z poświatą. Nie poszerza strony. */
+  border-image: linear-gradient(#0b1220 calc(100% - 16px), #52e5d1 0 calc(100% - 14px), rgba(82, 229, 209, 0.4) 0, transparent) fill 0 / 0 / 40px 100vw 14px;
 }
 
 .module-nav a {
@@ -69,20 +68,30 @@ html {
   color: #c9fff6;
 }
 
-/* Cel na różowo, prowadzi do „Moich danych” */
+/* Cel: różowy neonowy napis, prowadzi do „Moich danych” */
 .module-nav .nav-goal {
   min-height: 32px;
-  margin-left: 6px;
-  padding: 0 12px;
-  border-color: rgba(255, 110, 219, 0.6);
-  background: rgba(255, 110, 219, 0.14);
-  color: #ffb3e8;
+  margin-left: 10px;
+  padding: 0 4px;
+  color: #ff9fe2;
   font-weight: 600;
+  text-shadow: 0 0 10px rgba(255, 110, 219, 0.65);
+}
+
+.module-nav .nav-goal::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff6edb;
+  box-shadow: 0 0 8px #ff6edb;
 }
 
 .module-nav .nav-goal:hover {
-  background: rgba(255, 110, 219, 0.24);
+  background: none;
   color: #ffd6f3;
+  text-decoration: underline;
 }
 
 .module-nav .nav-goal[hidden] {
@@ -116,8 +125,8 @@ html {
   .module-nav .nav-goal {
     grid-column: 1 / -1;
     order: 1;
-    min-height: 30px;
-    margin: 4px 0 0;
+    min-height: 28px;
+    margin: 0;
   }
 
   .module-nav .nav-goal + .nav-module {
@@ -134,6 +143,124 @@ html {
   .module-nav .nav-home {
     gap: 6px;
     padding: 0 9px 0 6px;
+  }
+}
+
+/* Nazwa okresu i dwa małe przyciski po prawej */
+.period-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.section > .period-nav:first-child {
+  padding-right: 22px; /* miejsce na kropkę w rogu */
+}
+
+.period-nav h2,
+.period-nav h3 {
+  flex: 1;
+  margin: 0;
+}
+
+.period-nav h3 {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.period-nav .arrow-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid rgba(142, 203, 255, 0.45);
+  border-radius: 10px;
+  background: rgba(142, 203, 255, 0.1);
+  box-shadow: none;
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-shadow: none;
+  text-transform: none;
+}
+
+.period-nav .arrow-btn[hidden] {
+  display: none;
+}
+
+.arrow-btn.is-prev::before,
+.arrow-btn.is-next::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: solid #7ef9c6;
+  border-width: 0 0 2px 2px;
+  transform: rotate(45deg);
+}
+
+.arrow-btn.is-next::after {
+  transform: rotate(225deg);
+}
+
+.period-nav .arrow-btn:hover:not(:disabled) {
+  border-color: rgba(142, 203, 255, 0.8);
+  background: rgba(142, 203, 255, 0.2);
+  box-shadow: none;
+  transform: none;
+}
+
+.period-nav .arrow-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* „Dziś” wyróżnia się, gdy oglądasz starszy okres. W bieżącym zostaje sama obwódka. */
+.period-nav .arrow-btn.is-today {
+  border-color: #7ef9c6;
+  background: #7ef9c6;
+  color: #06251c;
+  font-weight: 700;
+}
+
+.period-nav .arrow-btn.is-today:hover:not(:disabled) {
+  border-color: #a9ffdc;
+  background: #a9ffdc;
+}
+
+.period-nav .arrow-btn.is-today:disabled {
+  opacity: 1;
+  border-color: rgba(126, 249, 198, 0.5);
+  background: transparent;
+  color: #89f0ca;
+}
+
+/* Telefon: nazwa okresu nad przyciskami, trzy przyciski w jednym rzędzie */
+@media (max-width: 600px) {
+  .period-nav {
+    flex-wrap: wrap;
+  }
+
+  .section > .period-nav:first-child {
+    padding-right: 0;
+  }
+
+  .period-nav h2,
+  .period-nav h3 {
+    flex: 1 0 100%;
+    margin-bottom: 6px;
+  }
+
+  .period-nav .arrow-btn {
+    flex: 1 1 auto;
+    padding: 0 8px;
   }
 }
 
