@@ -1921,14 +1921,17 @@ function renderMealSelectors(recipes) {
       <div class="day-box" data-day="${day}">
         <div class="day-header">
           <div class="day-header-controls">
-            <strong><button type="button" class="hide-day-btn" data-day="${day}" title="Zwiń dzień" aria-expanded="true">${day} <span class="day-date">| ${formattedDate}</span></button></strong>
+            <strong><button type="button" class="hide-day-btn" data-day="${day}" title="Zwiń dzień" aria-expanded="true">${day} <span class="day-date">| ${formattedDate.slice(0, 5)}<span class="date-year">${formattedDate.slice(5)}</span></span></button></strong>
             <span class="day-calories" data-day="${day}">0 z 0 kcal</span>
             <span class="day-macros" data-day="${day}" hidden></span>
-            <span class="day-actions">
-              <button type="button" class="day-action-btn draw-day-btn" data-day="${day}" title="Wylosuj posiłki na ten dzień" aria-label="Losuj dzień ${day}">Losuj</button>
-              <button type="button" class="day-action-btn copy-day-btn" data-day="${day}" title="Skopiuj posiłki tego dnia na inne dni" aria-label="Kopiuj dzień ${day}">Kopiuj</button>
-              <button type="button" class="day-action-btn clear-day-btn" data-day="${day}" title="Usuń posiłki z tego dnia" aria-label="Wyczyść dzień ${day}">Wyczyść</button>
-            </span>
+            <details class="day-menu" name="day-menu">
+              <summary title="Więcej" aria-label="Więcej: ${day}">⋯</summary>
+              <div class="day-menu-list">
+                <button type="button" class="draw-day-btn" data-day="${day}" aria-label="Losuj posiłki: ${day}"><span aria-hidden="true">🎲</span>Losuj posiłki</button>
+                <button type="button" class="copy-day-btn" data-day="${day}" aria-label="Kopiuj na inne dni: ${day}"><span aria-hidden="true">⧉</span>Kopiuj na inne dni</button>
+                <button type="button" class="clear-day-btn" data-day="${day}" aria-label="Wyczyść dzień: ${day}"><span aria-hidden="true">✕</span>Wyczyść dzień</button>
+              </div>
+            </details>
           </div>
         </div>
         <p class="day-over" data-day="${day}" role="status" hidden></p>
@@ -2190,6 +2193,19 @@ function setupForm() {
   shoppingListDialog.addEventListener('cancel', event => {
     event.preventDefault();
     setDrawerOpen(null);
+  });
+
+  // Menu „⋯” przy dniu zamyka się po wyborze, kliknięciu obok i klawiszem Escape.
+  const openDayMenu = () => document.querySelector('.day-menu[open]');
+  document.addEventListener('click', event => {
+    const menu = openDayMenu();
+    if (menu && !event.target.closest('.day-menu > summary')) menu.open = false;
+  }, true);
+  document.addEventListener('keydown', event => {
+    const menu = openDayMenu();
+    if (event.key !== 'Escape' || !menu) return;
+    menu.open = false;
+    menu.querySelector('summary').focus();
   });
 
   document.addEventListener('keydown', event => {
