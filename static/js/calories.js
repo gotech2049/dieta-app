@@ -42,6 +42,9 @@ function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Da
     const meals = Object.entries(week?.meals?.[day] || {}).filter(([meal, recipe]) => recipe && !isMealReplaced(week.extras?.[day], meal))
       .map(([meal, recipe]) => ({ recipe: applySwaps(recipe, week.swaps?.[day]?.[meal]), factor: getPortion(week.portions, day, meal), eaten: Boolean(week.eaten?.[day]?.[meal]), skipped: Boolean(week.skipped?.[day]?.[meal]) }));
     const extras = sumExtras(week?.extras?.[day]);
+    // Tak jak w planerze: cały plan dnia, razem z daniami, które coś zastąpiło.
+    const plan = Object.fromEntries(Object.entries(week?.meals?.[day] || {}).filter(([, recipe]) => recipe).map(([meal, recipe]) => [meal, applySwaps(recipe, week.swaps?.[day]?.[meal])]));
+    const planCalories = summarizeDay(plan, {}, week?.portions?.[day]).planned.calories;
     const ticked = meals.filter(meal => meal.eaten);
     const skipped = meals.filter(meal => meal.skipped && !meal.eaten).length;
     const entries = meals.length + extras.count;
@@ -54,7 +57,7 @@ function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Da
     const training = done.reduce((sum, item) => sum + item.calories, 0);
     const burned = base === null ? null : base + training;
     return {
-      date, planned: entries, ticked: ticked.length + extras.eaten, skipped, extras, entries, unknown, eaten, resting, base, training, burned,
+      date, planCalories, planned: entries, ticked: ticked.length + extras.eaten, skipped, extras, entries, unknown, eaten, resting, base, training, burned,
       trainingUnknown: done.filter(item => !item.calories).length,
       balance: burned === null ? null : eaten - burned,
       full: back > 0 && entries >= CALORIE_MIN_MEALS && ticked.length + extras.eaten + skipped === entries && eaten > 0 && !unknown
@@ -179,7 +182,7 @@ Object.assign(app, {
       </div>`;
     const balance = enough && hasBurned ? average(full, 'balance') : null;
     document.getElementById('calorie-metrics').innerHTML = isWeek
-      ? tile('Posiłki', enough ? formatKcal(average(full, 'eaten')) : '--', 'średnio dziennie')
+      ? tile('Kalorie z posiłków', enough ? formatKcal(average(full, 'eaten')) : '--', 'średnio dziennie')
         + tile('Szacunkowe zużycie', enough && hasBurned ? formatKcal(average(full, 'burned')) : '--', enough && hasBurned ? `na co dzień ${formatKcal(average(full, 'base'))} + treningi ${formatKcal(average(full, 'training'))}` : 'średnio dziennie', BURNED_HINT)
         + tile('Bilans', balance === null ? '--' : this.balanceText(full, formatBalance(balance)), balance === null ? 'średnio dziennie' : `${describeBalance(balance)}, średnio dziennie`)
         + tile('Pełne dni', `${full.length} z ${CALORIE_DAYS}`, 'z nich liczone są średnie')
@@ -202,7 +205,6 @@ Object.assign(app, {
     const unknown = recent.reduce((sum, day) => sum + day.trainingUnknown, 0);
     document.getElementById('calorie-note').textContent = [
       weightAge > CALORIE_OLD_WEIGHT ? `Ostatnia waga jest sprzed ${weightAge} dni. Nowy pomiar poprawi dokładność.` : '',
-      hasBurned && !profile.sex ? 'Bez wybranej płci zużycie jest uśrednione.' : '',
       hasStrava ? '' : 'Bez treningów: nie ma danych ze Stravy.',
       unknown ? `Treningi z ${this.calorieWeek && isWeek ? 'tych' : 'ostatnich'} 7 dni bez podanych kalorii: ${unknown}.` : ''
     ].filter(Boolean).join(' ');
@@ -237,7 +239,8 @@ Object.assign(app, {
   calorieDayTiles(day, tile) {
     const today = this.calorieDay === 0;
     const known = this.hasBalance(day);
-    return tile('Posiłki', day.entries ? formatKcal(day.eaten) : '--', day.extras.calories ? `w tym spoza planu ${formatKcal(day.extras.calories)}` : 'zjedzone tego dnia')
+    const plan = [day.planCalories ? `w planie ${formatKcal(day.planCalories)}` : 'bez planu na ten dzień', day.extras.calories && `spoza planu ${formatKcal(day.extras.calories)}`].filter(Boolean).join(', ');
+    return tile('Kalorie z posiłków', day.entries ? formatKcal(day.eaten) : '--', plan)
       + tile('Szacunkowe zużycie', day.burned === null ? '--' : formatKcal(day.burned), day.burned === null ? 'cały dzień' : `na co dzień ${formatKcal(day.base)} + treningi ${formatKcal(day.training)}`, BURNED_HINT)
       + tile('Bilans', known ? (today ? formatBalance(day.balance) : this.balanceText([day], formatBalance(day.balance))) : '--', !known ? (day.burned === null ? 'uzupełnij Moje dane' : calorieReason(day)) : today ? 'na razie, dzień trwa' : day.full ? describeBalance(day.balance) : `niepełny dzień, ${calorieReason(day)}`)
       + tile('Odhaczone', `${day.ticked} z ${day.planned}`, day.skipped ? `pominięte: ${day.skipped}` : 'posiłki i dodatki');

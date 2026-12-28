@@ -370,7 +370,7 @@ let app = {
   renderSeriesButtons() {
     const shown = Object.keys(CHART_SERIES).filter(series => series === 'weight' || series === this.chartSeries || this.seriesEntries(series).length);
     document.getElementById('chart-series').innerHTML = [...shown, ...(shown.length > 1 ? ['all'] : [])].map(series =>
-      `<button type="button" class="series-btn ${series === this.chartSeries ? 'is-active' : ''}" aria-pressed="${series === this.chartSeries}" data-click="app.showSeries('${series}')">${series === 'all' ? 'Wszystkie' : CHART_SERIES[series]}</button>`).join('');
+      `<button type="button" class="chart-filter-btn series-btn ${series === this.chartSeries ? 'is-active' : ''}" aria-pressed="${series === this.chartSeries}" data-click="app.showSeries('${series}')">${series === 'all' ? 'Wszystkie' : CHART_SERIES[series]}</button>`).join('');
   },
 
   // Wartości jednej serii wykresu: [{ date, value }].

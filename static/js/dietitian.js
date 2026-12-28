@@ -37,7 +37,7 @@ function missingWeeksNote({ weeks, weights, circumferences, notes = [], today = 
   return `Puste miejsca w tabeli to tygodnie bez pomiaru:\n${lines.join('\n')}`;
 }
 
-// Numery tygodni w skrócie i z datami, np. „1–3 diety (09.11–29.11), 5 diety (07.12–13.12)”. mondays[numer] = poniedziałek.
+// Numery tygodni w skrócie i z datami, np. „1–3 (09.11–29.11), 5 (07.12–13.12)”. mondays[numer] = poniedziałek.
 function weekRanges(numbers, mondays) {
   const ranges = [];
   numbers.forEach(number => {
@@ -46,7 +46,7 @@ function weekRanges(numbers, mondays) {
     else ranges.push([number, number]);
   });
   const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
-  return ranges.map(([from, to]) => `${from === to ? from : `${from}–${to}`} diety (${short(mondays[from])}–${short(dietAddDays(mondays[to], 6))})`).join(', ');
+  return ranges.map(([from, to]) => `${from === to ? from : `${from}–${to}`} (${short(mondays[from])}–${short(dietAddDays(mondays[to], 6))})`).join(', ');
 }
 
 // Co jest w raporcie, a czego brakuje: [{ state, text, target }]. weeks: poniedziałki tygodni tabeli od tygodnia 1.
@@ -329,8 +329,8 @@ let app = {
     const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
     const weeks = this.reportWeeks();
     const form = week => `
-      <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="Tydzień ${weeks.indexOf(week) + 1} diety (${short(week)}–${short(dietAddDays(week, 6))})">
-        <strong>Tydzień ${weeks.indexOf(week) + 1} diety (${short(week)}–${short(dietAddDays(week, 6))})</strong><span class="report-type">typ treningu</span><span>co to było</span><span>ile razy</span><span>minuty</span>
+      <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="Tydzień ${weeks.indexOf(week) + 1} (${short(week)}–${short(dietAddDays(week, 6))})">
+        <strong>Tydzień ${weeks.indexOf(week) + 1} (${short(week)}–${short(dietAddDays(week, 6))})</strong><span class="report-type">typ treningu</span><span>co to było</span><span>ile razy</span><span>minuty</span>
         ${REPORT_TRAININGS.map(type => {
           const { count, minutes, kind } = weekTraining(type, week, this.trainings, this.summaries);
           return `<div class="report-type">${TRAINING_LABELS[type]}</div>${kindInput(type, kind)}${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}<div class="strava-hint" data-hint="${type}" hidden></div>`;

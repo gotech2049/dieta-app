@@ -217,7 +217,7 @@ const strava = {
     const numbers = weeks.map(week => dietWeekNumber(week.start));
     const dates = `${this.shortDay(weeks[weeks.length - 1].start)}–${this.shortDay(weeks[0].end)}`;
     document.getElementById('strava-chart-range').textContent = !first ? (weeks.length < STRAVA_CHART_WEEKS && dietStartWeek() ? 'Od początku diety' : 'Ostatnie 7 tygodni')
-      : numbers[weeks.length - 1] === null ? `Tygodnie ${dates}` : `Tygodnie ${numbers[weeks.length - 1]}–${numbers[0]} diety (${dates})`;
+      : numbers[weeks.length - 1] === null ? `Tygodnie ${dates}` : `Tygodnie ${numbers[weeks.length - 1]}–${numbers[0]} (${dates})`;
     const metric = STRAVA_METRICS[this.metric];
     document.getElementById('strava-metrics').innerHTML = Object.entries(STRAVA_METRICS).map(([key, { label }]) =>
       `<button type="button" class="chart-filter-btn ${key === this.metric ? 'is-active' : ''}" aria-pressed="${key === this.metric}" data-click="app.showStravaMetric('${key}')">${label}</button>`).join('');

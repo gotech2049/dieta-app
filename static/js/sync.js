@@ -828,10 +828,10 @@ function weekDates(day) {
   return [monday, sunday].map(date => date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' })).join('–');
 }
 
-// Np. „Tydzień 5 diety (21.12–27.12)”, a bez numeru „Tydzień 21.12–27.12.2026”. word: inna forma słowa, np. „tygodnia”.
+// Np. „Tydzień 5 (21.12–27.12)”, a bez numeru „Tydzień 21.12–27.12.2026”. word: inna forma słowa, np. „tygodnia”.
 function dietWeekName(day, word = 'Tydzień') {
   const number = dietWeekNumber(day);
-  if (number !== null) return `${word} ${number} diety (${weekDates(day)})`;
+  if (number !== null) return `${word} ${number} (${weekDates(day)})`;
   const sunday = mondayDate(day);
   sunday.setDate(sunday.getDate() + 6);
   return `${word} ${weekDates(day)}.${sunday.getFullYear()}`;

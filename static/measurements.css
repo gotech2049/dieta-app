@@ -1246,33 +1246,6 @@ textarea {
   gap: 8px;
 }
 
-.chart-series .series-btn {
-  width: auto;
-  min-width: 0;
-  min-height: 38px;
-  padding: 8px 14px;
-  border: 1px solid rgba(142, 203, 255, 0.55);
-  border-radius: 999px;
-  background: rgba(142, 203, 255, 0.12);
-  color: var(--text);
-  box-shadow: none;
-  font-size: 0.82rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.chart-series .series-btn:hover {
-  border-color: #52e5d1;
-}
-
-.chart-series .series-btn.is-active {
-  border-color: #52e5d1;
-  background: #52e5d1;
-  color: #05111d;
-  font-weight: 700;
-}
-
 .all-charts {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -1733,6 +1706,17 @@ input[type="date"] {
   .chart-filter-btn {
     padding: 4px 8px;
     font-size: 0.6rem;
+  }
+
+  .chart-controls .chart-filter-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .chart-controls .chart-filter-btn,
+  .chart-series .chart-filter-btn {
+    min-height: 36px;
+    padding: 4px 6px;
   }
 
   .measurement-item {
