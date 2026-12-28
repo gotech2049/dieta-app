@@ -1464,6 +1464,12 @@ input[type="date"] {
   padding: 8px 12px;
 }
 
+.week-status.is-neutral {
+  border-left-color: rgba(142, 203, 255, 0.5);
+  background: rgba(142, 203, 255, 0.07);
+  color: var(--muted);
+}
+
 .week-status.is-done {
   border-left-color: #89f0ca;
   background: rgba(137, 240, 202, 0.08);

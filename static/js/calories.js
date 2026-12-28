@@ -62,7 +62,7 @@ function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Da
   });
 }
 
-// Porady do średniej z tygodnia. Najpierw zdrowie, potem cel. Jeden dzień nigdy nie jest oceniany.
+// Porady do średniej z tygodnia. Najpierw zdrowie, potem cel. Porady do jednego dnia nie ma, jest tylko kolor bilansu.
 const CALORIE_ADVICE = {
   underweight: () => ['Jesz mniej, niż zużywasz, a waga jest poniżej zakresu uznawanego za prawidłowy. Porozmawiaj z dietetykiem lub lekarzem, zanim to potrwa dłużej.'],
   tooLittle: () => ['Średnio jesz mniej, niż organizm zużywa w spoczynku. Jeśli odhaczasz wszystko, co jesz, to za mało na dłużej. Omów to z dietetykiem.'],
@@ -92,20 +92,29 @@ const CALORIE_ADVICE = {
   gainHigh: ({ balance }) => [`Średnio ${balance} dziennie to spora nadwyżka. Mniejsza zwykle wystarcza, a przybywa wtedy mniej tkanki tłuszczowej.`]
 };
 
-// days: pełne dni z ostatniego tygodnia, z policzonym bilansem.
-function calorieAdvice({ days, profile, weight, today = dayKey(new Date()) }) {
+// Kolor wynika z tej samej oceny co porada, więc zawsze się zgadzają. Bez celu nie ma koloru, chyba że jedzenia jest za mało.
+const CALORIE_GOOD = ['lossGood', 'maintainGood', 'gainGood'];
+const calorieTone = kind => CALORIE_GOOD.includes(kind) ? 'good' : kind === 'noGoal' ? '' : 'watch';
+
+// Ocena pełnych dni z policzonym bilansem: tygodnia albo jednego dnia.
+function calorieKind({ days, profile, weight }) {
   const eaten = average(days, 'eaten');
   const burned = average(days, 'burned');
   const ratio = (eaten - burned) / burned;
   const { goal, height } = profile;
-  const kind = ratio < -0.05 && weight / (height / 100) ** 2 < 18.5 ? 'underweight'
+  return ratio < -0.05 && weight / (height / 100) ** 2 < 18.5 ? 'underweight'
     : eaten < average(days, 'resting') ? 'tooLittle'
     : ratio < -0.25 ? 'bigDeficit'
     : !goal ? 'noGoal'
     : goal === 'loss' ? (ratio <= -0.05 ? 'lossGood' : ratio < 0.05 ? 'lossEven' : 'lossUp')
     : goal === 'maintain' ? (ratio < -0.1 ? 'maintainDown' : ratio > 0.1 ? 'maintainUp' : 'maintainGood')
     : ratio < 0.05 ? 'gainLow' : ratio > 0.2 ? 'gainHigh' : 'gainGood';
-  const versions = CALORIE_ADVICE[kind]({ balance: formatBalance(eaten - burned) });
+}
+
+// days: pełne dni z ostatniego tygodnia.
+function calorieAdvice({ days, profile, weight, today = dayKey(new Date()) }) {
+  const kind = calorieKind({ days, profile, weight });
+  const versions = CALORIE_ADVICE[kind]({ balance: formatBalance(average(days, 'eaten') - average(days, 'burned')) });
   const week = Math.round(parseDay(weekOf(today).start) / (7 * 86400000));
   return { kind, text: versions[week % versions.length] };
 }
@@ -172,7 +181,7 @@ Object.assign(app, {
     document.getElementById('calorie-metrics').innerHTML = isWeek
       ? tile('Posiłki', enough ? formatKcal(average(full, 'eaten')) : '--', 'średnio dziennie')
         + tile('Szacunkowe zużycie', enough && hasBurned ? formatKcal(average(full, 'burned')) : '--', enough && hasBurned ? `na co dzień ${formatKcal(average(full, 'base'))} + treningi ${formatKcal(average(full, 'training'))}` : 'średnio dziennie', BURNED_HINT)
-        + tile('Bilans', balance === null ? '--' : formatBalance(balance), balance === null ? 'średnio dziennie' : `${describeBalance(balance)}, średnio dziennie`)
+        + tile('Bilans', balance === null ? '--' : this.balanceText(full, formatBalance(balance)), balance === null ? 'średnio dziennie' : `${describeBalance(balance)}, średnio dziennie`)
         + tile('Pełne dni', `${full.length} z ${CALORIE_DAYS}`, 'z nich liczone są średnie')
       : this.calorieDayTiles(days[this.calorieDay], tile);
     this.renderCalorieSwitch(isWeek ? recent : [days[this.calorieDay]], lastWeek);
@@ -186,7 +195,8 @@ Object.assign(app, {
     advice.textContent = !enough
       ? this.calorieWeek ? `W tym tygodniu są mniej niż ${CALORIE_MIN_DAYS} pełne dni, więc nie ma średniej.` : `Porada pojawi się, gdy w ostatnich 7 dniach będą co najmniej ${CALORIE_MIN_DAYS} pełne dni, czyli takie, w których każdy posiłek jest odhaczony albo pominięty.`
       : hasBurned ? calorieAdvice({ days: full, profile, weight: byDate(this.weights).pop().value }).text : '';
-    advice.className = `week-status ${enough ? 'is-done' : ''}`;
+    const tone = enough && hasBurned ? this.balanceTone(full) : '';
+    advice.className = `week-status ${{ good: 'is-done', watch: '' }[tone] ?? 'is-neutral'}`;
 
     const weightAge = this.weights.length ? daysBetween(byDate(this.weights).pop().date, dayKey(new Date())) : 0;
     const unknown = recent.reduce((sum, day) => sum + day.trainingUnknown, 0);
@@ -229,7 +239,7 @@ Object.assign(app, {
     const known = this.hasBalance(day);
     return tile('Posiłki', day.entries ? formatKcal(day.eaten) : '--', day.extras.calories ? `w tym spoza planu ${formatKcal(day.extras.calories)}` : 'zjedzone tego dnia')
       + tile('Szacunkowe zużycie', day.burned === null ? '--' : formatKcal(day.burned), day.burned === null ? 'cały dzień' : `na co dzień ${formatKcal(day.base)} + treningi ${formatKcal(day.training)}`, BURNED_HINT)
-      + tile('Bilans', known ? formatBalance(day.balance) : '--', !known ? (day.burned === null ? 'uzupełnij Moje dane' : calorieReason(day)) : today ? 'na razie, dzień trwa' : day.full ? describeBalance(day.balance) : `niepełny dzień, ${calorieReason(day)}`)
+      + tile('Bilans', known ? (today ? formatBalance(day.balance) : this.balanceText([day], formatBalance(day.balance))) : '--', !known ? (day.burned === null ? 'uzupełnij Moje dane' : calorieReason(day)) : today ? 'na razie, dzień trwa' : day.full ? describeBalance(day.balance) : `niepełny dzień, ${calorieReason(day)}`)
       + tile('Odhaczone', `${day.ticked} z ${day.planned}`, day.skipped ? `pominięte: ${day.skipped}` : 'posiłki i dodatki');
   },
 
@@ -240,6 +250,17 @@ Object.assign(app, {
   },
 
   hasBalance: day => day.balance !== null && day.eaten > 0,
+
+  // Tylko pełne dni: z niepełnego nie wiadomo jeszcze, czy bilans zgadza się z celem.
+  balanceTone(days) {
+    if (!days.length || !days.every(day => day.full && this.hasBalance(day))) return '';
+    return calorieTone(calorieKind({ days, profile: readProfile() || {}, weight: byDate(this.weights).pop()?.value }));
+  },
+
+  balanceText(days, text) {
+    const tone = this.balanceTone(days);
+    return tone ? `<span class="tone-${tone}">${text}</span>` : text;
+  },
 
   moveCalorieDay(step) {
     const change = step === 'today' ? -Infinity : step === 'prev' ? 1 : -1;
@@ -252,7 +273,7 @@ Object.assign(app, {
     const burned = day.burned === null ? (day.training ? `treningi ${formatKcal(day.training)}` : '') : `szacunkowe zużycie ${formatKcal(day.burned)}${day.training ? ` (w tym treningi ${formatKcal(day.training)})` : ''}`;
     const reason = calorieReason(day);
     const state = day.full ? describeBalance(day.balance) : 'niepełny dzień';
-    const value = this.hasBalance(day) ? `${formatBalance(day.balance)} ${state}` : day.full ? formatKcal(day.eaten) : state;
+    const value = this.hasBalance(day) ? this.balanceText([day], `${formatBalance(day.balance)} ${state}`) : day.full ? formatKcal(day.eaten) : state;
     return `
       <div class="measurement-item ${day.full ? '' : 'is-partial'}" data-date="${day.date}"><div class="measurement-info">
         <div class="measurement-date">${this.formatDate(day.date)}</div>

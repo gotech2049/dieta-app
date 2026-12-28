@@ -1624,12 +1624,16 @@ function renderDayCalories(selectedByDay, portions = readPortions()) {
     output.title = !totalCalories ? 'Brak zaplanowanych posiłków' : isNextWeek() ? 'Kalorie w planie' : balance < 0
       ? `Do planu brakuje ${Math.abs(balance)} kcal`
       : balance > 0 ? `Plan przekroczony o ${balance} kcal` : 'Bilans zgodny z planem';
-    output.classList.toggle('is-deficit', balance < 0 && !isNextWeek());
-    output.classList.toggle('is-balanced', totalCalories > 0 && balance === 0);
+    // Zielony: zgodnie z planem. Pomarańczowy: ponad plan albo miniony dzień z brakami. Dzień, który trwa, nie ma koloru.
+    const isOver = !isNextWeek() && totalCalories > 0 && balance > 0;
+    const isPast = getLocalDateKey(getPlannerDayDate(day)) < getLocalDateKey(new Date());
+    output.classList.toggle('is-watch', isOver || (!isNextWeek() && isPast && balance < 0));
+    output.classList.toggle('is-good', !isNextWeek() && totalCalories > 0 && balance === 0);
+    output.closest('.day-box').classList.toggle('is-over', isOver);
 
-    // Żółty komunikat, gdy odhaczone i dodatkowe jedzenie ma więcej kalorii niż plan dnia.
+    // Pomarańczowy komunikat, gdy odhaczone i dodatkowe jedzenie ma więcej kalorii niż plan dnia.
     const over = document.querySelector(`.day-over[data-day="${day}"]`);
-    over.hidden = isNextWeek() || !totalCalories || balance <= 0;
+    over.hidden = !isOver;
     over.textContent = over.hidden ? '' : `O ${balance} kcal więcej, niż było w planie na ten dzień.`;
 
     const macrosOutput = document.querySelector(`.day-macros[data-day="${day}"]`);
