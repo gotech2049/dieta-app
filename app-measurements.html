@@ -83,9 +83,10 @@
             <button class="chart-filter-btn" data-weight-range="all" data-click="app.updateChartRange('all')">Całość</button>
           </div>
 
+          <p id="chart-series-label" class="series-label">Pokaż na wykresie</p>
+          <div id="chart-series" class="chart-series" role="group" aria-labelledby="chart-series-label"></div>
+
           <div class="weight-chart-wrap">
-            <label for="chart-series">Pokaż na wykresie</label>
-            <select id="chart-series" class="chart-series"></select>
             <div id="weight-chart" class="weight-chart"></div>
             <div id="all-charts" class="all-charts" hidden></div>
             <div id="chart-tooltip" class="chart-tooltip" hidden></div>
@@ -293,6 +294,7 @@
     <script src="static/js/core.js"></script>
     <script src="static/js/substitutes.js"></script>
     <script src="static/js/measurements-data.js"></script>
+    <script src="static/js/send-reminder.js"></script>
     <script src="static/js/measurements.js"></script>
     <script src="static/js/strava.js"></script>
     <script src="static/js/calories.js"></script>

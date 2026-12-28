@@ -217,10 +217,6 @@ let app = {
     this.refresh();
     document.getElementById('import-file').addEventListener('change', (e) => this.handleImport(e));
     document.getElementById('profile-goal').innerHTML = `<option value="">nie wybrano</option>${Object.entries(GOALS).map(([goal, label]) => `<option value="${goal}">${label}</option>`).join('')}`;
-    const series = document.getElementById('chart-series');
-    series.innerHTML = `<option value="all">Wszystkie parametry</option>${Object.entries(CHART_SERIES).map(([value, label]) => `<option value="${value}">${label} (${seriesUnit(value)})</option>`).join('')}`;
-    series.value = this.chartSeries;
-    series.addEventListener('change', () => this.showSeries(series.value));
     this.addExtraReadings();
     window.addEventListener('resize', () => this.drawChart());
     // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
@@ -296,8 +292,14 @@ let app = {
 
   showSeries(series) {
     this.chartSeries = series;
-    document.getElementById('chart-series').value = series;
     this.drawChart();
+  },
+
+  // Przyciski wyboru: waga i tylko te obwody, które mają pomiary.
+  renderSeriesButtons() {
+    const shown = Object.keys(CHART_SERIES).filter(series => series === 'weight' || series === this.chartSeries || this.seriesEntries(series).length);
+    document.getElementById('chart-series').innerHTML = [...shown, ...(shown.length > 1 ? ['all'] : [])].map(series =>
+      `<button type="button" class="series-btn ${series === this.chartSeries ? 'is-active' : ''}" aria-pressed="${series === this.chartSeries}" data-click="app.showSeries('${series}')">${series === 'all' ? 'Wszystkie' : CHART_SERIES[series]}</button>`).join('');
   },
 
   // Wartości jednej serii wykresu: [{ date, value }].
@@ -361,6 +363,7 @@ let app = {
   },
 
   drawChart() {
+    this.renderSeriesButtons();
     const chart = document.getElementById('weight-chart');
     const preview = document.getElementById('chart-preview');
     const showAll = this.chartSeries === 'all';
@@ -508,11 +511,15 @@ let app = {
   renderWeekStatus(elementId, list) {
     const today = dayKey(new Date());
     const last = this.entriesInWeek(list, today).pop();
+    const latest = byDate(list).pop();
+    const due = !latest || daysBetween(latest.date, today) >= MEASURE_EVERY_DAYS; // ta sama zasada co na stronie głównej
     const element = document.getElementById(elementId);
-    element.classList.toggle('is-done', Boolean(last));
+    element.classList.toggle('is-done', !due);
     element.textContent = last
       ? `✓ Pomiar z tego tygodnia (tydzień ${weekOf(today).week}) jest zapisany: ${this.formatDate(last.date)}.`
-      : `W tym tygodniu (tydzień ${weekOf(today).week}) nie ma pomiaru.${list.length ? ` Ostatni: ${this.formatDate(byDate(list).pop().date)}.` : ''} Pominięty tydzień niczego nie psuje, wykres i komentarze go uwzględniają.`;
+      : due
+        ? `Czas na pomiar (tydzień ${weekOf(today).week}).${latest ? ` Ostatni: ${this.formatDate(latest.date)}.` : ''}`
+        : `Ostatni pomiar: ${this.formatDate(latest.date)}. Następny wypada tydzień po nim.`;
   },
 
   // Pytanie, gdy wartość wygląda na pomyłkę (np. 97 zamiast 79). values: [{ label, value, unit, entries }].
