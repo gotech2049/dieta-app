@@ -444,6 +444,10 @@ textarea {
   color: var(--text);
 }
 
+.dietitian-message {
+  margin-top: 8px;
+}
+
 .note-tags input {
   width: 18px;
   height: 18px;
@@ -607,6 +611,83 @@ textarea {
   max-width: 100%;
   margin-bottom: 12px;
   padding: 8px 12px;
+}
+
+.all-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.all-charts[hidden],
+.weight-chart[hidden] {
+  display: none;
+}
+
+.weight-chart-wrap:has(> .all-charts:not([hidden])) {
+  height: auto;
+}
+
+#weight-list .measurement-item,
+#circumference-list .measurement-item {
+  flex-wrap: wrap;
+}
+
+#weight-list .measurement-info,
+#circumference-list .measurement-info {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+
+#weight-list .measurement-actions,
+#circumference-list .measurement-actions {
+  margin-left: auto;
+}
+
+.progress-comment {
+  margin: 0 0 18px;
+}
+
+.progress-comment[hidden] {
+  display: none;
+}
+
+.mini-chart {
+  display: block;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(123, 223, 242, 0.2);
+  border-radius: 14px;
+  background: rgba(10, 15, 25, 0.96);
+  box-shadow: none;
+  text-shadow: none;
+  color: var(--text);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.mini-chart span {
+  display: block;
+}
+
+.mini-chart .mini-name,
+.mini-chart .mini-change {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.mini-chart .mini-value {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.mini-chart svg {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin: 6px 0;
 }
 
 .weight-chart {
@@ -1012,6 +1093,8 @@ input[type="date"] {
         <button type="button" id="profile-edit" data-click="app.showProfileDialog()">Dodaj</button>
       </div>
 
+      <p id="progress-comment" class="week-status is-done progress-comment" hidden></p>
+
       <div class="tabs">
         <button class="tab-btn active" data-click="app.switchTab('weight')">Waga</button>
         <button class="tab-btn" data-click="app.switchTab('circumference')">Obwody</button>
@@ -1033,9 +1116,9 @@ input[type="date"] {
             <span class="metric-sub" id="min-weight-date">--</span>
           </div>
           <div class="metric-tile">
-            <span class="metric-label">Łączna zmiana</span>
+            <span class="metric-label" id="total-change-label">Zmiana wagi</span>
             <span class="metric-value" id="total-change">--</span>
-            <span class="metric-sub">od pierwszego pomiaru</span>
+            <span class="metric-sub" id="total-change-since">od pierwszego pomiaru</span>
           </div>
           <div class="metric-tile">
             <span class="metric-label">Pomiary</span>
@@ -1063,6 +1146,7 @@ input[type="date"] {
             <label for="chart-series">Pokaż na wykresie</label>
             <select id="chart-series" class="chart-series"></select>
             <div id="weight-chart" class="weight-chart"></div>
+            <div id="all-charts" class="all-charts" hidden></div>
             <div id="chart-tooltip" class="chart-tooltip" hidden></div>
           </div>
 
@@ -1124,7 +1208,7 @@ input[type="date"] {
     <!-- Profile Dialog -->
     <div id="profile-dialog" class="dialog-backdrop">
       <div class="dialog">
-        <h3>Wiek, wzrost i płyny</h3>
+        <h3>Wiek, wzrost i cel</h3>
         <form id="profile-form" data-submit="app.saveProfile(event)">
           <div class="input-group">
             <label for="profile-birth">Data urodzenia (wiek policzy się sam)</label>
@@ -1135,8 +1219,8 @@ input[type="date"] {
             <input id="profile-height" type="number" step="0.5" min="50" max="250" inputmode="decimal" />
           </div>
           <div class="input-group">
-            <label for="profile-fluids">Płyny dziennie (ok. litrów)</label>
-            <input id="profile-fluids" type="number" step="0.05" min="0.1" max="10" inputmode="decimal" placeholder="np. 1,5" />
+            <label for="profile-goal">Cel (do komentarza i tabeli dla dietetyka)</label>
+            <select id="profile-goal"></select>
           </div>
           <div class="dialog-actions">
             <button type="button" data-click="app.closeDialog('profile-dialog')">Zamknij</button>
@@ -1240,7 +1324,7 @@ input[type="date"] {
       <div class="dialog">
         <h3>Pomiary dla dietetyka</h3>
         <form id="dietitian-form" data-submit="app.saveDietitianExcel(event)">
-          <p class="chart-preview">Imię, nazwisko i cel trafią tylko do tego pliku. Aplikacja ich nie zapisuje.</p>
+          <p class="chart-preview">Imię i nazwisko trafią tylko do tego pliku. Aplikacja ich nie zapisuje.</p>
           <div class="input-group">
             <label for="dietitian-first">Imię</label>
             <input id="dietitian-first" type="text" maxlength="60" autocomplete="off" />
@@ -1261,6 +1345,10 @@ input[type="date"] {
           <div class="input-group">
             <label for="dietitian-start">Pomiary od dnia (pomiar początkowy)</label>
             <input id="dietitian-start" type="date" required />
+          </div>
+          <div class="input-group">
+            <div class="note-tags"><label><input id="dietitian-add-message" type="checkbox" />Dodaj wiadomość do e-maila</label></div>
+            <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="600" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
           </div>
           <div class="dialog-actions">
             <button type="button" data-click="app.closeDialog('dietitian-dialog')">Zamknij</button>
