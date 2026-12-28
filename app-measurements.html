@@ -473,35 +473,143 @@ textarea {
   padding: 0;
 }
 
-#dietitian-weeks details {
-  margin-bottom: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+/* Okno „Dla dietetyka”: szersze, z przyciemnioną stroną i przyciskami zawsze na dole. */
+#dietitian-dialog {
+  width: min(640px, calc(100vw - 24px));
+  box-shadow: 0 0 0 100vmax rgba(3, 7, 15, 0.78), inset 3px 0 0 rgba(126, 249, 198, 0.72);
+}
+
+#dietitian-dialog .dialog {
+  padding: 20px;
+}
+
+#dietitian-dialog h3 {
+  font-size: 1.05rem;
+}
+
+#dietitian-dialog h4 {
+  margin: 20px 0 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #89f0ca;
+}
+
+#dietitian-dialog p {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  text-align: left;
+}
+
+#dietitian-dialog label {
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.report-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+
+.report-fields .input-group {
+  margin-bottom: 12px;
+}
+
+.report-weeks + details {
+  margin-top: 12px;
 }
 
 #dietitian-weeks summary {
+  padding: 10px 0;
+  color: var(--muted);
   cursor: pointer;
-  font-size: 0.82rem;
+  font-size: 0.88rem;
 }
 
-.report-state {
-  margin-left: 8px;
-  color: #89f0ca;
-  font-size: 0.72rem;
+.report-weeks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px 28px;
 }
 
 .report-week {
   display: grid;
-  grid-template-columns: 1fr 74px 84px;
+  grid-template-columns: minmax(0, 1fr) 70px 78px;
   align-items: center;
   gap: 6px 8px;
-  margin-top: 8px;
-  font-size: 0.78rem;
+  font-size: 0.9rem;
+}
+
+.report-week strong {
+  font-weight: 600;
+}
+
+.report-week span {
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
 }
 
 .report-week input {
-  padding: 7px 8px;
+  padding: 7px;
+  border-color: rgba(142, 203, 255, 0.4);
+  text-align: center;
+}
+
+.report-message {
+  margin: 16px 0;
+}
+
+.dialog-close {
+  float: right;
+  width: 40px;
+  min-width: 0;
+  height: 40px;
+  margin: -8px -8px 0 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+#dietitian-dialog .dialog-actions {
+  position: sticky;
+  bottom: -20px;
+  margin: 14px -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: #07141a;
+}
+
+#dietitian-dialog .dialog-actions button {
+  padding: 10px 14px;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+/* Główny przycisk to e-mail, Excel ma ramkę, a PDF jest zwykłym linkiem po lewej. */
+#dietitian-dialog .dialog-actions button:not(.primary) {
+  border-color: rgba(142, 203, 255, 0.6);
+  background: rgba(142, 203, 255, 0.12);
+  color: var(--text);
+}
+
+#dietitian-dialog .dialog-actions button.report-pdf:not(.primary) {
+  margin-right: auto;
+  padding-left: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+  letter-spacing: 0;
+  text-decoration: underline;
+  text-transform: none;
+  text-underline-offset: 4px;
 }
 
 #dietitian-print {
@@ -1410,45 +1518,44 @@ input[type="date"] {
     <!-- Dietitian Excel Dialog -->
     <div id="dietitian-dialog" class="dialog-backdrop">
       <div class="dialog">
+        <button type="button" class="dialog-close" aria-label="Zamknij" data-click="app.closeDialog('dietitian-dialog')">×</button>
         <h3>Pomiary dla dietetyka</h3>
         <form id="dietitian-form" data-submit="app.saveDietitianExcel(event)">
-          <p class="chart-preview">Imię i nazwisko trafią tylko do tego pliku. Aplikacja ich nie zapisuje.</p>
-          <div class="input-group">
-            <label for="dietitian-first">Imię</label>
-            <input id="dietitian-first" type="text" maxlength="60" autocomplete="off" />
+          <h4>Dane do raportu</h4>
+          <div class="report-fields">
+            <div class="input-group">
+              <label for="dietitian-first">Imię</label>
+              <input id="dietitian-first" type="text" maxlength="60" autocomplete="off" />
+            </div>
+            <div class="input-group">
+              <label for="dietitian-last">Nazwisko</label>
+              <input id="dietitian-last" type="text" maxlength="60" autocomplete="off" />
+            </div>
+            <div class="input-group">
+              <label for="dietitian-goal">Cel</label>
+              <select id="dietitian-goal">
+                <option value="">nie wybrano</option>
+                <option value="REDUKCJA WAGI">Redukcja wagi</option>
+                <option value="UTRZYMANIE WAGI">Utrzymanie wagi</option>
+                <option value="BUDOWANIE MASY">Budowanie masy</option>
+              </select>
+            </div>
+            <div class="input-group">
+              <label for="dietitian-start">Pomiar początkowy</label>
+              <input id="dietitian-start" type="date" required />
+            </div>
           </div>
-          <div class="input-group">
-            <label for="dietitian-last">Nazwisko</label>
-            <input id="dietitian-last" type="text" maxlength="60" autocomplete="off" />
-          </div>
-          <div class="input-group">
-            <label for="dietitian-goal">Cel</label>
-            <select id="dietitian-goal">
-              <option value="">nie wybrano</option>
-              <option value="REDUKCJA WAGI">Redukcja wagi</option>
-              <option value="UTRZYMANIE WAGI">Utrzymanie wagi</option>
-              <option value="BUDOWANIE MASY">Budowanie masy</option>
-            </select>
-          </div>
-          <div class="input-group">
-            <label for="dietitian-start">Pomiary od dnia (pomiar początkowy)</label>
-            <input id="dietitian-start" type="date" required />
-          </div>
-          <div class="input-group">
-            <label>Treningi w tygodniu</label>
-            <p class="field-hint">Treningi dodane przyciskiem „Dodaj trening” są już policzone. Dopisz pozostałe i łączny czas.</p>
-            <div id="dietitian-weeks"></div>
-            <button type="button" id="dietitian-more-weeks" data-click="app.showAllReportWeeks()" hidden></button>
-          </div>
-          <div class="input-group">
+          <p>Imię i nazwisko trafią tylko do pliku. Aplikacja ich nie zapisuje.</p>
+          <h4>Treningi (nieobowiązkowo)</h4>
+          <div id="dietitian-weeks"></div>
+          <div class="report-message">
             <div class="note-tags"><label><input id="dietitian-add-message" type="checkbox" />Dodaj wiadomość do e-maila</label></div>
             <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="600" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
           </div>
           <div class="dialog-actions">
-            <button type="button" data-click="app.closeDialog('dietitian-dialog')">Zamknij</button>
-            <button type="button" data-saves-file data-click="app.printDietitian()">Drukuj / PDF</button>
-            <button type="button" id="dietitian-email" data-click="app.emailDietitian()">Wyślij e-mailem</button>
-            <button type="submit" data-saves-file class="primary">Pobierz Excel</button>
+            <button type="button" data-saves-file class="report-pdf" data-click="app.printDietitian()">Drukuj / PDF</button>
+            <button type="submit" data-saves-file>Pobierz Excel</button>
+            <button type="button" id="dietitian-email" class="primary" data-click="app.emailDietitian()">Wyślij e-mailem</button>
           </div>
         </form>
       </div>

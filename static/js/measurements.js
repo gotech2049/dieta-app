@@ -23,7 +23,7 @@ const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budow
 const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne' };
 const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport']; // te rodzaje są w tabeli dietetyka
 const REPORT_LIMITS = { count: 50, minutes: 5000 };
-const REPORT_WEEKS = 3; // tyle ostatnich tygodni od razu w oknie „Dla dietetyka”
+const REPORT_WEEKS = 2; // raport idzie co dwa tygodnie, więc tyle tygodni widać od razu, starsze są zwinięte
 const SEND_EVERY_DAYS = 14; // jak w formularzu dietetyka
 const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
 const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa razy”, osobno na każdym urządzeniu
@@ -1264,53 +1264,44 @@ let app = {
     document.getElementById('dietitian-form').reset();
     document.getElementById('dietitian-message').classList.add('hidden');
     const start = document.getElementById('dietitian-start');
-    document.getElementById('dietitian-email').classList.toggle('primary', isPhoneOrTablet(navigator));
     start.max = dayKey(new Date());
     start.value = this.startDate() || dietFirstDay(this.circumferences, this.weights);
     document.getElementById('dietitian-goal').value = (GOALS[readProfile()?.goal] || '').toUpperCase();
-    this.allReportWeeks = false;
     this.renderReportWeeks();
     document.getElementById('dietitian-dialog').classList.add('open');
   },
 
-  // Tygodnie z tabeli dietetyka (pierwszy to tydzień po pomiarze początkowym), od najnowszego.
-  reportWeeks() {
+  // Tygodnie z tabeli dietetyka (jej pierwszy tydzień to ten po pomiarze początkowym), po kolei.
+  // Od poniedziałku do środy bieżący tydzień dopiero się zaczął, więc go pomijamy.
+  reportWeeks(today = dayKey(new Date())) {
     const from = document.getElementById('dietitian-start').value;
-    const weeks = [];
-    if (!isDay(from)) return weeks;
+    if (!isDay(from)) return [];
     const first = dietAddDays(weekOf(from).start, 7);
-    for (let day = weekOf(dayKey(new Date())).start; day >= first; day = dietAddDays(day, -7)) weeks.push(day);
+    const current = weekOf(today).start;
+    const early = today <= dietAddDays(current, 2) && current > first;
+    const last = early ? dietAddDays(current, -7) : current;
+    const weeks = [];
+    for (let week = first; week <= last; week = dietAddDays(week, 7)) weeks.push(week);
     return weeks;
   },
 
   renderReportWeeks() {
-    const weeks = this.reportWeeks();
-    const shown = this.allReportWeeks ? weeks : weeks.slice(0, REPORT_WEEKS);
     const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
-    document.getElementById('dietitian-weeks').innerHTML = shown.map((week, index) => {
-      const saved = this.summaries.find(item => item.date === week);
-      const current = week === weekOf(dayKey(new Date())).start;
-      const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
-      return `
-        <details data-week="${week}" ${saved ? '' : 'open'}>
-          <summary>${short(week)}–${short(dietAddDays(week, 6))}${current ? ' (ten tydzień)' : ''}<span class="report-state">${saved ? '✓ uzupełniony' : ''}</span></summary>
-          <div class="report-week">
-            <span></span><span>ile razy</span><span>razem minut</span>
-            ${REPORT_TRAININGS.map(type => {
-              const { count, minutes } = weekTraining(type, week, this.trainings, this.summaries);
-              return `<span>${TRAINING_LABELS[type]}</span>${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}`;
-            }).join('')}
-          </div>
-        </details>`;
-    }).join('') || '<p class="field-hint">Pierwszy tydzień w tabeli zaczyna się w poniedziałek po pomiarze początkowym.</p>';
-    const more = document.getElementById('dietitian-more-weeks');
-    more.hidden = weeks.length <= REPORT_WEEKS || this.allReportWeeks;
-    more.textContent = `Pokaż wcześniejsze tygodnie (${weeks.length - REPORT_WEEKS})`;
-  },
-
-  showAllReportWeeks() {
-    this.allReportWeeks = true;
-    this.renderReportWeeks();
+    const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
+    const form = week => `
+      <div class="report-week" data-week="${week}" role="group" aria-label="Tydzień ${short(week)}–${short(dietAddDays(week, 6))}">
+        <strong>${short(week)}–${short(dietAddDays(week, 6))}</strong><span>ile razy</span><span>minuty</span>
+        ${REPORT_TRAININGS.map(type => {
+          const { count, minutes } = weekTraining(type, week, this.trainings, this.summaries);
+          return `<div>${type === 'sport' ? 'zajęcia' : TRAINING_LABELS[type]}</div>${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}`;
+        }).join('')}
+      </div>`;
+    const weeks = this.reportWeeks();
+    const older = weeks.slice(0, -REPORT_WEEKS);
+    document.getElementById('dietitian-weeks').innerHTML = weeks.length
+      ? `<div class="report-weeks">${weeks.slice(-REPORT_WEEKS).map(form).join('')}</div>
+        ${older.length ? `<details><summary>Starsze tygodnie (${older.length})</summary><div class="report-weeks">${older.reverse().map(form).join('')}</div></details>` : ''}`
+      : '<p>Pierwszy tydzień w tabeli zaczyna się w poniedziałek po pomiarze początkowym.</p>';
   },
 
   // Zapisuje się od razu po zmianie pola. Treningów dodanych ręcznie nie da się tu odjąć.
@@ -1332,7 +1323,6 @@ let app = {
     // Stały identyfikator: ten sam tydzień na dwóch urządzeniach to jeden wpis.
     if (entry) this.summaries.push({ id: `s_${week.replace(/-/g, '')}`, date: week, ...entry });
     this.saveData();
-    element.querySelector('.report-state').textContent = entry ? '✓ uzupełniony' : '';
   },
 
   // Tabela w układzie arkusza dietetyka. Imię i nazwisko nie są nigdzie zapisywane.
