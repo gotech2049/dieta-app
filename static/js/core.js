@@ -358,8 +358,18 @@ function hasMacros(recipe) {
   return MACRO_FIELDS.some(field => Number(recipe?.[field]) > 0);
 }
 
-// meals: { posiłek: przepis | null }, eatenMeals: { posiłek: true }, portions: { posiłek: liczba }.
-function summarizeDay(meals, eatenMeals = {}, portions = {}) {
+// Jedzenie spoza planu z jednego dnia: { id: { name, calories } }. Bez calories = nie wiadomo ile.
+function sumExtras(extras) {
+  const list = Object.values(extras || {});
+  return {
+    count: list.length,
+    calories: list.reduce((sum, item) => sum + (Number(item.calories) || 0), 0),
+    unknown: list.filter(item => !Number.isFinite(item.calories)).length
+  };
+}
+
+// meals: { posiłek: przepis | null }, eatenMeals: { posiłek: true }, portions: { posiłek: liczba }, extras: jak w sumExtras.
+function summarizeDay(meals, eatenMeals = {}, portions = {}, extras = {}) {
   const planned = emptyNutrition();
   const eaten = emptyNutrition();
   Object.entries(meals || {}).forEach(([meal, recipe]) => {
@@ -370,6 +380,7 @@ function summarizeDay(meals, eatenMeals = {}, portions = {}) {
       if (eatenMeals?.[meal]) eaten[field] += nutrition[field];
     });
   });
+  eaten.calories += sumExtras(extras).calories;
   Object.keys(planned).forEach(field => {
     planned[field] = Math.round(planned[field]);
     eaten[field] = Math.round(eaten[field]);
@@ -378,16 +389,16 @@ function summarizeDay(meals, eatenMeals = {}, portions = {}) {
 }
 
 // Podsumowanie tygodnia. Średnia jest liczona z planu i tylko z dni, które mają posiłki.
-function summarizeWeek(selectedByDay, eaten = {}, portions = {}) {
-  const week = { plannedMeals: 0, eatenMeals: 0, plannedCalories: 0, eatenCalories: 0, averageCalories: 0 };
+function summarizeWeek(selectedByDay, eaten = {}, portions = {}, { skipped = {}, extras = {} } = {}) {
+  const week = { plannedMeals: 0, eatenMeals: 0, skippedMeals: 0, plannedCalories: 0, eatenCalories: 0, averageCalories: 0 };
   let days = 0;
   DAYS.forEach(day => {
     const meals = Object.keys(selectedByDay?.[day] || {}).filter(meal => selectedByDay[day][meal]);
-    if (!meals.length) return;
-    days++;
-    const summary = summarizeDay(selectedByDay[day], eaten?.[day], portions?.[day]);
+    const summary = summarizeDay(selectedByDay?.[day], eaten?.[day], portions?.[day], extras[day]);
+    if (meals.length) days++;
     week.plannedMeals += meals.length;
     week.eatenMeals += meals.filter(meal => eaten?.[day]?.[meal]).length;
+    week.skippedMeals += meals.filter(meal => skipped[day]?.[meal]).length;
     week.plannedCalories += summary.planned.calories;
     week.eatenCalories += summary.eaten.calories;
   });

@@ -127,7 +127,7 @@ function mergeRecipeMaps(base, local, remote, conflicts, choice) {
   });
 }
 
-// Plan: { weeks: { id: { savedAt, days: { dzień: { posiłek: { name, portion, eaten, swaps } } }, bought } }, substitutes }.
+// Plan: { weeks: { id: { savedAt, days: { dzień: { posiłek: { name, portion, eaten, skipped, swaps } } }, bought, extras: { dzień: { id: { name, calories } } } } }, substitutes }.
 function cleanSyncPlan(plan) {
   const nutrition = value => (Array.isArray(value) && value.length === 4 && value.every(item => Number.isFinite(item) && item >= 0) ? value : null);
   const entries = value => (isMap(value) ? Object.entries(value).filter(([key]) => !UNSAFE_KEYS.has(key)) : []);
@@ -144,15 +144,20 @@ function cleanSyncPlan(plan) {
       days[day][meal] = {
         name: slot.name,
         ...(portion !== 1 ? { portion } : {}),
-        ...(slot.eaten === true ? { eaten: true } : {}),
+        ...(slot.eaten === true ? { eaten: true } : slot.skipped === true ? { skipped: true } : {}),
         ...(Object.keys(swaps).length ? { swaps } : {})
       };
     }));
     const bought = Object.fromEntries(entries(week?.bought)
       .map(([key, mark]) => [key, isMap(mark) ? Object.fromEntries(entries(mark).filter(([, amount]) => Number.isFinite(amount))) : mark])
       .filter(([, mark]) => mark === true || isMap(mark)));
-    if (!Object.keys(days).length && !Object.keys(bought).length) return;
-    clean.weeks[id] = { savedAt: typeof week.savedAt === 'string' ? week.savedAt : '', days, bought };
+    const extras = Object.fromEntries(DAYS.map(day => [day, Object.fromEntries(entries(week?.extras?.[day])
+      .filter(([key, extra]) => /^\w{1,40}$/.test(key) && typeof extra?.name === 'string' && extra.name.trim())
+      .map(([key, extra]) => [key, { name: extra.name.trim().slice(0, 60), ...(Number.isFinite(extra.calories) && extra.calories >= 0 ? { calories: extra.calories } : {}) }]))])
+      .filter(([, list]) => Object.keys(list).length));
+    const hasExtras = Object.keys(extras).length > 0;
+    if (!Object.keys(days).length && !Object.keys(bought).length && !hasExtras) return;
+    clean.weeks[id] = { savedAt: typeof week.savedAt === 'string' ? week.savedAt : '', days, bought, ...(hasExtras ? { extras } : {}) };
   });
   entries(plan?.substitutes).forEach(([key, list]) => {
     const items = (Array.isArray(list) ? list : []).filter(item => typeof item?.name === 'string').map(item => ({ name: item.name, nutrition: nutrition(item.nutrition) }));
@@ -217,7 +222,9 @@ function weekToDraft(id, week, recipeMap) {
     if (slot.portion) put(draft.portions, slot.portion);
     if (slot.swaps) put(draft.swaps, slot.swaps);
     if (slot.eaten) put(draft.eaten, true);
+    if (slot.skipped) put(draft.skipped ||= {}, true);
   }));
+  if (week.extras) draft.extras = week.extras;
   return draft;
 }
 
@@ -225,9 +232,9 @@ function draftToWeek(draft, bought) {
   const days = {};
   Object.entries(draft?.meals || {}).forEach(([day, meals]) => Object.entries(meals || {}).forEach(([meal, recipe]) => {
     if (!recipe?.name) return;
-    days[day] = { ...days[day], [meal]: { name: recipe.name, portion: draft.portions?.[day]?.[meal], eaten: draft.eaten?.[day]?.[meal], swaps: draft.swaps?.[day]?.[meal] } };
+    days[day] = { ...days[day], [meal]: { name: recipe.name, portion: draft.portions?.[day]?.[meal], eaten: draft.eaten?.[day]?.[meal], skipped: draft.skipped?.[day]?.[meal], swaps: draft.swaps?.[day]?.[meal] } };
   }));
-  return { savedAt: draft?.savedAt, days, bought: bought || {} };
+  return { savedAt: draft?.savedAt, days, bought: bought || {}, extras: draft?.extras };
 }
 
 // Historia { id tygodnia: wpis }. Pomiary z dawnego planera zostają na urządzeniu.
@@ -297,7 +304,10 @@ function writeLocalSync(data, local) {
       put(portionsKey, draft.portions);
       put(swapsKey, draft.swaps);
       put(boughtKey, { weekId: id, items: plan.weeks[id]?.bought || {} });
-      if (draftKey === WEEKLY_DRAFT_KEY) put(MEAL_EATEN_KEY, draft.eaten);
+      if (draftKey === WEEKLY_DRAFT_KEY) {
+        put(MEAL_EATEN_KEY, draft.eaten);
+        put(DAY_CHANGES_KEY, { skipped: draft.skipped || {}, extras: draft.extras || {} });
+      }
     });
     put(CUSTOM_SUBSTITUTES_KEY, plan.substitutes);
   }
@@ -517,7 +527,7 @@ async function mergePlannerSync(remote, state) {
       merged[SYNC_PLAN_FILE] = mergePlans(planWithoutPastWeeks(state.files[SYNC_PLAN_FILE]?.base, currentWeekId), planWithoutPastWeeks(local[SYNC_PLAN_FILE], currentWeekId), planWithoutPastWeeks(remotePlan, currentWeekId), conflicts, choice);
     }
     // Miniony tydzień zmieniany ostatnio na innym urządzeniu trafia do historii w tamtej wersji.
-    const past = Object.fromEntries(Object.entries(remotePlan?.weeks || {}).filter(([id, week]) => id < currentWeekId && Object.keys(week.days).length)
+    const past = Object.fromEntries(Object.entries(remotePlan?.weeks || {}).filter(([id, week]) => id < currentWeekId && (Object.keys(week.days).length || week.extras))
       .map(([id, week]) => [id, weekToDraft(id, week, merged[SYNC_RECIPES_FILE])]));
     merged[SYNC_HISTORY_FILE] = mergeHistories(remote[SYNC_HISTORY_FILE], local[SYNC_HISTORY_FILE], past);
 

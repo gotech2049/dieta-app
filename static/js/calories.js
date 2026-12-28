@@ -30,7 +30,7 @@ function restingCalories(profile, weight, day) {
 }
 
 // Kolejne dni od dzisiaj wstecz. weeks: szkic i historia planera, trainings: scalone treningi ze Stravy.
-// full = dzień się skończył, a wszystkie zaplanowane posiłki są odhaczone i mają kalorie.
+// full = dzień się skończył, każdy zaplanowany posiłek jest odhaczony albo pominięty, a wszystko, co zjedzone (także spoza planu), ma kalorie.
 function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Date()), count }) {
   const byStart = new Map(weeks.filter(week => isDay(week?.startDate)).map(week => [week.startDate, week]));
   const sorted = byDate(weights);
@@ -39,10 +39,13 @@ function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Da
     const week = byStart.get(weekOf(date).start);
     const day = DAYS[(parseDay(date).getDay() + 6) % 7];
     const meals = Object.entries(week?.meals?.[day] || {}).filter(([, recipe]) => recipe)
-      .map(([meal, recipe]) => ({ recipe: applySwaps(recipe, week.swaps?.[day]?.[meal]), factor: getPortion(week.portions, day, meal), eaten: Boolean(week.eaten?.[day]?.[meal]) }));
+      .map(([meal, recipe]) => ({ recipe: applySwaps(recipe, week.swaps?.[day]?.[meal]), factor: getPortion(week.portions, day, meal), eaten: Boolean(week.eaten?.[day]?.[meal]), skipped: Boolean(week.skipped?.[day]?.[meal]) }));
+    const extras = sumExtras(week?.extras?.[day]);
     const ticked = meals.filter(meal => meal.eaten);
-    const unknown = ticked.filter(meal => !(Number(meal.recipe.calories) > 0)).length;
-    const eaten = Math.round(ticked.reduce((sum, meal) => sum + recipeNutrition(meal.recipe, meal.factor).calories, 0));
+    const skipped = meals.filter(meal => meal.skipped && !meal.eaten).length;
+    const entries = meals.length + extras.count;
+    const unknown = ticked.filter(meal => !(Number(meal.recipe.calories) > 0)).length + extras.unknown;
+    const eaten = Math.round(ticked.reduce((sum, meal) => sum + recipeNutrition(meal.recipe, meal.factor).calories, extras.calories));
     const weight = (sorted.filter(item => item.date <= date).pop() || sorted[0])?.value;
     const resting = restingCalories(profile, weight, date);
     const base = resting === null ? null : Math.round(resting * DAILY_ACTIVITY / 10) * 10;
@@ -50,10 +53,10 @@ function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Da
     const training = done.reduce((sum, item) => sum + item.calories, 0);
     const burned = base === null ? null : base + training;
     return {
-      date, planned: meals.length, ticked: ticked.length, unknown, eaten, resting, base, training, burned,
+      date, planned: meals.length, ticked: ticked.length, skipped, extras, entries, unknown, eaten, resting, base, training, burned,
       trainingUnknown: done.filter(item => !item.calories).length,
       balance: burned === null ? null : eaten - burned,
-      full: back > 0 && meals.length >= CALORIE_MIN_MEALS && ticked.length === meals.length && !unknown
+      full: back > 0 && entries >= CALORIE_MIN_MEALS && ticked.length + skipped === meals.length && eaten > 0 && !unknown
     };
   });
 }
@@ -169,7 +172,7 @@ Object.assign(app, {
     const advice = document.getElementById('calorie-advice');
     advice.hidden = enough && !hasBurned;
     advice.textContent = !enough
-      ? `Porada pojawi się, gdy w ostatnich 7 dniach będą co najmniej ${CALORIE_MIN_DAYS} pełne dni, czyli takie z odhaczonymi wszystkimi posiłkami.`
+      ? `Porada pojawi się, gdy w ostatnich 7 dniach będą co najmniej ${CALORIE_MIN_DAYS} pełne dni, czyli takie, w których każdy posiłek jest odhaczony albo pominięty.`
       : hasBurned ? calorieAdvice({ days: full, profile, weight: byDate(this.weights).pop().value }).text : '';
     advice.className = `week-status ${enough ? 'is-done' : ''}`;
 
@@ -193,16 +196,17 @@ Object.assign(app, {
   renderCalorieDay(day) {
     const today = day.date === dayKey(new Date());
     const burned = day.burned === null ? (day.training ? `treningi ${formatKcal(day.training)}` : '') : `zużycie ${formatKcal(day.burned)}${day.training ? ` (w tym treningi ${formatKcal(day.training)})` : ''}`;
-    const reason = !day.planned ? 'brak posiłków w planie'
+    const reason = !day.entries ? 'brak posiłków w planie'
       : day.unknown ? 'jeden z posiłków nie ma podanych kalorii'
-      : day.ticked < day.planned ? `odhaczone posiłki: ${day.ticked} z ${day.planned}`
-      : day.planned < CALORIE_MIN_MEALS ? `w planie tylko ${day.planned === 1 ? '1 posiłek' : `${day.planned} posiłki`}` : '';
+      : day.ticked + day.skipped < day.planned ? `odhaczone posiłki: ${day.ticked} z ${day.planned}`
+      : !day.eaten ? 'nic nie jest odhaczone'
+      : day.entries < CALORIE_MIN_MEALS ? `zapisane tylko ${day.entries === 1 ? '1 posiłek' : `${day.entries} posiłki`}` : '';
     const value = today ? 'dzień trwa' : !day.full ? 'niepełny dzień' : day.balance === null ? formatKcal(day.eaten) : `${formatBalance(day.balance)} ${describeBalance(day.balance)}`;
     return `
       <div class="measurement-item ${day.full ? '' : 'is-partial'}"><div class="measurement-info">
         <div class="measurement-date">${this.formatDate(day.date)}</div>
         <div class="measurement-value">${value}</div>
-        <div class="measurement-meta">${[day.planned ? `posiłki ${formatKcal(day.eaten)}` : '', burned, reason].filter(Boolean).join(' · ')}</div>
+        <div class="measurement-meta">${[day.entries ? `posiłki ${formatKcal(day.eaten)}${day.extras.calories ? ` (w tym spoza planu ${formatKcal(day.extras.calories)})` : ''}` : '', day.skipped ? `pominięte: ${day.skipped}` : '', burned, reason].filter(Boolean).join(' · ')}</div>
       </div></div>`;
   },
 

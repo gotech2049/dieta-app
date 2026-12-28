@@ -7,6 +7,9 @@ function openMailDraft(subject, body) {
   link.click();
 }
 
+// Imię i nazwisko, tylko na życzenie i tylko w tej przeglądarce. Nazwa klucza trzyma je poza kopią danych i synchronizacją.
+const REPORT_NAME_KEY = 'dieta_report_name_v1'; // { first, last }
+
 const GAP_LINES = 6; // dłuższa lista mogłaby nie zmieścić się w linku otwierającym pocztę
 
 // Wyjaśnienie pustych miejsc w tabeli albo pusty tekst. weeks: poniedziałki kolejnych tygodni tabeli, od tygodnia 1.
@@ -50,6 +53,7 @@ let app = {
       this.renderGapsNote();
     });
     document.getElementById('dietitian-goal').addEventListener('change', event => { event.target.dataset.chosen = 'yes'; });
+    ['first', 'last', 'remember'].forEach(name => document.getElementById(`dietitian-${name}`).addEventListener('input', () => this.saveName()));
     // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
     window.addEventListener('storage', () => {
       this.loadData();
@@ -57,9 +61,24 @@ let app = {
     });
   },
 
-  // Pusty formularz: imienia, nazwiska i wiadomości aplikacja nie zapisuje.
+  saveName() {
+    const [first, last, remember] = ['first', 'last', 'remember'].map(name => document.getElementById(`dietitian-${name}`));
+    if (remember.checked) localStorage.setItem(REPORT_NAME_KEY, JSON.stringify({ first: first.value.trim(), last: last.value.trim() }));
+    else localStorage.removeItem(REPORT_NAME_KEY);
+  },
+
+  fillName() {
+    let name = null;
+    try { name = JSON.parse(localStorage.getItem(REPORT_NAME_KEY)); } catch { /* uszkodzony zapis: puste pola */ }
+    if (!name) return;
+    document.getElementById('dietitian-remember').checked = true;
+    ['first', 'last'].forEach(field => { document.getElementById(`dietitian-${field}`).value = typeof name[field] === 'string' ? name[field] : ''; });
+  },
+
+  // Pusty formularz, najwyżej z zapamiętanym imieniem i nazwiskiem. Wiadomości aplikacja nie zapisuje.
   prepareForm() {
     document.getElementById('dietitian-form').reset();
+    this.fillName();
     document.getElementById('dietitian-message').classList.add('hidden');
     ['start', 'goal'].forEach(name => { delete document.getElementById(`dietitian-${name}`).dataset.chosen; });
     this.refresh();
