@@ -1,4 +1,4 @@
-// Eksport do Excela dla dietetyka: układ jak w arkuszu „Monitorowanie postępów”, bez logo i zdjęcia.
+// Eksport do Excela dla dietetyka: układ jak w arkuszu „Monitorowanie postępów”, ale bez zdjęcia i bez dwóch kolumn, w których było.
 // Plik budujemy ręcznie (zip bez kompresji + XML), więc nie potrzeba żadnej biblioteki.
 
 const DIET_TRAININGS = [
@@ -52,43 +52,43 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   const baseStart = weekOf(from).start;
   const lastDate = [from, ...[...circ, ...wts, ...trs, ...events, ...summaries.filter(inScope)].map(item => item.date)].sort().pop();
   const weekCount = Math.max(DIET_MIN_WEEKS, dietWeeksBetween(baseStart, weekOf(lastDate).start));
-  const lastCol = 4 + weekCount;
+  const lastCol = 2 + weekCount;
   const cells = {};
   const merges = [];
   const set = (ref, cell) => { cells[ref] = cell; };
   const L = dietColName;
 
   // Dane osobowe
-  set('A1', { v: 'DANE OSOBOWE', s: DIET_STYLE.header });
-  ['B1', 'A2', 'B2'].forEach(ref => set(ref, { s: DIET_STYLE.header }));
-  set('C1', { v: 'IMIĘ', s: DIET_STYLE.header });
-  set('D1', { v: 'NAZWISKO', s: DIET_STYLE.header });
-  set('E1', { v: 'WIEK', s: DIET_STYLE.header });
-  set('F1', { v: 'WZROST', s: DIET_STYLE.header });
-  set('G1', { v: 'CEL - REDUKCJA WAGI, UTRZYMANIE WAGI, BUDOWANIE MASY [WYBRAĆ JEDEN]', s: DIET_STYLE.header });
-  ['H1', 'I1', 'J1', 'K1'].forEach(ref => set(ref, { s: DIET_STYLE.header }));
-  set('C2', { v: person.firstName || '', s: DIET_STYLE.blueText });
-  set('D2', { v: person.lastName || '', s: DIET_STYLE.blueText });
-  set('E2', { v: profile?.birthDate ? dietAge(profile.birthDate, today) : '', s: DIET_STYLE.blueText });
-  set('F2', { v: profile?.height || '', s: DIET_STYLE.blueText });
-  set('G2', { v: person.goal || '', s: DIET_STYLE.blueText });
-  ['H2', 'I2', 'J2', 'K2'].forEach(ref => set(ref, { s: DIET_STYLE.blueText }));
-  merges.push('A1:B2', 'G1:K1', 'G2:K2');
+  set('A1', { v: 'IMIĘ', s: DIET_STYLE.header });
+  set('B1', { v: 'NAZWISKO', s: DIET_STYLE.header });
+  set('C1', { v: 'WIEK', s: DIET_STYLE.header });
+  set('D1', { v: 'WZROST', s: DIET_STYLE.header });
+  set('E1', { v: 'CEL - REDUKCJA WAGI, UTRZYMANIE WAGI, BUDOWANIE MASY [WYBRAĆ JEDEN]', s: DIET_STYLE.header });
+  set('A2', { v: person.firstName || '', s: DIET_STYLE.blueText });
+  set('B2', { v: person.lastName || '', s: DIET_STYLE.blueText });
+  set('C2', { v: profile?.birthDate ? dietAge(profile.birthDate, today) : '', s: DIET_STYLE.blueText });
+  set('D2', { v: profile?.height || '', s: DIET_STYLE.blueText });
+  set('E2', { v: person.goal || '', s: DIET_STYLE.blueText });
+  for (let col = 6; col <= lastCol; col++) {
+    set(`${L(col)}1`, { s: DIET_STYLE.header });
+    set(`${L(col)}2`, { s: DIET_STYLE.blueText });
+  }
+  merges.push(`E1:${L(lastCol)}1`, `E2:${L(lastCol)}2`);
 
   // Nagłówki tygodni
-  set('C3', { v: 'POMIAR OBWODÓW CIAŁA [cm]', s: DIET_STYLE.green });
-  set('C4', { s: DIET_STYLE.green });
-  set('D3', { v: 'POMIARY POCZĄTKOWE [cm] (TYDZIEŃ 0)', s: DIET_STYLE.green });
-  set('D4', { s: DIET_STYLE.green });
-  set('E3', { v: 'POMIARY W KOLEJNYCH TYGODNIACH DIETY I TRENINGÓW', s: DIET_STYLE.green });
-  for (let col = 6; col <= lastCol; col++) set(`${L(col)}3`, { s: DIET_STYLE.green });
-  merges.push('C3:C4', 'D3:D4', `E3:${L(lastCol)}3`);
-  for (let k = 1; k <= weekCount; k++) set(`${L(4 + k)}4`, { v: `TYDZIEŃ ${k}`, s: DIET_STYLE.green });
+  set('A3', { v: 'POMIAR OBWODÓW CIAŁA [cm]', s: DIET_STYLE.green });
+  set('A4', { s: DIET_STYLE.green });
+  set('B3', { v: 'POMIARY POCZĄTKOWE [cm] (TYDZIEŃ 0)', s: DIET_STYLE.green });
+  set('B4', { s: DIET_STYLE.green });
+  set('C3', { v: 'POMIARY W KOLEJNYCH TYGODNIACH DIETY I TRENINGÓW', s: DIET_STYLE.green });
+  for (let col = 4; col <= lastCol; col++) set(`${L(col)}3`, { s: DIET_STYLE.green });
+  merges.push('A3:A4', 'B3:B4', `C3:${L(lastCol)}3`);
+  for (let k = 1; k <= weekCount; k++) set(`${L(2 + k)}4`, { v: `TYDZIEŃ ${k}`, s: DIET_STYLE.green });
 
   // Daty i obwody
   const weekStart = k => dietAddDays(baseStart, 7 * k);
-  set('C5', { v: 'DATA POMIARU', s: DIET_STYLE.yellow });
-  set('D5', { v: circ[0] ? dietSerial(circ[0].date) : '', s: DIET_STYLE.date });
+  set('A5', { v: 'DATA POMIARU', s: DIET_STYLE.yellow });
+  set('B5', { v: circ[0] ? dietSerial(circ[0].date) : '', s: DIET_STYLE.date });
   const numbers = {}; // numbers[col][row] = wartość liczbowa, do wyliczenia wzorów
   const setNumber = (col, row, value) => {
     (numbers[col] ||= {})[row] = value;
@@ -98,20 +98,20 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
 
   fields.forEach((field, i) => {
     const row = 6 + i;
-    set(`C${row}`, { v: CIRCUMFERENCE_LABELS[field], s: DIET_STYLE.text });
+    set(`A${row}`, { v: CIRCUMFERENCE_LABELS[field], s: DIET_STYLE.text });
     const initial = circ.find(c => c[field] && dietInWeek(c.date, weekOf(circ[0].date).start));
-    set(`D${row}`, { v: initial ? initial[field] : '', s: DIET_STYLE.blue });
-    if (initial) setNumber(4, row, initial[field]);
+    set(`B${row}`, { v: initial ? initial[field] : '', s: DIET_STYLE.blue });
+    if (initial) setNumber(2, row, initial[field]);
     for (let k = 1; k <= weekCount; k++) {
       const start = weekStart(k);
       const entry = circ.filter(c => c[field] && dietInWeek(c.date, start)).at(-1);
-      if (entry) setNumber(4 + k, row, entry[field]);
-      else set(`${L(4 + k)}${row}`, { s: DIET_STYLE.blue });
+      if (entry) setNumber(2 + k, row, entry[field]);
+      else set(`${L(2 + k)}${row}`, { s: DIET_STYLE.blue });
     }
   });
   for (let k = 1; k <= weekCount; k++) {
     const entry = lastInWeek(circ, weekStart(k));
-    set(`${L(4 + k)}5`, { v: entry ? dietSerial(entry.date) : '', s: DIET_STYLE.date });
+    set(`${L(2 + k)}5`, { v: entry ? dietSerial(entry.date) : '', s: DIET_STYLE.date });
   }
 
   // Wyliczenia jak w oryginalnym arkuszu (tydzień minus poprzedni, tydzień minus początek), ale liczą się tylko obwody
@@ -122,77 +122,77 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   };
   const differenceFormula = (col, other) => {
     const a = `${L(col)}6:${L(col)}13`;
-    const b = `${other === 4 ? '$D$6:$D$13' : `${L(other)}6:${L(other)}13`}`;
+    const b = `${other === 2 ? '$B$6:$B$13' : `${L(other)}6:${L(other)}13`}`;
     const both = `--ISNUMBER(${a}),--ISNUMBER(${b})`;
     return `IF(SUMPRODUCT(${both})>0,SUMPRODUCT(${both},${a})-SUMPRODUCT(${both},${b}),"")`;
   };
-  set('C14', { v: 'TYGODNIOWY UBYTEK CENTYMETRÓW [cm]', s: DIET_STYLE.yellow });
-  set('D14', { s: DIET_STYLE.yellow });
-  set('C15', { v: 'CAŁKOWITY UBYTEK CENTYMETRÓW [cm]', s: DIET_STYLE.yellow });
-  set('D15', { s: DIET_STYLE.yellow });
-  merges.push('C14:D14', 'C15:D15');
-  for (let col = 5; col <= lastCol; col++) {
+  set('A14', { v: 'TYGODNIOWY UBYTEK CENTYMETRÓW [cm]', s: DIET_STYLE.yellow });
+  set('B14', { s: DIET_STYLE.yellow });
+  set('A15', { v: 'CAŁKOWITY UBYTEK CENTYMETRÓW [cm]', s: DIET_STYLE.yellow });
+  set('B15', { s: DIET_STYLE.yellow });
+  merges.push('A14:B14', 'A15:B15');
+  for (let col = 3; col <= lastCol; col++) {
     set(`${L(col)}14`, { v: difference(col, col - 1), f: differenceFormula(col, col - 1), s: DIET_STYLE.blue });
-    set(`${L(col)}15`, { v: difference(col, 4), f: differenceFormula(col, 4), s: DIET_STYLE.blue });
+    set(`${L(col)}15`, { v: difference(col, 2), f: differenceFormula(col, 2), s: DIET_STYLE.blue });
   }
 
   // Waga
-  set('C16', { v: 'POMIAR WAGI [KG]', s: DIET_STYLE.text });
-  set('C17', { s: DIET_STYLE.text });
-  set('D16', { v: wts[0] ? wts[0].value : '', s: DIET_STYLE.blue });
-  set('D17', { s: DIET_STYLE.blue });
-  if (wts[0]) numbers[4] = { ...numbers[4], 16: wts[0].value };
+  set('A16', { v: 'POMIAR WAGI [KG]', s: DIET_STYLE.text });
+  set('A17', { s: DIET_STYLE.text });
+  set('B16', { v: wts[0] ? wts[0].value : '', s: DIET_STYLE.blue });
+  set('B17', { s: DIET_STYLE.blue });
+  if (wts[0]) numbers[2] = { ...numbers[2], 16: wts[0].value };
   for (let k = 1; k <= weekCount; k++) {
-    const col = 4 + k;
+    const col = 2 + k;
     const entry = lastInWeek(wts, weekStart(k));
     if (entry) numbers[col] = { ...numbers[col], 16: entry.value };
     set(`${L(col)}16`, { v: entry ? entry.value : '', s: DIET_STYLE.blue });
     set(`${L(col)}17`, { s: DIET_STYLE.blue });
   }
-  set('C18', { v: 'TYGODNIOWY UBYTEK WAGI [KG]', s: DIET_STYLE.yellow });
-  set('D18', { s: DIET_STYLE.yellow });
-  set('C19', { v: 'CAŁKOWITY UBYTEK WAGI [KG]', s: DIET_STYLE.yellow });
-  set('D19', { s: DIET_STYLE.yellow });
-  merges.push('C16:C17', 'C18:D18', 'C19:D19');
-  for (let col = 4; col <= lastCol; col++) merges.push(`${L(col)}16:${L(col)}17`);
+  set('A18', { v: 'TYGODNIOWY UBYTEK WAGI [KG]', s: DIET_STYLE.yellow });
+  set('B18', { s: DIET_STYLE.yellow });
+  set('A19', { v: 'CAŁKOWITY UBYTEK WAGI [KG]', s: DIET_STYLE.yellow });
+  set('B19', { s: DIET_STYLE.yellow });
+  merges.push('A16:A17', 'A18:B18', 'A19:B19');
+  for (let col = 2; col <= lastCol; col++) merges.push(`${L(col)}16:${L(col)}17`);
   for (let k = 1; k <= weekCount; k++) {
-    const col = 4 + k;
+    const col = 2 + k;
     const prev = col - 1;
     const hasWeek = numbers[col]?.[16] !== undefined;
     const hasPrev = numbers[prev]?.[16] !== undefined;
     const weekly = hasWeek && hasPrev ? dietRound(numbers[col][16] - numbers[prev][16]) : '';
     set(`${L(col)}18`, { v: weekly, f: `IF(AND(ISNUMBER(${L(col)}16),ISNUMBER(${L(prev)}16)),${L(col)}16-${L(prev)}16,"")`, s: DIET_STYLE.blue });
-    const total = hasWeek && numbers[4]?.[16] !== undefined ? dietRound(numbers[col][16] - numbers[4][16]) : '';
-    set(`${L(col)}19`, { v: total, f: `IF(AND(ISNUMBER(${L(col)}16),ISNUMBER($D$16)),${L(col)}16-$D$16,"")`, s: DIET_STYLE.blue });
+    const total = hasWeek && numbers[2]?.[16] !== undefined ? dietRound(numbers[col][16] - numbers[2][16]) : '';
+    set(`${L(col)}19`, { v: total, f: `IF(AND(ISNUMBER(${L(col)}16),ISNUMBER($B$16)),${L(col)}16-$B$16,"")`, s: DIET_STYLE.blue });
   }
 
   // Okoliczności tygodnia (zaznaczone w „Samopoczuciu”) i treningi
   set('A20', { v: 'Czy wystąpiła miesiączka, choroba, większy stres, problemy ze spaniem, spotkanie towarzyskie, urlop?', s: DIET_STYLE.orange });
-  ['B20', 'C20', 'D20'].forEach(ref => set(ref, { s: DIET_STYLE.orange }));
-  merges.push('A20:D20');
+  set('B20', { s: DIET_STYLE.orange });
+  merges.push('A20:B20');
   for (let k = 1; k <= weekCount; k++) {
     const happened = new Set(events.filter(n => dietInWeek(n.date, weekStart(k))).flatMap(noteEvents));
-    set(`${L(4 + k)}20`, { v: [...Object.values(NOTE_TAGS).filter(label => happened.delete(label)), ...happened].join(', '), s: DIET_STYLE.text });
+    set(`${L(2 + k)}20`, { v: [...Object.values(NOTE_TAGS).filter(label => happened.delete(label)), ...happened].join(', '), s: DIET_STYLE.text });
   }
 
   set('A21', { v: 'ILOŚĆ I RODZAJ TRENINGU W DANYM TYGODNIU', s: DIET_STYLE.orange });
-  ['A22', 'B22', 'C22', 'A23', 'B23', 'C23', 'A24', 'B24', 'C24', 'B21', 'C21'].forEach(ref => set(ref, { s: DIET_STYLE.orange }));
-  merges.push('A21:C24');
+  ['A22', 'A23', 'A24'].forEach(ref => set(ref, { s: DIET_STYLE.orange }));
+  merges.push('A21:A24');
   DIET_TRAININGS.forEach(([type, label], i) => {
     const row = 21 + i;
-    set(`D${row}`, { v: label, s: DIET_STYLE.text });
+    set(`B${row}`, { v: label, s: DIET_STYLE.text });
     for (let k = 1; k <= weekCount; k++) {
       const { count, minutes } = weekTraining(type, weekStart(k), trs, summaries);
       const text = [count ? `${count} ×` : '', `${minutes} min`].filter(Boolean).join(' / ');
-      set(`${L(4 + k)}${row}`, { v: minutes ? text : count || '', s: DIET_STYLE.integer });
+      set(`${L(2 + k)}${row}`, { v: minutes ? text : count || '', s: DIET_STYLE.integer });
     }
   });
 
   // Przypomnienie: wysyłka pomiarów co dwa tygodnie
-  for (let k = 2; k <= weekCount; k += 2) set(`${L(4 + k)}25`, { v: 'WYŚLIJ POMIARY', s: DIET_STYLE.red });
+  for (let k = 2; k <= weekCount; k += 2) set(`${L(2 + k)}25`, { v: 'WYŚLIJ POMIARY', s: DIET_STYLE.red });
 
-  const widths = { 1: 9.44, 2: 9.44, 3: 23.66, 4: 26.33 };
-  for (let col = 5; col <= lastCol; col++) widths[col] = 14.11;
+  const widths = { 1: 23.66, 2: 26.33 };
+  for (let col = 3; col <= lastCol; col++) widths[col] = 14.11;
   return { cells, merges, widths, heights: { 1: 22, 2: 22, 3: 30, 4: 30, 20: 62, 25: 30 }, lastCol };
 }
 

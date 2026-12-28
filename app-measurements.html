@@ -114,24 +114,29 @@
       <div id="calories-tab" class="tab-content">
         <div class="section">
           <h2>Bilans kaloryczny</h2>
-          <p class="field-hint">Średnio z ostatnich 7 dni, bez dzisiejszego</p>
+          <div id="calorie-ranges" class="chart-controls" role="group" aria-label="Okres bilansu"></div>
+          <p id="calorie-period" class="field-hint">Średnio z ostatnich 7 dni, bez dzisiejszego</p>
+          <div id="calorie-day-nav" class="calorie-day-nav">
+            <button type="button" id="calorie-day-prev" data-click="app.moveCalorieDay('prev')" aria-label="Poprzedni dzień">‹</button>
+            <strong id="calorie-day-name" aria-live="polite"></strong>
+            <button type="button" id="calorie-day-next" data-click="app.moveCalorieDay('next')" aria-label="Następny dzień">›</button>
+          </div>
           <div id="calorie-metrics" class="metrics-row"></div>
           <div id="calorie-profile" class="week-status send-reminder" hidden>
             <span id="calorie-profile-text"></span>
             <span class="measurement-actions"><button type="button" data-click="app.showProfileDialog()">uzupełnij</button></span>
           </div>
           <p id="calorie-advice" class="week-status"></p>
+          <p id="calorie-note" class="field-hint"></p>
         </div>
 
-        <div class="section">
-          <h2>Wykres bilansu</h2>
-          <div id="calorie-ranges" class="chart-controls" role="group" aria-label="Okres na wykresie"></div>
+        <div class="section" id="calorie-chart-section" hidden>
+          <h2>Ostatnie 7 dni</h2>
           <div class="weight-chart-wrap">
             <div class="calorie-legend"><span class="is-eaten">posiłki</span><span id="calorie-legend-burned" class="is-burned">zużycie</span></div>
             <div id="calorie-chart" class="weight-chart"></div>
             <div id="calorie-tooltip" class="chart-tooltip is-multiline" hidden></div>
           </div>
-          <p id="calorie-note" class="field-hint"></p>
         </div>
 
         <div class="section">

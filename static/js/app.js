@@ -1404,28 +1404,80 @@ function renderDayExtras() {
   });
 }
 
-function openExtraDialog(day) {
-  const dialog = document.getElementById('extra-dialog');
-  dialog.dataset.day = day;
-  document.getElementById('extra-title').textContent = `Spoza planu: ${day}`;
-  document.getElementById('extra-form').reset();
-  dialog.showModal();
+// Pole pod posiłkami dnia: po wpisaniu nazwy pojawia się porcja, waga i szacowane kalorie.
+const extraForms = () => [...document.querySelectorAll('.extra-form')];
+
+function extraFormHtml(day) {
+  return `
+    <form class="extra-form" data-day="${day}" autocomplete="off">
+      <input name="name" list="dish-names" maxlength="45" placeholder="+ Spoza planu, np. pizza" aria-label="Spoza planu: co to było (${day})" />
+      <div class="extra-details">
+        <label>Porcja <select name="size"><option value="small">mała</option><option value="medium" selected>średnia</option><option value="large">duża</option></select></label>
+        <label>Waga (g) <input name="grams" type="number" inputmode="numeric" min="1" max="5000" step="1" /></label>
+        <label>kcal <input name="calories" type="number" inputmode="numeric" min="0" max="9999" step="1" /></label>
+        <button type="submit">Dodaj</button>
+        <p class="extra-hint" aria-live="polite"></p>
+      </div>
+    </form>`;
 }
 
-function submitExtra(event) {
-  event.preventDefault();
-  const dialog = document.getElementById('extra-dialog');
-  const { name, calories } = event.target.elements;
+// changed: pole, które właśnie zmieniono. Ręcznie wpisane kalorie zostają, dopóki pole nie zostanie wyczyszczone.
+function updateExtraForm(form, changed) {
+  const { name, size, grams, calories } = form.elements;
+  const dish = findDish(name.value);
+  if (changed === 'calories') calories.dataset.typed = calories.value ? 'yes' : '';
+  if (changed === 'grams') grams.dataset.typed = grams.value ? 'yes' : '';
+  if (changed === 'size') grams.dataset.typed = '';
+  if (!grams.dataset.typed) grams.value = dish ? dishGrams(dish, size.value) : '';
+  if (!calories.dataset.typed && changed !== 'calories') calories.value = dish && Number(grams.value) > 0 ? dishCalories(dish, Number(grams.value)) : '';
+  size.disabled = !dish;
+  form.classList.toggle('is-open', Boolean(name.value.trim()));
+  form.querySelector('.extra-hint').textContent = dish
+    ? `Szacunek jak dla: ${dish.name}, ok. ${dish.per100} kcal w 100 g. Możesz poprawić.`
+    : 'Nie mam tego na liście, więc wpisz kalorie w przybliżeniu. Bez nich dzień nie wejdzie do średniej w „Kaloriach”.';
+}
+
+function submitExtra(form) {
+  const { name, grams, calories } = form.elements;
   const text = name.value.trim();
-  if (!text) {
-    name.value = '';
-    name.reportValidity();
-    return;
-  }
+  if (!text) return;
   const id = `x_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  setDayChange('extras', dialog.dataset.day, id, { name: text, ...(calories.value === '' ? {} : { calories: Number(calories.value) }) });
-  dialog.close();
+  setDayChange('extras', form.dataset.day, id, { name: grams.value ? `${text}, ${grams.value} g` : text, ...(calories.value === '' ? {} : { calories: Number(calories.value) }) });
+  form.reset();
+  [grams, calories].forEach(input => { input.dataset.typed = ''; });
+  updateExtraForm(form);
   buildPlanAndShoppingList();
+}
+
+// Odświeżenie planu (np. po synchronizacji) nie może skasować tego, co ktoś właśnie wpisuje.
+function keepExtraForms() {
+  const kept = extraForms().filter(form => form.elements.name.value).map(form => ({
+    day: form.dataset.day,
+    fields: ['name', 'size', 'grams', 'calories'].map(field => [field, form.elements[field].value, form.elements[field].dataset.typed || '']),
+    focused: form.contains(document.activeElement) ? document.activeElement.name : ''
+  }));
+  return () => kept.forEach(({ day, fields, focused }) => {
+    const form = extraForms().find(item => item.dataset.day === day);
+    fields.forEach(([field, value, typed]) => {
+      form.elements[field].value = value;
+      form.elements[field].dataset.typed = typed;
+    });
+    updateExtraForm(form);
+    if (focused) form.elements[focused]?.focus();
+  });
+}
+
+function setupExtraForms() {
+  document.getElementById('dish-names').replaceChildren(...Object.keys(DISHES).map(name => new Option('', name)));
+  const plan = document.getElementById('plan-output');
+  plan.addEventListener('input', event => {
+    const form = event.target.closest('.extra-form');
+    if (form) updateExtraForm(form, event.target.name);
+  });
+  plan.addEventListener('submit', event => {
+    event.preventDefault();
+    if (event.target.matches('.extra-form')) submitExtra(event.target);
+  });
 }
 
 // Podsumowanie tygodnia nad planem.
@@ -1687,6 +1739,7 @@ function renderMealSelectors(recipes) {
   });
   // Posiłki są domyślnie zwinięte. Rozwinięte zostają takie po odświeżeniu planu.
   const openMeals = new Set([...planOutput.querySelectorAll('.meal-entry:not(.is-hidden) .hide-meal-btn')].map(button => `${button.dataset.day}|${button.dataset.meal}`));
+  const restoreExtraForms = keepExtraForms();
   planOutput.innerHTML = DAYS.map(day => {
     const date = getPlannerDayDate(day);
     const formattedDate = date.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -1742,12 +1795,13 @@ function renderMealSelectors(recipes) {
         ${selectors}
         <div class="day-extras">
           <ul class="day-extras-list" data-day="${day}"></ul>
-          <button type="button" class="day-action-btn add-extra-btn" data-day="${day}" title="Dodaj coś, czego nie było w planie" aria-label="Dodaj jedzenie spoza planu (${day})">+ Spoza planu</button>
+          ${extraFormHtml(day)}
         </div>
       </div>
     `;
   }).join('');
 
+  restoreExtraForms();
   setActivePlannerDay(activeDay);
 
   document.querySelectorAll('select[data-day][data-meal]').forEach(select => {
@@ -1807,14 +1861,7 @@ function renderMealSelectors(recipes) {
       setMealSkipped(button.dataset.day, button.dataset.meal, isSkipped);
       setActivePlannerDay(button.dataset.day);
       buildPlanAndShoppingList();
-      showPlannerMessage(isSkipped ? 'Posiłek pominięty. Jeśli było coś innego, dodaj to przyciskiem „+ Spoza planu” pod posiłkami tego dnia.' : '');
-    });
-  });
-
-  document.querySelectorAll('.add-extra-btn').forEach(button => {
-    button.addEventListener('click', () => {
-      setActivePlannerDay(button.dataset.day);
-      openExtraDialog(button.dataset.day);
+      showPlannerMessage(isSkipped ? 'Posiłek pominięty. Jeśli było coś innego, dodaj to w polu „+ Spoza planu” pod posiłkami tego dnia.' : '');
     });
   });
 
@@ -2061,8 +2108,7 @@ function setupForm() {
     document.getElementById('ingredient-swap-dialog').close();
   });
 
-  document.getElementById('extra-form').addEventListener('submit', submitExtra);
-  document.getElementById('close-extra-dialog').addEventListener('click', () => document.getElementById('extra-dialog').close());
+  setupExtraForms();
 
   document.getElementById('copy-previous-week-btn').addEventListener('click', copyPreviousWeek);
 

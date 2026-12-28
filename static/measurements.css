@@ -1318,6 +1318,31 @@ input[type="date"] {
   white-space: pre-line;
 }
 
+.calorie-day-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.calorie-day-nav[hidden] {
+  display: none;
+}
+
+.calorie-day-nav button {
+  width: 44px;
+  min-width: 44px;
+  height: 40px;
+  padding: 0;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.calorie-day-nav button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .calorie-legend {
   display: flex;
   gap: 16px;

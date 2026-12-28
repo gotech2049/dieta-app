@@ -1378,21 +1378,57 @@ button:hover {
   overflow-wrap: anywhere;
 }
 
-.day-action-btn.add-extra-btn {
-  padding: 7px 12px;
+.extra-form input,
+.extra-form select {
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+}
+
+.extra-form > input {
+  border-color: rgba(255, 110, 219, 0.4);
+}
+
+.extra-details {
+  display: none;
+}
+
+.extra-form.is-open .extra-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: end;
+  margin-top: 8px;
+}
+
+.extra-details label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.extra-details label > * {
+  margin-top: 4px;
+}
+
+.extra-details button {
+  width: auto;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+}
+
+.extra-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
   font-size: 0.74rem;
 }
 
-#extra-form label {
-  display: block;
-  margin-bottom: 12px;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-#extra-form input {
-  width: 100%;
-  margin-top: 4px;
+@media (max-width: 600px) {
+  .extra-details button {
+    grid-column: 1 / -1;
+  }
 }
 
 .meal-replace-btn {
@@ -2145,18 +2181,7 @@ button:hover {
 
       <p id="planner-message" class="planner-message" aria-live="polite"></p>
 
-      <dialog id="extra-dialog" class="water-dialog" aria-labelledby="extra-title">
-        <form id="extra-form" class="water-dialog-content">
-          <h3 id="extra-title">Spoza planu</h3>
-          <label>Co to było? <input name="name" maxlength="60" required autocomplete="off" placeholder="np. kawałek ciasta" /></label>
-          <label>Kalorie (kcal) <input name="calories" type="number" inputmode="numeric" min="0" max="9999" step="1" /></label>
-          <p>Wystarczy przybliżona liczba. Bez niej ten dzień nie wejdzie do średnich w „Kaloriach”.</p>
-          <div class="water-dialog-actions">
-            <button type="button" id="close-extra-dialog" class="water-cancel-btn">Anuluj</button>
-            <button type="submit">Dodaj</button>
-          </div>
-        </form>
-      </dialog>
+      <datalist id="dish-names"></datalist>
 
       <dialog id="copy-day-dialog" class="water-dialog" aria-labelledby="copy-day-title">
         <div class="water-dialog-content">
@@ -2476,6 +2501,7 @@ button:hover {
     <script src="data/recipes-index.js" charset="utf-8"></script>
     <script src="static/js/core.js"></script>
     <script src="static/js/substitutes.js"></script>
+    <script src="static/js/dishes.js"></script>
     <script src="static/js/recipe-import.js"></script>
     <script src="static/js/files.js"></script>
     <script src="static/js/sync.js"></script>
