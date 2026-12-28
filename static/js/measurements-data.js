@@ -18,8 +18,10 @@ const CIRCUMFERENCE_LABELS = {
   neck: 'Szyja', arms: 'Ramię', chest: 'Klatka piersiowa', waist: 'Talia',
   belly: 'Pas', hips: 'Biodra', thighs: 'Udo', calf: 'Łydka'
 };
-// Okoliczności z formularza dietetyka, zaznaczane przy notatce.
+// Okoliczności tygodnia z formularza dietetyka, zaznaczane w „Samopoczuciu”. Własna, krótka jest w polu other.
 const NOTE_TAGS = { period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'impreza' };
+const NOTE_OTHER_LENGTH = 40;
+const noteEvents = note => [...Object.keys(NOTE_TAGS).filter(tag => note.tags?.includes(tag)).map(tag => NOTE_TAGS[tag]), ...(note.other ? [note.other] : [])];
 const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
 const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne', walk: 'spacer' };
 const isWalk = type => type === 'walk'; // spacery są widoczne, ale nie wchodzą do sumy treningów ani do raportu
@@ -94,7 +96,8 @@ const MEASUREMENT_CLEANERS = (() => {
       : null,
     notes: item => {
       const tags = Object.keys(NOTE_TAGS).filter(tag => Array.isArray(item.tags) && item.tags.includes(tag));
-      return text(item.text) || tags.length ? { text: text(item.text), ...(tags.length ? { tags } : {}) } : null;
+      const other = text(item.other).trim().slice(0, NOTE_OTHER_LENGTH);
+      return text(item.text) || tags.length || other ? { text: text(item.text), ...(tags.length ? { tags } : {}), ...(other ? { other } : {}) } : null;
     },
     summaries: item => {
       const fields = {};
@@ -272,7 +275,7 @@ const sharedActions = {
 
 const MEASUREMENTS_FILE = 'pomiary.json';
 const MEASUREMENT_KEYS = { weights: WEIGHT_KEY, circumferences: CIRCUMFERENCE_KEY, trainings: TRAINING_KEY, notes: NOTES_KEY, summaries: TRAINING_WEEKS_KEY };
-const MEASUREMENT_NAMES = { weights: 'Waga', circumferences: 'Obwody', trainings: 'Trening', notes: 'Notatka', summaries: 'Treningi w tygodniu' };
+const MEASUREMENT_NAMES = { weights: 'Waga', circumferences: 'Obwody', trainings: 'Trening', notes: 'Samopoczucie', summaries: 'Treningi w tygodniu' };
 
 function cleanMeasurement(kind, item) {
   const fields = item && MEASUREMENT_ID.test(item.id) && isDay(item.date) ? MEASUREMENT_CLEANERS[kind](item) : null;
@@ -337,7 +340,7 @@ const measurementsSync = {
     let base = state.files[file]?.base;
     for (;;) {
       const local = this.read();
-      base = await checkMassLoss(state, remote, file, local[file], base, 'Brakuje pomiarów', count => `Na tym urządzeniu nie ma ${count} pomiarów i notatek, które są na GitHubie.`, undefined, Object.keys(local[file]).filter(key => key !== PROFILE_ENTRY).length);
+      base = await checkMassLoss(state, remote, file, local[file], base, 'Brakuje pomiarów', count => `Na tym urządzeniu nie ma ${count} wpisów, które są na GitHubie.`, undefined, Object.keys(local[file]).filter(key => key !== PROFILE_ENTRY).length);
       if (base === null) return null;
       if (!remote[file]) return { local, merged: { ...local } };
       const mine = { ...local[file] };

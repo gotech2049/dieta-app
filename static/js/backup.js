@@ -32,7 +32,8 @@ function describeData(data) {
     ['Pomiary wagi', 'measurements_weight_v1'],
     ['Pomiary obwodów', 'measurements_circumference_v1'],
     ['Treningi', 'measurements_training_v1'],
-    ['Notatki', 'measurements_notes_v1']
+    ['Tygodnie treningów dla dietetyka', 'measurements_training_weeks_v1'],
+    ['Samopoczucie', 'measurements_notes_v1']
   ].map(([label, key]) => ({ label, count: count(key) }));
 }
 
@@ -64,6 +65,25 @@ function mergePlannerFile(data, current) {
   return merged;
 }
 
+// Dawny plik „pomiary-backup-….json” z modułu Pomiary. Tylko dodaje brakujące wpisy, obecne zostają.
+const OLD_MEASUREMENT_LISTS = { weights: 'measurements_weight_v1', circumferences: 'measurements_circumference_v1', trainings: 'measurements_training_v1', notes: 'measurements_notes_v1', summaries: 'measurements_training_weeks_v1' };
+const isMeasurementsFile = backup => Object.keys(OLD_MEASUREMENT_LISTS).some(kind => Array.isArray(backup?.[kind]));
+
+function mergeMeasurementsFile(backup, current) {
+  const merged = Object.fromEntries(Object.entries(current).filter(([key]) => backupPartOf(key) === 'measurements_'));
+  Object.entries(OLD_MEASUREMENT_LISTS).forEach(([kind, key]) => {
+    const list = JSON.parse(merged[key] || '[]');
+    const content = ({ id, ...fields }) => JSON.stringify(Object.entries(fields).sort());
+    const known = new Set(list.flatMap(item => [item.id, content(item)]));
+    const added = (Array.isArray(backup[kind]) ? backup[kind] : [])
+      .filter(item => /^[a-z]_\w+$/.test(item?.id) && /^\d{4}-\d{2}-\d{2}$/.test(item.date) && !known.has(item.id) && !known.has(content(item)));
+    merged[key] = JSON.stringify([...list, ...added]);
+  });
+  const profile = 'measurements_profile_v1';
+  if (!merged[profile] && backup.profile) merged[profile] = JSON.stringify(backup.profile);
+  return merged;
+}
+
 // current - obecne dane, potrzebne przy plikach z samą bazą lub samym planem. Zwraca { data, exportedAt } albo { error }.
 function parseFullBackup(text, current = {}) {
   let backup;
@@ -72,9 +92,16 @@ function parseFullBackup(text, current = {}) {
   } catch {
     return { error: 'Nie udało się odczytać pliku. Nic nie zmieniono.' };
   }
+  if (isMeasurementsFile(backup)) {
+    try {
+      return { data: mergeMeasurementsFile(backup, current), exportedAt: backup.exportDate };
+    } catch {
+      return { error: 'Ten plik jest uszkodzony. Nic nie zmieniono.' };
+    }
+  }
   const isPlannerFile = backup?.format === PLANNER_FILE_FORMAT;
   if (!isPlannerFile && backup?.format !== FULL_BACKUP_FORMAT) {
-    return { error: 'To nie jest kopia wszystkiego. Plik z pomiarów wczytasz przyciskiem Import w Pomiarach. Nic nie zmieniono.' };
+    return { error: 'To nie jest kopia danych z tej aplikacji. Nic nie zmieniono.' };
   }
   if (!(backup.version <= FULL_BACKUP_VERSION)) return { error: 'Ta kopia pochodzi z nowszej wersji aplikacji. Nic nie zmieniono.' };
   let { data } = backup;
@@ -132,6 +159,9 @@ function renderBackupStatus() {
   const element = document.getElementById('backup-status');
   element.textContent = text;
   element.classList.toggle('is-due', due);
+  // Pasek u góry strony: tylko gdy jest co kopiować. Na telefonie i iPadzie ukrywa go files.js.
+  document.getElementById('backup-reminder').hidden = !due || !Object.keys(readAllData(localStorage)).length;
+  document.getElementById('backup-reminder-text').textContent = due ? `Zrób kopię danych na tym komputerze. ${text.replace(' Czas na nową.', '')}` : '';
 }
 
 function downloadAllData(name) {
@@ -142,17 +172,29 @@ function downloadAllData(name) {
   return saveFile(blob, `${name}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`);
 }
 
+// Sprawdzane po wejściu na stronę, a nie po kliknięciu: zapis w folderze musi nastąpić zaraz po kliknięciu.
+let syncCheck = Promise.resolve([]);
+
 async function backupEverything() {
   const data = readAllData(localStorage);
   if (!Object.keys(data).length) {
     showBackupMessage('Nie ma jeszcze czego kopiować.', true);
     return;
   }
+  const modules = await syncCheck;
+  if (modules?.length) {
+    const names = modules.map(name => `„${name}”`).join(' i ');
+    if (!confirm(`Na innym urządzeniu są nowsze dane, których ten komputer jeszcze nie pobrał.\n\nOtwórz tutaj ${names}, poczekaj na napis „Zsynchronizowano” i wróć zrobić kopię.\n\nZrobić kopię teraz, bez tych zmian?`)) {
+      showBackupMessage(`Kopia nie powstała. Najpierw otwórz ${names} i poczekaj na „Zsynchronizowano”.`, true);
+      return;
+    }
+  }
   const saved = await downloadAllData('dieta-kopia');
   localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
   renderBackupStatus();
   const contents = describeData(data).filter(item => item.count).map(item => `${item.label}: ${item.count}`).join(' · ');
-  showBackupMessage(`${saved.text} ${contents}`);
+  const unsure = modules === null ? ' Nie udało się sprawdzić, czy na GitHubie są nowsze dane z innych urządzeń.' : modules.length ? ' Bez najnowszych zmian z innych urządzeń.' : '';
+  showBackupMessage(`${saved.text} ${contents}${unsure}`);
 }
 
 async function restoreEverything(file) {
@@ -168,7 +210,7 @@ async function restoreEverything(file) {
   const parts = new Set(Object.keys(data).map(backupPartOf));
   const kept = Object.fromEntries(Object.entries(current).filter(([key]) => !parts.has(backupPartOf(key))));
   const rows = describeData({ ...kept, ...data }).map((item, i) => `${item.label}: ${now[i].count} → ${item.count}`).join('\n');
-  const date = new Date(exportedAt).toLocaleString('pl-PL', { dateStyle: 'long', timeStyle: 'short' });
+  const date = Number.isNaN(Date.parse(exportedAt)) ? 'nieznanego dnia' : new Date(exportedAt).toLocaleString('pl-PL', { dateStyle: 'long', timeStyle: 'short' });
   const everywhere = readSyncConfig() && Object.keys(data).some(key => !key.startsWith('hydration_')) ? '\n\nTo urządzenie jest połączone z GitHubem, więc przepisy, plan i pomiary z kopii zmienią się też na pozostałych urządzeniach.' : '';
   if (!confirm(`Wczytać kopię z ${date}? Zastąpi obecne dane.\n\nTeraz → po wczytaniu:\n${rows}${everywhere}\n\nNajpierw zamknij inne karty z Dietą. Obecne dane zostaną zapisane w osobnym pliku.`)) return;
 
@@ -185,10 +227,19 @@ async function restoreEverything(file) {
 window.addEventListener('DOMContentLoaded', () => {
   const input = document.getElementById('restore-all-input');
   document.getElementById('backup-all-btn').addEventListener('click', backupEverything);
+  document.getElementById('backup-reminder-btn').addEventListener('click', async () => {
+    await backupEverything();
+    document.getElementById('backup-message').scrollIntoView({ block: 'center' }); // tam jest nazwa pliku
+  });
   document.getElementById('restore-all-btn').addEventListener('click', () => input.click());
   input.addEventListener('change', async () => {
     await restoreEverything(input.files[0]);
     input.value = '';
   });
+});
+
+// Działa też po powrocie strzałką „wstecz”.
+window.addEventListener('pageshow', () => {
   renderBackupStatus();
+  if (!isPhoneOrTablet(navigator)) syncCheck = modulesToSync();
 });

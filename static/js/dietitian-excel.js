@@ -48,7 +48,7 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   const circ = byDate(circumferences.filter(c => inScope(c) && fields.some(f => c[f])));
   const wts = byDate(weights.filter(w => inScope(w) && w.value > 0));
   const trs = trainings.filter(inScope);
-  const events = notes.filter(n => inScope(n) && n.tags?.length);
+  const events = notes.filter(n => inScope(n) && noteEvents(n).length);
   const baseStart = weekOf(from).start;
   const lastDate = [from, ...[...circ, ...wts, ...trs, ...events, ...summaries.filter(inScope)].map(item => item.date)].sort().pop();
   const weekCount = Math.max(DIET_MIN_WEEKS, dietWeeksBetween(baseStart, weekOf(lastDate).start));
@@ -166,13 +166,13 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
     set(`${L(col)}19`, { v: total, f: `IF(AND(ISNUMBER(${L(col)}16),ISNUMBER($D$16)),${L(col)}16-$D$16,"")`, s: DIET_STYLE.blue });
   }
 
-  // Okoliczności tygodnia (zaznaczone w notatkach) i treningi
+  // Okoliczności tygodnia (zaznaczone w „Samopoczuciu”) i treningi
   set('A20', { v: 'Czy wystąpiła miesiączka, choroba, większy stres, problemy ze spaniem, impreza?', s: DIET_STYLE.orange });
   ['B20', 'C20', 'D20'].forEach(ref => set(ref, { s: DIET_STYLE.orange }));
   merges.push('A20:D20');
   for (let k = 1; k <= weekCount; k++) {
-    const tags = new Set(events.filter(n => dietInWeek(n.date, weekStart(k))).flatMap(n => n.tags));
-    set(`${L(4 + k)}20`, { v: Object.keys(NOTE_TAGS).filter(tag => tags.has(tag)).map(tag => NOTE_TAGS[tag]).join(', '), s: DIET_STYLE.text });
+    const happened = new Set(events.filter(n => dietInWeek(n.date, weekStart(k))).flatMap(noteEvents));
+    set(`${L(4 + k)}20`, { v: [...Object.values(NOTE_TAGS).filter(label => happened.delete(label)), ...happened].join(', '), s: DIET_STYLE.text });
   }
 
   set('A21', { v: 'ILOŚĆ I RODZAJ TRENINGU W DANYM TYGODNIU', s: DIET_STYLE.orange });

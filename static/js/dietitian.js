@@ -7,6 +7,29 @@ function openMailDraft(subject, body) {
   link.click();
 }
 
+const GAP_LINES = 6; // dłuższa lista mogłaby nie zmieścić się w linku otwierającym pocztę
+
+// Wyjaśnienie pustych miejsc w tabeli albo pusty tekst. weeks: poniedziałki kolejnych tygodni tabeli, od tygodnia 1.
+// Bieżący tydzień jeszcze trwa, a czego w ogóle nie mierzono, tego nie brakuje.
+function missingWeeksNote({ weeks, weights, circumferences, today = dayKey(new Date()) }) {
+  const kinds = [['wagi', weights], ['obwodów', circumferences]].filter(([, list]) => list.length);
+  const groups = [];
+  weeks.forEach((week, i) => {
+    if (dietAddDays(week, 6) >= today) return;
+    const missing = kinds.filter(([, list]) => !list.some(item => dietInWeek(item.date, week))).map(([name]) => name).join(' i ');
+    const last = groups[groups.length - 1];
+    if (!missing) return;
+    if (last?.missing === missing && last.to === i) Object.assign(last, { to: i + 1, end: week });
+    else groups.push({ missing, from: i + 1, to: i + 1, start: week, end: week });
+  });
+  if (!groups.length) return '';
+  const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
+  const lines = groups.slice(-GAP_LINES).map(({ missing, from, to, start, end }) =>
+    `– ${from === to ? `tydzień ${from}` : `tygodnie ${from}–${to}`} (${short(start)}–${short(dietAddDays(end, 6))}): brak ${missing}`);
+  if (groups.length > GAP_LINES) lines.unshift('– wcześniejsze przerwy widać w tabeli');
+  return `Puste miejsca w tabeli to tygodnie bez pomiaru:\n${lines.join('\n')}`;
+}
+
 let app = {
   ...sharedActions,
 
@@ -24,6 +47,7 @@ let app = {
     document.getElementById('dietitian-start').addEventListener('change', event => {
       event.target.dataset.chosen = 'yes';
       this.renderReportWeeks();
+      this.renderGapsNote();
     });
     document.getElementById('dietitian-goal').addEventListener('change', event => { event.target.dataset.chosen = 'yes'; });
     // Zapis w drugiej karcie: wczytaj go, żeby następny zapis stąd nie usunął tamtego wpisu.
@@ -49,7 +73,19 @@ let app = {
     if (!start.dataset.chosen) start.value = this.startDate() || dietFirstDay(this.circumferences, this.weights);
     if (!goal.dataset.chosen) goal.value = (GOALS[readProfile()?.goal] || '').toUpperCase();
     if (!document.getElementById('dietitian-weeks').contains(document.activeElement)) this.renderReportWeeks();
+    this.renderGapsNote();
     this.renderReminder();
+  },
+
+  gapsNote() {
+    return missingWeeksNote({ weeks: this.reportWeeks(), weights: this.weights, circumferences: this.circumferences });
+  },
+
+  // Pokazuje dokładnie ten tekst, który trafi do e-maila.
+  renderGapsNote() {
+    const text = this.gapsNote();
+    document.getElementById('dietitian-gaps').hidden = !text;
+    document.getElementById('dietitian-gaps-text').textContent = text;
   },
 
   renderReminder() {
@@ -152,8 +188,9 @@ let app = {
     const file = this.dietitianFile();
     const name = ['first', 'last'].map(field => document.getElementById(`dietitian-${field}`).value.trim()).filter(Boolean).join(' ');
     const message = document.getElementById('dietitian-add-message').checked ? document.getElementById('dietitian-message').value.trim() : '';
+    const gaps = document.getElementById('dietitian-add-gaps').checked ? this.gapsNote() : '';
     const title = `Pomiary${name ? ` – ${name}` : ''}`;
-    const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`;
+    const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${gaps ? `\n\n${gaps}` : ''}${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`;
     if (isPhoneOrTablet(navigator)) {
       try {
         await navigator.share({ files: [file], title, text });

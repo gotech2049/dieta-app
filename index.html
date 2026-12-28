@@ -143,6 +143,21 @@ button:focus-visible {
   line-height: 1.5;
 }
 
+.backup-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 20px;
+  padding: 12px 18px;
+  border-left: 3px solid #ffb74d;
+  border-radius: 10px;
+  background: rgba(255, 183, 77, 0.08);
+  color: #ffe0a3;
+  font-size: 0.86rem;
+}
+
 .app-features {
   margin: 0;
   padding: 0;
@@ -371,6 +386,11 @@ button:focus-visible {
         <h1>🍽️ Dieta</h1>
       </header>
 
+      <div id="backup-reminder" class="backup-reminder" data-saves-file hidden>
+        <span id="backup-reminder-text"></span>
+        <button type="button" id="backup-reminder-btn" class="app-button">Zrób kopię</button>
+      </div>
+
       <div class="apps">
         <a href="app-recipes.html" class="app-card">
           <div>
@@ -412,7 +432,7 @@ button:focus-visible {
             <ul class="app-features">
               <li>✓ Waga i obwody z wykresem</li>
               <li>✓ Bilans kaloryczny</li>
-              <li>✓ Notatki dzienne</li>
+              <li>✓ Samopoczucie i samoocena</li>
             </ul>
           </div>
           <span class="app-button">Otwórz →</span>

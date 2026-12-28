@@ -20,11 +20,6 @@
           <h1>📊 Pomiary i Postępy</h1>
           <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="index.html#synchronizacja">Połącz</a></span>
         </div>
-        <div class="header-actions">
-          <button data-saves-file data-click="app.exportData()">⤓ Eksport</button>
-          <button data-click="app.importData()">⤒ Import</button>
-          <input type="file" id="import-file" accept=".json" hidden />
-        </div>
       </header>
 
       <div id="message" class="message info hidden"></div>
@@ -40,7 +35,7 @@
         <button class="tab-btn active" data-click="app.switchTab('weight')">Waga</button>
         <button class="tab-btn" data-click="app.switchTab('circumference')">Obwody</button>
         <button class="tab-btn" data-click="app.switchTab('calories')">Kalorie</button>
-        <button class="tab-btn" data-click="app.switchTab('notes')">Notatki</button>
+        <button class="tab-btn" data-click="app.switchTab('notes')">Samopoczucie</button>
       </div>
 
       <div id="weight-tab" class="tab-content active">
@@ -145,20 +140,22 @@
 
       <div id="notes-tab" class="tab-content">
         <div class="section">
-          <h2>Notatki dzienne</h2>
+          <h2>Samopoczucie i samoocena</h2>
           <div class="input-group">
-            <label>Data</label>
+            <label for="note-date">Data</label>
             <input id="note-date" type="date" />
           </div>
           <div class="input-group">
-            <label>Notatka (jak się czujesz, zmiany, obserwacje)</label>
+            <label for="note-text">Jak się czujesz i jak oceniasz ten czas?</label>
             <textarea id="note-text" placeholder="np. Czuję się lepiej, więcej energii, buty są luźniejsze..."></textarea>
           </div>
           <div class="input-group">
-            <label>W tym tygodniu wystąpiły</label>
-            <div id="note-tags" class="note-tags"></div>
+            <div id="note-week" class="note-week"></div>
+            <div id="note-tags" class="note-tags" role="group" aria-labelledby="note-week"></div>
+            <input id="note-other" class="note-other hidden" type="text" maxlength="40" autocomplete="off" placeholder="np. wyjazd" aria-label="Inne: co wystąpiło" />
+            <p class="field-hint">Zaznaczone rzeczy i „inne” trafią do tabeli dla dietetyka. Tekstu powyżej dietetyk nie dostaje.</p>
           </div>
-          <button id="note-save" class="primary" data-click="app.saveNote()" style="width: 100%;">Zapisz notatkę</button>
+          <button id="note-save" class="primary" data-click="app.saveNote()" style="width: 100%;">Zapisz</button>
           <button id="note-cancel" class="hidden" data-click="app.resetNoteForm()" style="width: 100%; margin-top: 8px;">Anuluj poprawianie</button>
 
           <div id="notes-list" class="measurement-list" style="margin-top: 20px;"></div>

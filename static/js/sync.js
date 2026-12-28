@@ -681,6 +681,26 @@ function setupSync(profile = syncProfile) {
 
 // ---------- Ustawienia na stronie głównej ----------
 
+// Czy na GitHubie są zmiany, których to urządzenie jeszcze nie pobrało. Tylko sprawdza, niczego nie zmienia.
+// Zwraca nazwy modułów do otwarcia albo null, gdy nie udało się sprawdzić.
+async function modulesToSync() {
+  const config = readSyncConfig();
+  if (!config) return [];
+  try {
+    const response = await githubRequest(config, '/contents/');
+    if (response.status === 404) return []; // puste repozytorium
+    if (!response.ok) return null;
+    const { files } = readSyncState();
+    const newer = (await response.json()).filter(item => item.sha !== files[item.name]?.sha).map(item => item.name);
+    return [
+      ...([SYNC_RECIPES_FILE, SYNC_PLAN_FILE, SYNC_HISTORY_FILE].some(file => newer.includes(file)) ? ['Przepisy i plan'] : []),
+      ...(newer.includes('pomiary.json') ? ['Pomiary i postępy'] : [])
+    ];
+  } catch {
+    return null;
+  }
+}
+
 function setupSyncSettings() {
   const form = document.getElementById('sync-form');
   if (!form) return;

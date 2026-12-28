@@ -259,6 +259,38 @@ button.primary:hover {
   font-size: 0.66rem;
 }
 
+@media (min-width: 761px) {
+  #circumference-metrics {
+    grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  }
+}
+
+/* Zmiana obwodu na kafelku */
+.change-badge {
+  display: table;
+  margin-top: 6px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(142, 203, 255, 0.14);
+  color: #d6e9ff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.change-badge.is-down::before { content: "↓ "; }
+.change-badge.is-up::before { content: "↑ "; }
+
+.change-badge.is-good {
+  background: rgba(137, 240, 202, 0.16);
+  color: #a5f7d8;
+}
+
+.change-badge.is-watch {
+  background: rgba(255, 183, 77, 0.16);
+  color: #ffd699;
+}
+
 .metric-change {
   display: block;
   font-size: 12px;
@@ -430,6 +462,18 @@ textarea {
 
 .input-group + .field-hint {
   margin: 0 0 15px;
+}
+
+.note-week {
+  white-space: pre-line;
+  margin-bottom: 8px;
+  color: #d9fffa;
+  font-size: 0.9rem;
+}
+
+.note-other {
+  max-width: 340px;
+  margin-top: 10px;
 }
 
 .note-tags {
@@ -950,6 +994,15 @@ textarea {
   margin: 0 0 18px;
 }
 
+.report-gaps {
+  margin: 6px 0 0;
+  padding-left: 12px;
+  border-left: 2px solid rgba(142, 203, 255, 0.35);
+  font-size: 0.8rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
 .send-reminder[hidden] {
   display: none;
 }
@@ -1413,5 +1466,20 @@ input[type="date"] {
   select,
   textarea {
     font-size: 16px !important;
+  }
+}
+
+/* Cztery zakładki w jednym rzędzie na telefonie */
+@media (max-width: 480px) {
+  .tabs {
+    gap: 3px;
+    padding-inline: 0;
+  }
+
+  .tabs .tab-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 5px;
+    letter-spacing: 0.02em;
   }
 }

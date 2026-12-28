@@ -1,4 +1,4 @@
-// Pomiary i postępy: waga, obwody i notatki. Raport dla dietetyka jest w dietitian.js.
+// Pomiary i postępy: waga, obwody, kalorie i samopoczucie. Raport dla dietetyka jest w dietitian.js.
 // Dane, daty i synchronizacja są w measurements-data.js.
 
 // Pełne lata w podanym dniu, np. „41 lat”.
@@ -215,7 +215,6 @@ let app = {
     this.importLegacyData();
     this.fixIds();
     this.refresh();
-    document.getElementById('import-file').addEventListener('change', (e) => this.handleImport(e));
     document.getElementById('profile-goal').innerHTML = `<option value="">nie wybrano</option>${Object.entries(GOALS).map(([goal, label]) => `<option value="${goal}">${label}</option>`).join('')}`;
     this.addExtraReadings();
     window.addEventListener('resize', () => this.drawChart());
@@ -228,8 +227,15 @@ let app = {
     chart.addEventListener('pointermove', event => this.showChartPoint(event));
     chart.addEventListener('pointerdown', event => this.showChartPoint(event));
     chart.addEventListener('pointerleave', () => this.hideChartPoint());
-    document.getElementById('note-tags').innerHTML = Object.entries(NOTE_TAGS).map(([tag, label]) => `<label><input type="checkbox" value="${tag}" />${label}</label>`).join('');
+    document.getElementById('note-tags').innerHTML = Object.entries(NOTE_TAGS).map(([tag, label]) => `<label><input type="checkbox" value="${tag}" />${label}</label>`).join('')
+      + '<label><input type="checkbox" id="note-other-check" />inne</label>';
+    document.getElementById('note-other-check').addEventListener('change', event => {
+      this.showNoteOther();
+      if (event.target.checked) document.getElementById('note-other').focus();
+    });
+    document.getElementById('note-date').addEventListener('change', () => this.showNoteWeek());
     this.setTodayDate(['weight', 'circumference', 'note']);
+    this.showNoteWeek();
   },
 
   refresh() {
@@ -421,8 +427,9 @@ let app = {
     const times = data.map(d => parseDay(d.date).getTime());
     const firstTime = times[0];
     const span = times[times.length - 1] - firstTime;
-    const plotWidth = width - left - right;
-    const x = time => span ? left + (time - firstTime) / span * plotWidth : left + plotWidth / 2;
+    const plotLeft = left + 12; // pierwsza kropka nie dotyka liczb na osi
+    const plotWidth = width - plotLeft - right;
+    const x = time => span ? plotLeft + (time - firstTime) / span * plotWidth : plotLeft + plotWidth / 2;
     const y = value => top + (max - value) / (max - min) * (height - top - bottom);
     const points = data.map((d, i) => ({ x: x(times[i]), y: y(d.value), entry: d }));
     this.chartPoints = points;
@@ -441,9 +448,9 @@ let app = {
       labels += `<text x="${x(time)}" y="${height - 6}" text-anchor="middle">${new Date(time).toLocaleDateString('pl-PL', labelFormat)}</text>`;
     }
 
-    // Dzień, od którego liczą się zmiany, ma większą, różową obwódkę.
+    // Dzień, od którego liczą się zmiany, ma różową kropkę, tej samej wielkości co pozostałe.
     const start = points.find(p => p.entry.date === this.startDate());
-    const startDot = start ? `<circle id="chart-start" cx="${start.x}" cy="${start.y}" r="7" fill="#070c16" stroke="#ff9ee5" stroke-width="3" />` : '';
+    const startDot = start ? `<circle id="chart-start" cx="${start.x}" cy="${start.y}" r="4" fill="#ff6edb" stroke="#070c16" stroke-width="2" />` : '';
 
     const last = points[points.length - 1];
     const dots = points.length <= 60 ? points : [last];
@@ -593,6 +600,15 @@ let app = {
   },
 
   // Najpierw łączny ubytek lub przyrost, potem kafelek dla każdego mierzonego obwodu.
+  // Etykieta ze zmianą obwodu. Kolor zależy od celu, a strzałka pokazuje kierunek także bez koloru.
+  changeBadge(value, limit) {
+    const goal = readProfile()?.goal;
+    const direction = isNoise(value, limit) ? 'same' : value < 0 ? 'down' : 'up';
+    const wanted = { loss: 'down', gain: 'up' }[goal];
+    const tone = direction === 'same' || !wanted ? '' : direction === wanted ? 'is-good' : 'is-watch';
+    return `<span class="change-badge is-${direction} ${tone}">${describeCm(value, limit)}</span>`;
+  },
+
   renderCircumferenceMetrics(sorted) {
     const latest = sorted[sorted.length - 1];
     const total = sorted.length > 1 ? circumferenceDifference(latest, sorted[0]) : null;
@@ -602,7 +618,7 @@ let app = {
           <span class="metric-label">${isNoise(total, CM_TOTAL_ERROR) ? 'Zmiana centymetrów' : lossTitle(total, 'centymetrów')}</span>
           <span class="metric-value">${isNoise(total, CM_TOTAL_ERROR) ? formatChange(total, 'cm') : `${formatKg(Math.abs(total))} cm`}</span>
           <span class="metric-sub">wszystkie obwody razem, ${this.sinceText()}${isNoise(total, CM_TOTAL_ERROR) ? ' (w granicy błędu taśmy)' : ''}</span>
-          ${recent === null ? '' : `<span class="metric-sub">ostatnio: ${describeCm(recent, CM_TOTAL_ERROR)}</span>`}
+          ${recent === null ? '' : `<span class="metric-sub">ostatnio: ${this.changeBadge(recent, CM_TOTAL_ERROR)}</span>`}
         </div>
       `;
     document.getElementById('circumference-metrics').innerHTML = summary + Object.entries(CIRCUMFERENCE_LABELS).map(([field, label]) => {
@@ -614,10 +630,38 @@ let app = {
         <div class="metric-tile">
           <span class="metric-label">${label}</span>
           <span class="metric-value">${formatKg(last[field])} cm</span>
-          <span class="metric-sub">${entries.length > 1 ? `${describeCm(last[field] - first[field], CM_ERROR)} ${this.sinceText()}` : 'jeden pomiar'}</span>
+          ${entries.length > 1 ? this.changeBadge(last[field] - first[field], CM_ERROR) : ''}
+          <span class="metric-sub">${entries.length > 1 ? this.sinceText() : 'jeden pomiar'}</span>
         </div>
       `;
     }).join('');
+  },
+
+  // Np. „Tydzień 53 (28 gru – 3 sty)”.
+  formatWeek(date) {
+    const { week, start, end } = weekOf(date);
+    const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' });
+    return `Tydzień ${week} (${short(start)} – ${short(end)})`;
+  },
+
+  // Rodzaj zdarzenia dotyczy całego tygodnia, więc przy wyborze widać tydzień, a nie dzień.
+  showNoteWeek() {
+    const date = document.getElementById('note-date').value;
+    document.getElementById('note-week').textContent = `Co wystąpiło w tym tygodniu?${isDay(date) ? `\n${this.formatWeek(date)}` : ''}`;
+  },
+
+  showNoteOther() {
+    document.getElementById('note-other').classList.toggle('hidden', !document.getElementById('note-other-check').checked);
+  },
+
+  // Wypełnia formularz wpisem albo czyści go, gdy entry jest puste.
+  fillNoteForm(entry = {}) {
+    document.getElementById('note-text').value = entry.text || '';
+    this.noteTagInputs().forEach(input => { input.checked = Boolean(entry.tags?.includes(input.value)); });
+    document.getElementById('note-other-check').checked = Boolean(entry.other);
+    document.getElementById('note-other').value = entry.other || '';
+    this.showNoteOther();
+    this.showNoteWeek();
   },
 
   renderNotes() {
@@ -625,9 +669,9 @@ let app = {
     const sorted = [...this.notes].sort((a, b) => new Date(b.date) - new Date(a.date));
 
     list.innerHTML = sorted.map(n => this.renderEntry(n.id, 'Note', `
-      <div class="measurement-date">${this.formatDate(n.date)}</div>
+      <div class="measurement-date">${noteEvents(n).length ? this.formatWeek(n.date) : this.formatDate(n.date)}</div>
       ${n.text ? `<div class="measurement-value measurement-text">${this.escapeHtml(n.text)}</div>` : ''}
-      ${n.tags?.length ? `<div class="measurement-meta">${n.tags.map(tag => NOTE_TAGS[tag]).filter(Boolean).join(', ')}</div>` : ''}
+      ${noteEvents(n).length ? `<div class="measurement-value">${this.escapeHtml(noteEvents(n).join(', '))}</div>` : ''}
     `)).join('');
   },
 
@@ -790,17 +834,16 @@ let app = {
   },
 
   noteTagInputs() {
-    return [...document.querySelectorAll('#note-tags input')];
+    return [...document.querySelectorAll('#note-tags input[value]')];
   },
 
   editNote(id) {
     const note = this.notes.find(n => n.id === id);
     const text = document.getElementById('note-text');
-    if (!note || (text.value.trim() && !this.editedNoteId && !confirm('W polu jest niezapisana notatka. Porzucić ją?'))) return;
+    if (!note || (text.value.trim() && !this.editedNoteId && !confirm('W polu jest niezapisany tekst. Porzucić go?'))) return;
     this.editedNoteId = id;
     document.getElementById('note-date').value = note.date;
-    text.value = note.text;
-    this.noteTagInputs().forEach(input => { input.checked = Boolean(note.tags?.includes(input.value)); });
+    this.fillNoteForm(note);
     document.getElementById('note-save').textContent = 'Zapisz zmiany';
     document.getElementById('note-cancel').classList.remove('hidden');
     text.focus();
@@ -809,9 +852,8 @@ let app = {
   resetNoteForm() {
     this.editedNoteId = null;
     this.setTodayDate(['note']);
-    document.getElementById('note-text').value = '';
-    this.noteTagInputs().forEach(input => { input.checked = false; });
-    document.getElementById('note-save').textContent = 'Zapisz notatkę';
+    this.fillNoteForm();
+    document.getElementById('note-save').textContent = 'Zapisz';
     document.getElementById('note-cancel').classList.add('hidden');
   },
 
@@ -820,37 +862,45 @@ let app = {
     const text = document.getElementById('note-text').value.trim();
 
     const tags = this.noteTagInputs().filter(input => input.checked).map(input => input.value);
+    const hasOther = document.getElementById('note-other-check').checked;
+    const other = hasOther ? document.getElementById('note-other').value.trim().slice(0, NOTE_OTHER_LENGTH) : '';
 
-    if (!text && !tags.length) {
-      this.showMessage('Wpisz notatkę albo coś zaznacz', 'error');
+    if (hasOther && !other) {
+      this.showMessage('Wpisz krótko, co wystąpiło, albo odznacz „inne”', 'error');
+      document.getElementById('note-other').focus();
+      return;
+    }
+    if (!text && !tags.length && !other) {
+      this.showMessage('Napisz coś albo zaznacz, co wystąpiło', 'error');
       return;
     }
 
     const edited = this.notes.find(n => n.id === this.editedNoteId);
     const existing = this.notes.find(n => n.date === date && n !== edited);
-    if (existing && !confirm(`Na dzień ${this.formatDate(date)} masz już notatkę:\n\n„${[existing.text, ...(existing.tags || []).map(tag => NOTE_TAGS[tag])].filter(Boolean).join(', ')}”\n\nZastąpić ją nową?`)) return;
+    if (existing && !confirm(`Na dzień ${this.formatDate(date)} masz już wpis:\n\n„${[existing.text, ...noteEvents(existing)].filter(Boolean).join(', ')}”\n\nZastąpić go nowym?`)) return;
     if (edited) {
       this.notes = this.notes.filter(n => n !== existing);
-      Object.assign(edited, { date, text, tags });
+      Object.assign(edited, { date, text, tags, other });
     } else if (existing) {
-      Object.assign(existing, { text, tags });
+      Object.assign(existing, { text, tags, other });
     } else {
       this.notes.push({
         id: this.newId('n'),
         date,
         text,
-        tags
+        tags,
+        other
       });
     }
 
     this.saveData();
     this.render();
     this.resetNoteForm();
-    this.showMessage('Notatka zapisana', 'success');
+    this.showMessage('Zapisano', 'success');
   },
 
   deleteNote(id) {
-    if (confirm('Usunąć notatkę?')) {
+    if (confirm('Usunąć ten wpis?')) {
       this.notes = this.notes.filter(n => n.id !== id);
       if (this.editedNoteId === id) this.resetNoteForm();
       this.saveData();
@@ -916,48 +966,5 @@ let app = {
     }
     this.closeDialog(`${kind}-dialog`);
     this.showMessage(message, 'success');
-  },
-
-  async exportData() {
-    const data = {
-      weights: this.weights,
-      circumferences: this.circumferences,
-      trainings: this.trainings,
-      notes: this.notes,
-      summaries: this.summaries,
-      profile: readProfile(),
-      exportDate: new Date().toISOString()
-    };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    this.showMessage((await saveFile(blob, `pomiary-backup-${dayKey(new Date())}.json`)).text, 'success');
-  },
-
-  importData() {
-    document.getElementById('import-file').click();
-  },
-
-  handleImport(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = JSON.parse(e.target.result);
-        if (!['weights', 'circumferences', 'trainings', 'notes'].some(kind => Array.isArray(data?.[kind]))) {
-          this.showMessage('To nie jest kopia Pomiarów. Nic nie zmieniono.', 'error');
-          return;
-        }
-        const added = this.mergeEntries(data);
-        if (!readProfile()) saveProfile(cleanProfile(data.profile));
-        this.saveData();
-        this.refresh();
-        this.showMessage(added ? `Dodano brakujące wpisy z kopii: ${added}` : 'Wszystkie wpisy z tej kopii już tu są', 'success');
-      } catch (err) {
-        this.showMessage('Błąd importu: ' + err.message, 'error');
-      }
-    };
-    reader.readAsText(file);
-    event.target.value = ''; // ten sam plik można wybrać ponownie
   }
 };
