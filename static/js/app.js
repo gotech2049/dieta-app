@@ -650,6 +650,7 @@ function renderArchivedWeek(archive) {
   content.replaceChildren();
 
   const mealLabels = MEAL_LABELS;
+  const emptyDays = [];
   DAYS.forEach((day, dayIndex) => {
     const date = new Date(`${archive.startDate}T00:00:00`);
     date.setDate(date.getDate() + dayIndex);
@@ -661,15 +662,18 @@ function renderArchivedWeek(archive) {
     const slots = MEAL_TYPES.filter(meal => dayMeals[meal] || isMealReplaced(extras, meal));
     const eatenCount = slots.filter(meal => isMealEaten(meal, dayEaten, extras)).length;
     const added = dayExtras.filter(extra => !extra.meal).length;
+    const dayNote = describeDayNote(archive.dayNotes?.[getLocalDateKey(date)]);
+    const hasMeals = slots.length > 0 || dayExtras.length > 0;
+    if (!hasMeals) emptyDays.push(day.toLowerCase());
+    if (!hasMeals && !dayNote) return;
     const details = document.createElement('details');
     details.className = 'archived-day';
     const daySummary = document.createElement('summary');
-    daySummary.textContent = `${day} | ${date.toLocaleDateString('pl-PL')} | Posiłki: ${eatenCount} z ${slots.length} ✓${added ? ` | Dodatkowo: ${added}` : ''}`;
+    daySummary.textContent = `${day} | ${date.toLocaleDateString('pl-PL')} | ${hasMeals ? `Posiłki: ${eatenCount} z ${slots.length} ✓` : 'bez zapisanych posiłków'}${added ? ` | Dodatkowo: ${added}` : ''}`;
     details.appendChild(daySummary);
 
     const dayContent = document.createElement('div');
     dayContent.className = 'archived-day-details';
-    const dayNote = describeDayNote(archive.dayNotes?.[getLocalDateKey(date)]);
     if (dayNote) {
       const noteOutput = document.createElement('div');
       noteOutput.className = 'archived-day-note';
@@ -701,15 +705,20 @@ function renderArchivedWeek(archive) {
       dayContent.appendChild(output);
     });
 
-    if (!Object.keys(dayMeals).length && !dayExtras.length) {
-      const empty = document.createElement('p');
-      empty.className = 'archived-meal';
-      empty.textContent = 'Brak zapisanych posiłków.';
-      dayContent.appendChild(empty);
-    }
     details.appendChild(dayContent);
     content.appendChild(details);
   });
+
+  // Dni bez danych nie dostają pustych wierszy, tylko jeden komunikat.
+  if (emptyDays.length) {
+    const message = document.createElement('p');
+    message.className = 'past-week-empty';
+    message.textContent = emptyDays.length === DAYS.length
+      ? 'Z tego tygodnia nie ma zapisanego planu. Aplikacja pokazuje tylko to, co zostało w niej zapisane.'
+      : `Bez zapisanych posiłków: ${emptyDays.join(', ')}.`;
+    if (emptyDays.length === DAYS.length) content.prepend(message);
+    else content.appendChild(message);
+  }
 
   // Pomiary są teraz w osobnej aplikacji - pokazujemy je tylko w starych tygodniach, które je zawierają.
   const appendMeasurements = (title, lines) => {
@@ -1577,6 +1586,8 @@ function summarizePastWeek({ meals, swaps, eaten, portions, skipped, extras }) {
 function renderWeekSummary(selectedByDay, eaten, portions) {
   const past = shownPastWeek();
   const week = past ? summarizePastWeek(past) : summarizeWeek(selectedByDay, eaten, portions, readDayChanges());
+  // Miniony tydzień bez planu: same zera nic nie mówią, wystarczy komunikat.
+  document.getElementById('week-summary').hidden = Boolean(past) && !week.plannedMeals && !week.eatenMeals;
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
   const notes = [week.addedMeals && `w tym dodatkowe: ${week.addedMeals}`, week.skippedMeals && `✕: ${week.skippedMeals}`].filter(Boolean);
   setText('week-meals', isNextWeek() ? `${week.plannedMeals} z ${DAYS.length * MEAL_TYPES.length}` : `${week.eatenMeals} z ${week.plannedMeals}`);
