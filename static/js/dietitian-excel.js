@@ -32,7 +32,7 @@ const dietAge = (birthDate, today) => Number(today.slice(0, 4)) - Number(birthDa
 // Dzień, od którego domyślnie liczymy tygodnie: pierwszy pomiar.
 const dietFirstDay = (circumferences, weights) => [...circumferences, ...weights].map(item => item.date).sort()[0] || dayKey(new Date());
 
-// Treningi jednego rodzaju w tygodniu: wpisane w oknie „Dla dietetyka”, ale nie mniej niż dodanych w zakładce Treningi.
+// Treningi jednego rodzaju w tygodniu: wpisane w oknie „Dla dietetyka”, ale nie mniej niż dodanych ręcznie w module Treningi.
 function weekTraining(type, monday, trainings, summaries) {
   const added = trainings.filter(t => t.type === type && isDay(t.date) && dietInWeek(t.date, monday)).length;
   const { count = 0, minutes = 0 } = summaries.find(item => item.date === monday)?.[type] || {};

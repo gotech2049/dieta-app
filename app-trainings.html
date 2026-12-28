@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Dieta" />
+    <link rel="apple-touch-icon" href="static/icon-180.png" />
+    <meta name="theme-color" content="#090d18" />
+    <title>Treningi i aktywność</title>
+    <link rel="stylesheet" href="static/measurements.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <div>
+          <a href="index.html" class="home-link">← Dieta</a>
+          <h1>🏃 Treningi i aktywność</h1>
+          <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="index.html#synchronizacja">Połącz</a></span>
+        </div>
+        <div class="header-actions">
+          <button class="primary" data-click="app.showTrainingDialog()">+ Dodaj trening</button>
+        </div>
+      </header>
+
+      <div id="message" class="message info hidden"></div>
+
+      <p id="strava-empty" class="week-status" hidden></p>
+
+      <div id="strava-section" hidden>
+        <div class="section">
+          <h2>Ostatnie 7 dni</h2>
+          <div id="strava-recent" class="metrics-row"></div>
+          <p id="strava-status" class="measurement-meta"></p>
+        </div>
+
+        <div class="section">
+          <h2>Ostatnie 12 tygodni</h2>
+          <div id="strava-metrics" class="chart-controls" role="group" aria-label="Co pokazać na wykresie"></div>
+          <p id="strava-readout" class="strava-readout" aria-live="polite"></p>
+          <div id="strava-chart" class="strava-chart"></div>
+        </div>
+
+        <div class="section">
+          <h2>Tydzień po tygodniu</h2>
+          <div id="strava-list"></div>
+          <button id="strava-more" type="button" data-click="app.toggleStrava()" style="width: 100%; margin-top: 8px;" hidden></button>
+          <p class="measurement-meta">Treningi ze Stravy widzisz tylko Ty. Liczbę i czas dla dietetyka wpisujesz w Pomiarach, w oknie „Dla dietetyka”.</p>
+        </div>
+      </div>
+
+      <div class="section">
+        <h2>Dodane ręcznie</h2>
+        <p id="training-hint" class="field-hint">Dla treningów, których nie ma w Stravie. Liczą się osobno i trafiają do raportu dla dietetyka.</p>
+        <div id="training-metrics" class="metrics-row"></div>
+        <div id="training-list" class="measurement-list"></div>
+      </div>
+    </div>
+
+    <!-- Training Dialog -->
+    <div id="training-dialog" class="dialog-backdrop">
+      <div class="dialog">
+        <h3 id="training-dialog-title">Dodaj trening</h3>
+        <form id="training-form" data-submit="app.saveTraining(event)">
+          <div class="input-group">
+            <label>Data</label>
+            <input id="training-date" type="date" required />
+          </div>
+          <div class="input-group">
+            <label>Typ treningu</label>
+            <select id="training-type">
+              <option value="cardio">Cardio</option>
+              <option value="strength">Siłowy</option>
+              <option value="interval">Interwałowy</option>
+              <option value="flexibility">Elastyczność</option>
+              <option value="sport">Zajęcia zorganizowane</option>
+              <option value="other">Inne</option>
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Opis / Ilość minut</label>
+            <input id="training-description" placeholder="np. Bieganie 30 min" required />
+          </div>
+          <div class="input-group">
+            <label>Intensywność</label>
+            <select id="training-intensity">
+              <option value="low">Niska</option>
+              <option value="medium">Średnia</option>
+              <option value="high">Wysoka</option>
+            </select>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" data-click="app.closeDialog('training-dialog')">Anuluj</button>
+            <button type="submit" class="primary">Zapisz</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="static/js/sync.js"></script>
+    <script src="static/js/measurements-data.js"></script>
+    <script src="static/js/trainings.js"></script>
+    <script src="static/js/strava.js"></script>
+  </body>
+</html>
