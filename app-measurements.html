@@ -415,6 +415,25 @@ textarea {
   resize: vertical;
 }
 
+.reading-row {
+  display: flex;
+  gap: 8px;
+}
+
+.reading-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.circumference-grid:not(.is-double) .extra-reading,
+.extra-reading[hidden] {
+  display: none;
+}
+
+.circumference-grid.is-double {
+  grid-template-columns: 1fr;
+}
+
 .field-hint {
   margin: 6px 0 0;
   font-size: 0.8rem;
@@ -642,6 +661,19 @@ textarea {
 #weight-list .measurement-actions,
 #circumference-list .measurement-actions {
   margin-left: auto;
+}
+
+.send-reminder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0 0 18px;
+}
+
+.send-reminder[hidden] {
+  display: none;
 }
 
 .progress-comment {
@@ -1095,6 +1127,14 @@ input[type="date"] {
 
       <p id="progress-comment" class="week-status is-done progress-comment" hidden></p>
 
+      <div id="send-reminder" class="week-status send-reminder" hidden>
+        <span id="send-reminder-text"></span>
+        <span class="measurement-actions">
+          <button type="button" data-click="app.showDietitianDialog()">wyślij</button>
+          <button type="button" data-click="app.markSent()">już wysłane</button>
+        </span>
+      </div>
+
       <div class="tabs">
         <button class="tab-btn active" data-click="app.switchTab('weight')">Waga</button>
         <button class="tab-btn" data-click="app.switchTab('circumference')">Obwody</button>
@@ -1172,6 +1212,8 @@ input[type="date"] {
       </div>
 
       <div id="training-tab" class="tab-content">
+        <div id="training-metrics" class="metrics-row"></div>
+
         <div class="section">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
             <h2>Treningi</h2>
@@ -1266,8 +1308,9 @@ input[type="date"] {
             <label for="circumference-date">Data pomiaru (może być wcześniejsza)</label>
             <input id="circumference-date" type="date" required />
           </div>
-          <p class="field-hint">Taśma poziomo, bez ściskania, zawsze po tej samej stronie ciała. Zmierz dwa razy i wpisz średnią.</p>
-          <div class="circumference-grid">
+          <p class="field-hint">Taśma poziomo, bez ściskania, zawsze po tej samej stronie ciała.</p>
+          <div class="input-group note-tags"><label><input id="circumference-double" type="checkbox" />Mierzę dwa razy (aplikacja policzy średnią)</label></div>
+          <div id="circumference-grid" class="circumference-grid">
             <div class="input-group">
               <label for="circumference-neck">Szyja</label>
               <input id="circumference-neck" type="number" step="0.1" min="0" inputmode="decimal" placeholder="cm" aria-describedby="hint-neck" />

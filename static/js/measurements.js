@@ -4,7 +4,7 @@ const WEIGHT_KEY = 'measurements_weight_v1';
 const CIRCUMFERENCE_KEY = 'measurements_circumference_v1';
 const TRAINING_KEY = 'measurements_training_v1';
 const NOTES_KEY = 'measurements_notes_v1';
-const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, goal, startDate }
+const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, goal, startDate, sentDate }
 
 // Pomiary z dawnego planera. Tylko do odczytu, oryginał zostaje bez zmian.
 const LEGACY_WEIGHT_KEY = 'planner-weight-entries';
@@ -19,7 +19,11 @@ const CIRCUMFERENCE_LABELS = {
 // Okoliczności z formularza dietetyka, zaznaczane przy notatce.
 const NOTE_TAGS = { period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'impreza' };
 const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
+const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne' };
+const SEND_EVERY_DAYS = 14; // jak w formularzu dietetyka
 const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
+const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa razy”, osobno na każdym urządzeniu
+const READING_LIMIT = 1; // cm: przy większej różnicy potrzebny jest trzeci pomiar
 const CHART_SERIES = { weight: 'Waga', ...CIRCUMFERENCE_LABELS };
 const seriesUnit = series => series === 'weight' ? 'kg' : 'cm';
 const CHART_RANGE_MONTHS = { month: 1, quarter: 3, year: 12 };
@@ -40,6 +44,11 @@ const describeLoss = (value, unit) => {
   const rounded = Math.round(value * 10) / 10;
   return rounded === 0 ? 'bez zmian' : `${rounded < 0 ? 'ubytek' : 'przyrost'} ${formatKg(Math.abs(rounded))} ${unit}`;
 };
+// Zmiana obwodu mniejsza niż dokładność taśmy to nie zmiana: 0,5 cm dla jednego obwodu, 1 cm dla sumy.
+const CM_ERROR = 0.5;
+const CM_TOTAL_ERROR = 1;
+const isNoise = (value, limit) => Math.round(Math.abs(value) * 10) / 10 < limit;
+const describeCm = (value, limit) => isNoise(value, limit) ? 'bez wyraźnej zmiany' : describeLoss(value, 'cm');
 const lossTitle = (value, what) => Math.round(value * 10) === 0 ? `Zmiana ${what}` : `${value < 0 ? 'Ubytek' : 'Przyrost'} ${what}`;
 const formatChange = (value, unit = 'kg') => {
   const difference = formatDifference(value);
@@ -88,13 +97,14 @@ const MEASUREMENT_CLEANERS = (() => {
 const MEASUREMENT_ID = /^[a-z]_\w+$/;
 
 function cleanProfile(profile) {
-  const { birthDate, goal, startDate } = profile || {};
+  const { birthDate, goal, startDate, sentDate } = profile || {};
   const height = Number(profile?.height);
   const clean = {
     ...(isDay(birthDate) && birthDate >= '1900-01-01' && birthDate <= dayKey(new Date()) ? { birthDate } : {}),
     ...(height >= 50 && height <= 250 ? { height } : {}),
     ...(Object.hasOwn(GOALS, goal) ? { goal } : {}),
-    ...(isDay(startDate) && startDate <= dayKey(new Date()) ? { startDate } : {})
+    ...(isDay(startDate) && startDate <= dayKey(new Date()) ? { startDate } : {}),
+    ...(isDay(sentDate) && sentDate <= dayKey(new Date()) ? { sentDate } : {})
   };
   return Object.keys(clean).length ? clean : null;
 }
@@ -128,6 +138,25 @@ function circumferenceDifference(entry, earlier) {
 }
 
 const daysBetween = (from, to) => Math.round((parseDay(to) - parseDay(from)) / 86400000);
+
+// Jeden odczyt zostaje, z dwóch jest średnia, z trzech środkowy. null = odczyty za bardzo się różnią.
+function combineReadings(readings) {
+  const values = readings.filter(value => value > 0).sort((a, b) => a - b);
+  if (values.length < 2) return values[0] || 0;
+  if (values.length === 3) return values[1];
+  const [low, high] = values;
+  return Math.round((high - low) * 10) / 10 > READING_LIMIT ? null : Math.round((low + high) * 5) / 10;
+}
+
+// Najbliższy w czasie pomiar, od którego nowa wartość różni się podejrzanie mocno, albo null.
+// Im dłuższa przerwa, tym większa zmiana jest możliwa: 3 kg lub 4 cm plus trochę na każdy tydzień.
+function suspiciousChange(entries, date, value, unit) {
+  const nearest = entries.reduce((best, entry) => !best || Math.abs(daysBetween(entry.date, date)) < Math.abs(daysBetween(best.date, date)) ? entry : best, null);
+  if (!nearest) return null;
+  const weeks = Math.abs(daysBetween(nearest.date, date)) / 7;
+  const limit = Math.min(15, unit === 'kg' ? 3 + weeks : 4 + weeks * 0.7);
+  return Math.abs(value - nearest.value) > limit ? nearest : null;
+}
 
 // Kilka wersji każdego komentarza. Najczęstsze sytuacje mają ich pięć, a rady zdrowotne celowo po jednej.
 const COMMENTS = {
@@ -256,11 +285,11 @@ function progressSituation({ weights, circumferences, notes = [], profile, today
     if (tags.has('period')) return situation('period');
     if (tags.has('illness') || tags.has('stress') || tags.has('sleep')) return situation('hardWeek');
   }
-  if (down(kg, 0.1) && down(cm, 0.1)) return situation('bothDown');
-  if (!down(kg, 0.3) && down(cm, 1)) return situation('cmDown');
+  if (down(kg, 0.1) && down(cm, CM_TOTAL_ERROR)) return situation('bothDown');
+  if (!down(kg, 0.3) && down(cm, CM_TOTAL_ERROR)) return situation('cmDown');
   if (down(kg, 0.1)) return situation('weightDown');
   if (up(kg, 0.1)) return situation(down(totalKg, 0.1) ? 'upButLower' : 'up');
-  return situation(kg === null && up(cm, 1) ? 'cmUp' : 'flat');
+  return situation(kg === null && up(cm, CM_TOTAL_ERROR) ? 'cmUp' : 'flat');
 }
 
 // Wersja zależy od tygodnia pomiaru: ten sam pomiar ma wszędzie ten sam komentarz, a kolejny tydzień inny.
@@ -295,6 +324,7 @@ let app = {
     series.innerHTML = `<option value="all">Wszystkie parametry</option>${Object.entries(CHART_SERIES).map(([value, label]) => `<option value="${value}">${label} (${seriesUnit(value)})</option>`).join('')}`;
     series.value = this.chartSeries;
     series.addEventListener('change', () => this.showSeries(series.value));
+    this.addExtraReadings();
     const addMessage = document.getElementById('dietitian-add-message');
     addMessage.addEventListener('change', () => {
       const message = document.getElementById('dietitian-message');
@@ -426,7 +456,7 @@ let app = {
   seriesEntries(series) {
     return series === 'weight'
       ? this.weights
-      : this.circumferences.filter(c => c[series]).map(c => ({ date: c.date, value: c[series] }));
+      : this.circumferences.filter(c => c[series]).map(c => ({ id: c.id, date: c.date, value: c[series] }));
   },
 
   // Mały wykres dla każdego parametru. Wspólny czas i ta sama wysokość 1 cm lub 1 kg, więc nachylenia można porównywać.
@@ -559,11 +589,15 @@ let app = {
       labels += `<text x="${x(time)}" y="${height - 6}" text-anchor="middle">${new Date(time).toLocaleDateString('pl-PL', labelFormat)}</text>`;
     }
 
+    const startTime = this.startDate() ? parseDay(this.startDate()).getTime() : null;
+    const startX = startTime !== null && startTime >= firstTime && startTime <= firstTime + span ? x(startTime) : null;
+    const startLine = startX === null ? '' : `<g id="chart-start"><title>Pomiar początkowy: ${this.formatDate(this.startDate())}</title><line x1="${startX}" x2="${startX}" y1="${top}" y2="${height - bottom}" stroke="#ff9ee5" stroke-width="1.5" stroke-dasharray="4 4" /><text x="${startX + 4}" y="${height - bottom - 5}">🏁</text></g>`;
+
     const last = points[points.length - 1];
     const dots = points.length <= 60 ? points : [last];
     chart.innerHTML = `
       <svg width="${width}" height="${height}" role="img" aria-label="Wykres: ${seriesName}, pomiarów: ${data.length}. Wszystkie wartości są na liście w zakładce ${isWeight ? 'Waga' : 'Obwody'}.">
-        ${grid}${labels}
+        ${grid}${labels}${startLine}
         <polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#52e5d1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
         ${dots.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#52e5d1" stroke="#070c16" stroke-width="2" />`).join('')}
         <circle id="chart-marker" r="6" fill="#f4fbff" stroke="#070c16" stroke-width="2" visibility="hidden" />
@@ -603,6 +637,25 @@ let app = {
     this.drawChart();
   },
 
+  // Przypomnienie o wysłaniu pomiarów co dwa tygodnie, gdy od ostatniej wysyłki jest co wysłać.
+  renderReminder() {
+    const dates = [...this.weights, ...this.circumferences].map(item => item.date).sort();
+    const sent = readProfile()?.sentDate;
+    const since = sent || this.startDate() || dates[0];
+    const days = since ? daysBetween(since, dayKey(new Date())) : 0;
+    const due = days >= SEND_EVERY_DAYS && dates[dates.length - 1] > since;
+    document.getElementById('send-reminder').hidden = !due;
+    document.getElementById('send-reminder-text').textContent = !due ? '' : sent
+      ? `Czas wysłać pomiary dietetykowi. Ostatnio: ${this.formatDate(sent)}.`
+      : 'Czas wysłać pomiary dietetykowi.';
+  },
+
+  markSent() {
+    saveProfile(cleanProfile({ ...readProfile(), sentDate: dayKey(new Date()) }));
+    this.renderReminder();
+    this.showMessage('Zapisano wysyłkę. Następne przypomnienie za 2 tygodnie.', 'success');
+  },
+
   renderComment() {
     const element = document.getElementById('progress-comment');
     element.textContent = progressComment({
@@ -617,6 +670,7 @@ let app = {
   render() {
     this.renderProfile();
     this.renderComment();
+    this.renderReminder();
     this.renderWeights();
     this.renderCircumferences();
     this.renderTrainings();
@@ -637,6 +691,15 @@ let app = {
     element.textContent = last
       ? `✓ Pomiar z tego tygodnia (tydzień ${weekOf(today).week}) jest zapisany: ${this.formatDate(last.date)}.`
       : `W tym tygodniu (tydzień ${weekOf(today).week}) nie ma jeszcze pomiaru.`;
+  },
+
+  // Pytanie, gdy wartość wygląda na pomyłkę (np. 97 zamiast 79). values: [{ label, value, unit, entries }].
+  confirmPlausible(date, values) {
+    const doubts = values.map(({ label, value, unit, entries }) => {
+      const nearest = suspiciousChange(entries.filter(entry => entry.id !== this.editedId), date, value, unit);
+      return nearest && `${label}: ${formatKg(value)} ${unit}, a ${this.formatDate(nearest.date)} było ${formatKg(nearest.value)} ${unit}`;
+    }).filter(Boolean);
+    return !doubts.length || confirm(`Duża różnica, sprawdź, czy to nie pomyłka:\n\n${doubts.join('\n')}\n\nZapisać mimo to?`);
   },
 
   // Pomiar robi się raz w tygodniu. Kolejny jest możliwy, ale nigdy nie zastępuje poprzedniego.
@@ -748,10 +811,10 @@ let app = {
     const recent = sorted.length > 2 ? circumferenceDifference(latest, sorted[sorted.length - 2]) : null;
     const summary = total === null ? '' : `
         <div class="metric-tile">
-          <span class="metric-label">${lossTitle(total, 'centymetrów')}</span>
-          <span class="metric-value">${formatKg(Math.abs(total))} cm</span>
-          <span class="metric-sub">wszystkie obwody razem, ${this.sinceText()}</span>
-          ${recent === null ? '' : `<span class="metric-sub">ostatnio: ${describeLoss(recent, 'cm')}</span>`}
+          <span class="metric-label">${isNoise(total, CM_TOTAL_ERROR) ? 'Zmiana centymetrów' : lossTitle(total, 'centymetrów')}</span>
+          <span class="metric-value">${isNoise(total, CM_TOTAL_ERROR) ? formatChange(total, 'cm') : `${formatKg(Math.abs(total))} cm`}</span>
+          <span class="metric-sub">wszystkie obwody razem, ${this.sinceText()}${isNoise(total, CM_TOTAL_ERROR) ? ' (w granicy błędu taśmy)' : ''}</span>
+          ${recent === null ? '' : `<span class="metric-sub">ostatnio: ${describeCm(recent, CM_TOTAL_ERROR)}</span>`}
         </div>
       `;
     document.getElementById('circumference-metrics').innerHTML = summary + Object.entries(CIRCUMFERENCE_LABELS).map(([field, label]) => {
@@ -763,13 +826,39 @@ let app = {
         <div class="metric-tile">
           <span class="metric-label">${label}</span>
           <span class="metric-value">${formatKg(last[field])} cm</span>
-          <span class="metric-sub">${entries.length > 1 ? `${describeLoss(last[field] - first[field], 'cm')} ${this.sinceText()}` : 'jeden pomiar'}</span>
+          <span class="metric-sub">${entries.length > 1 ? `${describeCm(last[field] - first[field], CM_ERROR)} ${this.sinceText()}` : 'jeden pomiar'}</span>
         </div>
       `;
     }).join('');
   },
 
+  // Liczba treningów w tym i poprzednim tygodniu oraz średnia z czterech tygodni.
+  renderTrainingMetrics() {
+    const monday = weekOf(dayKey(new Date())).start;
+    const weekStart = back => {
+      const date = parseDay(monday);
+      date.setDate(date.getDate() - 7 * back);
+      return dayKey(date);
+    };
+    const inWeek = back => this.entriesInWeek(this.trainings, weekStart(back));
+    const kinds = list => Object.entries(TRAINING_LABELS)
+      .map(([type, label]) => [list.filter(t => (Object.hasOwn(TRAINING_LABELS, t.type) ? t.type : 'other') === type).length, label])
+      .filter(([count]) => count).map(([count, label]) => `${count} × ${label}`).join(', ');
+    const month = [0, 1, 2, 3].flatMap(inWeek);
+    const tile = (label, list, text) => `
+      <div class="metric-tile">
+        <span class="metric-label">${label}</span>
+        <span class="metric-value">${list.length}</span>
+        <span class="metric-sub">${text}</span>
+      </div>`;
+    document.getElementById('training-metrics').innerHTML = !this.trainings.length ? '' :
+      tile('Ten tydzień', inWeek(0), kinds(inWeek(0)) || 'jeszcze bez treningu')
+      + tile('Poprzedni tydzień', inWeek(1), kinds(inWeek(1)) || 'bez treningu')
+      + tile('Ostatnie 4 tygodnie', month, `średnio ${formatKg(month.length / 4)} na tydzień`);
+  },
+
   renderTrainings() {
+    this.renderTrainingMetrics();
     const list = document.getElementById('training-list');
     const sorted = [...this.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -848,6 +937,7 @@ let app = {
       note: document.getElementById('weight-note').value
     };
 
+    if (!this.confirmPlausible(weight.date, [{ label: 'Waga', value: weight.value, unit: 'kg', entries: this.weights }])) return;
     if (!this.confirmSameWeek(this.weights, weight.date, w => `, ${formatKg(w.value)} kg`)) return;
     this.storeEntry(this.weights, weight);
     if (!this.getFilteredEntries(this.weights).some(w => w.date === weight.date)) this.updateChartRange('all');
@@ -864,17 +954,73 @@ let app = {
     }
   },
 
+  // Drugie i trzecie pole przy każdym obwodzie, widoczne po zaznaczeniu „Mierzę dwa razy”.
+  addExtraReadings() {
+    Object.entries(CIRCUMFERENCE_LABELS).forEach(([field, label]) => {
+      const first = document.getElementById(`circumference-${field}`);
+      const row = document.createElement('div');
+      row.className = 'reading-row';
+      first.before(row);
+      row.append(first);
+      [2, 3].forEach(number => {
+        const input = first.cloneNode();
+        input.id = `${first.id}-${number}`;
+        input.className = 'extra-reading';
+        input.placeholder = `${number}. raz`;
+        input.setAttribute('aria-label', `${label}, ${number}. pomiar`);
+        row.append(input);
+      });
+      row.addEventListener('change', () => this.updateThirdReading(field));
+    });
+    document.getElementById('circumference-double').addEventListener('change', event => {
+      localStorage.setItem(DOUBLE_READING_KEY, event.target.checked ? '1' : '0');
+      this.showReadingMode();
+    });
+  },
+
+  showReadingMode() {
+    const double = localStorage.getItem(DOUBLE_READING_KEY) === '1';
+    document.getElementById('circumference-double').checked = double;
+    document.getElementById('circumference-grid').classList.toggle('is-double', double);
+    Object.keys(CIRCUMFERENCE_LABELS).forEach(field => this.updateThirdReading(field));
+  },
+
+  readings(field) {
+    const ids = ['', ...(document.getElementById('circumference-double').checked ? ['-2', '-3'] : [])];
+    return ids.map(end => parseFloat(document.getElementById(`circumference-${field}${end}`).value) || 0);
+  },
+
+  // Trzecie pole pojawia się dopiero, gdy dwa pierwsze odczyty za bardzo się różnią.
+  updateThirdReading(field) {
+    const third = document.getElementById(`circumference-${field}-3`);
+    const needed = combineReadings(this.readings(field).slice(0, 2)) === null;
+    third.hidden = !needed;
+    if (!needed) third.value = '';
+    return third;
+  },
+
   showCircumferenceDialog(id) {
     this.openEntryDialog('circumference', this.circumferences.find(c => c.id === id), ['Pomiary obwodów', 'Popraw pomiar obwodów']);
+    this.showReadingMode();
   },
 
   saveCircumference(event) {
     event.preventDefault();
 
+    const unclear = Object.keys(CIRCUMFERENCE_LABELS).filter(field => {
+      this.updateThirdReading(field);
+      return combineReadings(this.readings(field)) === null;
+    });
+    if (unclear.length) {
+      document.getElementById('circumference-dialog-feedback').textContent = `Odczyty różnią się o ponad ${READING_LIMIT} cm: ${unclear.map(field => CIRCUMFERENCE_LABELS[field]).join(', ')}. Zmierz trzeci raz.`;
+      document.getElementById(`circumference-${unclear[0]}-3`).focus();
+      return;
+    }
+
     const circ = {
       id: this.newId('c'),
       date: document.getElementById('circumference-date').value,
-      ...Object.fromEntries(Object.keys(CIRCUMFERENCE_LABELS).map(field => [field, parseFloat(document.getElementById(`circumference-${field}`).value) || null]))
+      ...Object.fromEntries(Object.keys(CIRCUMFERENCE_LABELS).map(field => [field, combineReadings(this.readings(field)) || null]))
     };
 
     const edited = this.circumferences.find(c => c.id === this.editedId);
@@ -883,6 +1029,7 @@ let app = {
       this.showMessage('Nie zapisano: wszystkie pola były puste', 'error');
       return;
     }
+    if (!this.confirmPlausible(circ.date, Object.entries(CIRCUMFERENCE_LABELS).filter(([field]) => circ[field]).map(([field, label]) => ({ label, value: circ[field], unit: 'cm', entries: this.seriesEntries(field) })))) return;
     if (!this.confirmSameWeek(this.circumferences, circ.date, () => '')) return;
     this.storeEntry(this.circumferences, circ);
     this.saveData();
@@ -1048,6 +1195,7 @@ let app = {
   finishMeasurement(kind, date, message) {
     if (this.keepDialogOpen) {
       document.getElementById(`${kind}-form`).reset();
+      if (kind === 'circumference') this.showReadingMode();
       document.getElementById(`${kind}-dialog-feedback`).textContent = `✓ Zapisano: ${this.formatDate(date)}. Podaj kolejną datę.`;
       document.getElementById(`${kind}-date`).focus();
       return;
@@ -1142,6 +1290,7 @@ let app = {
       try {
         await navigator.share({ files: [file], title, text });
         this.closeDialog('dietitian-dialog');
+        this.markSent();
       } catch (error) {
         if (error.name === 'AbortError') return; // zamknięte okno wyboru aplikacji
         this.closeDialog('dietitian-dialog');
@@ -1152,6 +1301,8 @@ let app = {
     this.closeDialog('dietitian-dialog');
     const saved = await saveFile(file, file.name);
     this.showMessage(`${saved.text} Dodaj go jako załącznik do otwartej wiadomości.`, 'success');
+    saveProfile(cleanProfile({ ...readProfile(), sentDate: dayKey(new Date()) }));
+    this.renderReminder();
     openMailDraft(title, text);
   },
 
