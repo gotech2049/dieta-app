@@ -1,4 +1,4 @@
-// Treningi ze Stravy: podgląd na stronie „Treningi”. Pobiera je automat w prywatnym repozytorium (tools/strava),
+// Treningi ze Stravy: podgląd na stronie „Treningi” i kalorie w Pomiarach (calories.js). Pobiera je automat w prywatnym repozytorium (tools/strava),
 // a tutaj czytamy gotowy plik z gałęzi „strava”.
 // Zasady Stravy: kopia najwyżej 7 dni i tylko dla właścicielki konta. Dlatego te treningi mają własny klucz,
 // spoza kopii danych (backup.js), i nie łączą się z wpisami ręcznymi ani z tabelą dla dietetyka.
@@ -177,6 +177,7 @@ const strava = {
   },
 
   render() {
+    if (!document.getElementById('strava-section')) return app.renderCalories(); // zakładka „Kalorie” w Pomiarach
     const data = this.read();
     document.getElementById('strava-section').hidden = !data;
     const empty = document.getElementById('strava-empty');

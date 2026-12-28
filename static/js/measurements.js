@@ -2,8 +2,10 @@
 // Dane, daty i synchronizacja są w measurements-data.js.
 
 // Pełne lata w podanym dniu, np. „41 lat”.
+const ageOn = (birthDate, day) => Number(day.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (day.slice(5) < birthDate.slice(5) ? 1 : 0);
+
 function describeAge(birthDate, today = dayKey(new Date())) {
-  const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4)) - (today.slice(5) < birthDate.slice(5) ? 1 : 0);
+  const years = ageOn(birthDate, today);
   const few = years % 10 >= 2 && years % 10 <= 4 && !(years % 100 >= 12 && years % 100 <= 14);
   return `${years} ${years === 1 ? 'rok' : few ? 'lata' : 'lat'}`;
 }
@@ -229,6 +231,7 @@ let app = {
     this.render();
     this.drawChart();
     this.updateMetrics();
+    this.renderCalories(); // calories.js
   },
 
   // Jednorazowo dołącza wagę i obwody zapisane kiedyś w planerze.
@@ -637,9 +640,8 @@ let app = {
     document.querySelectorAll('.tab-btn').forEach(e => e.classList.remove('active'));
     document.getElementById(tab + '-tab').classList.add('active');
     document.querySelector(`[data-click="app.switchTab('${tab}')"]`).classList.add('active');
-    if (tab === 'weight') {
-      this.drawChart();
-    }
+    if (tab === 'weight') this.drawChart();
+    this.renderCalories();
   },
 
   renderProfile() {
@@ -659,6 +661,7 @@ let app = {
     birth.max = dayKey(new Date());
     birth.value = profile?.birthDate || '';
     document.getElementById('profile-height').value = profile?.height || '';
+    document.getElementById('profile-sex').value = profile?.sex || '';
     document.getElementById('profile-goal').value = profile?.goal || '';
     document.getElementById('profile-dialog').classList.add('open');
   },
@@ -666,7 +669,7 @@ let app = {
   saveProfile(event) {
     event.preventDefault();
     const field = name => document.getElementById(`profile-${name}`).value;
-    saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), goal: field('goal') }));
+    saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), sex: field('sex'), goal: field('goal') }));
     this.refresh();
     this.closeDialog('profile-dialog');
     this.showMessage('Zapisano', 'success');

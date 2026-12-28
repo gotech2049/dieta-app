@@ -1,0 +1,291 @@
+// Zakładka „Kalorie” w Pomiarach: raport z odhaczonych posiłków (planer) i spalonych kalorii. Niczego nie zapisuje.
+// Kalorie treningów są ze Stravy, więc widać je tylko tutaj: nie trafiają do kopii, synchronizacji ani do dietetyka.
+
+const CALORIE_WEEK_KEYS = { draft: 'planner_premium_weekly_draft_v1', archive: 'planner_premium_weekly_archive_v1' }; // te same co w app.js
+const DAILY_ACTIVITY = 1.2; // zwykły dzień bez treningu: spoczynkowe zużycie energii + 20%
+const CALORIE_MIN_MEALS = 3; // dzień z krótszym planem to raczej niepełny zapis
+const CALORIE_MIN_DAYS = 3; // tyle pełnych dni z ostatnich siedmiu potrzeba do średniej i porady
+const CALORIE_LIST_DAYS = 14;
+const CALORIE_EVEN = 50;
+const CALORIE_RANGES = { fortnight: { label: '2 tygodnie', days: 14 }, month: { label: 'Miesiąc', days: 30 }, quarter: { label: '3 miesiące', days: 91, weekly: true } };
+
+const addDays = (day, count) => {
+  const date = parseDay(day);
+  date.setDate(date.getDate() + count);
+  return dayKey(date);
+};
+const formatKcal = value => `${Math.round(value)} kcal`;
+const formatBalance = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(Math.round(value))} kcal`;
+// Mała różnica mieści się w błędzie szacunku.
+const describeBalance = value => Math.abs(value) < CALORIE_EVEN ? 'równowaga' : value < 0 ? 'deficyt' : 'nadwyżka';
+const average = (list, field) => list.reduce((sum, item) => sum + item[field], 0) / list.length;
+
+// Wzór Mifflina-St Jeora. null, gdy brakuje danych.
+function restingCalories(profile, weight, day) {
+  if (!profile?.sex || !profile.birthDate || !profile.height || !weight) return null;
+  return 10 * weight + 6.25 * profile.height - 5 * ageOn(profile.birthDate, day) + (profile.sex === 'male' ? 5 : -161);
+}
+
+// Kolejne dni od dzisiaj wstecz. weeks: szkic i historia planera, trainings: scalone treningi ze Stravy.
+// full = dzień się skończył, a wszystkie zaplanowane posiłki są odhaczone i mają kalorie.
+function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Date()), count }) {
+  const byStart = new Map(weeks.filter(week => isDay(week?.startDate)).map(week => [week.startDate, week]));
+  const sorted = byDate(weights);
+  return Array.from({ length: count }, (_, back) => {
+    const date = addDays(today, -back);
+    const week = byStart.get(weekOf(date).start);
+    const day = DAYS[(parseDay(date).getDay() + 6) % 7];
+    const meals = Object.entries(week?.meals?.[day] || {}).filter(([, recipe]) => recipe)
+      .map(([meal, recipe]) => ({ recipe: applySwaps(recipe, week.swaps?.[day]?.[meal]), factor: getPortion(week.portions, day, meal), eaten: Boolean(week.eaten?.[day]?.[meal]) }));
+    const ticked = meals.filter(meal => meal.eaten);
+    const unknown = ticked.filter(meal => !(Number(meal.recipe.calories) > 0)).length;
+    const eaten = Math.round(ticked.reduce((sum, meal) => sum + recipeNutrition(meal.recipe, meal.factor).calories, 0));
+    const weight = (sorted.filter(item => item.date <= date).pop() || sorted[0])?.value;
+    const resting = restingCalories(profile, weight, date);
+    const base = resting === null ? null : Math.round(resting * DAILY_ACTIVITY / 10) * 10;
+    const done = trainings.filter(item => item.date === date);
+    const training = done.reduce((sum, item) => sum + item.calories, 0);
+    const burned = base === null ? null : base + training;
+    return {
+      date, planned: meals.length, ticked: ticked.length, unknown, eaten, resting, base, training, burned,
+      trainingUnknown: done.filter(item => !item.calories).length,
+      balance: burned === null ? null : eaten - burned,
+      full: back > 0 && meals.length >= CALORIE_MIN_MEALS && ticked.length === meals.length && !unknown
+    };
+  });
+}
+
+// Porady do średniej z tygodnia. Najpierw zdrowie, potem cel. Jeden dzień nigdy nie jest oceniany.
+const CALORIE_ADVICE = {
+  underweight: () => ['Jesz mniej, niż spalasz, a waga jest poniżej zakresu uznawanego za prawidłowy. Porozmawiaj z dietetykiem lub lekarzem, zanim to potrwa dłużej.'],
+  tooLittle: () => ['Średnio jesz mniej, niż organizm zużywa w spoczynku. Jeśli odhaczasz wszystko, co jesz, to za mało na dłużej. Omów to z dietetykiem.'],
+  bigDeficit: () => ['Deficyt jest duży: ponad ćwierć tego, co spalasz. Łagodniejsze tempo łatwiej utrzymać i lepiej chroni mięśnie. Zapytaj dietetyka, czy nie jeść trochę więcej, zwłaszcza w dni z treningiem.'],
+  noGoal: ({ balance }) => [`Średni bilans to ${balance} dziennie. Ustaw cel obok wieku i wzrostu, a porada będzie do niego dopasowana.`],
+  lossGood: ({ balance }) => [
+    `Średnio ${balance} dziennie. To umiarkowany deficyt, który pasuje do redukcji. Nie trzeba go zwiększać.`,
+    `Bilans ${balance} dziennie wspiera spokojne chudnięcie. Trzymaj ten rytm i nie pomijaj posiłków po treningu.`,
+    `Deficyt jest w rozsądnych granicach: ${balance} dziennie. Teraz liczy się regularność, a nie mniejsze porcje.`
+  ],
+  lossEven: () => [
+    'Jesz mniej więcej tyle, ile spalasz, więc waga może stać w miejscu. Dodatkowy spacer kilka razy w tygodniu to łagodny sposób na zmianę.',
+    'Bilans jest blisko zera. Do redukcji potrzebny jest niewielki deficyt. Sprawdź porcje dodatków: oleju, orzechów, sosów.'
+  ],
+  lossUp: ({ balance }) => [
+    `W tym tygodniu średnio ${balance} dziennie, czyli więcej, niż spalasz. Jeden taki tydzień niczego nie przekreśla. Wróć do planu od najbliższego posiłku.`,
+    `Bilans jest na plusie: ${balance} dziennie. Zobacz niżej, które dni najbardziej go podniosły, i zacznij od jednej małej zmiany.`
+  ],
+  maintainGood: () => [
+    'Jesz mniej więcej tyle, ile spalasz. Dokładnie tak wygląda utrzymanie wagi.',
+    'Bilans jest blisko równowagi, zgodnie z celem. Nic nie trzeba zmieniać.'
+  ],
+  maintainDown: ({ balance }) => [`Średnio ${balance} dziennie. Przy utrzymaniu wagi to trochę za mało. Dodaj małą przekąskę, najlepiej w dni z treningiem.`],
+  maintainUp: ({ balance }) => [`Średnio ${balance} dziennie. Jeśli potrwa to kilka tygodni, waga może zacząć rosnąć. Zerknij na porcje albo dodaj spacer.`],
+  gainGood: ({ balance }) => [`Średnio ${balance} dziennie. Umiarkowana nadwyżka pasuje do budowania masy, zwłaszcza razem z treningiem siłowym.`],
+  gainLow: () => ['Do budowania masy potrzebna jest niewielka nadwyżka, a na razie jej brakuje. Pomoże większa porcja albo dodatkowa przekąska po treningu.'],
+  gainHigh: ({ balance }) => [`Średnio ${balance} dziennie to spora nadwyżka. Mniejsza zwykle wystarcza, a przybywa wtedy mniej tkanki tłuszczowej.`]
+};
+
+// days: pełne dni z ostatniego tygodnia, z policzonym bilansem.
+function calorieAdvice({ days, profile, weight, today = dayKey(new Date()) }) {
+  const eaten = average(days, 'eaten');
+  const burned = average(days, 'burned');
+  const ratio = (eaten - burned) / burned;
+  const { goal, height } = profile;
+  const kind = ratio < -0.05 && weight / (height / 100) ** 2 < 18.5 ? 'underweight'
+    : eaten < average(days, 'resting') ? 'tooLittle'
+    : ratio < -0.25 ? 'bigDeficit'
+    : !goal ? 'noGoal'
+    : goal === 'loss' ? (ratio <= -0.05 ? 'lossGood' : ratio < 0.05 ? 'lossEven' : 'lossUp')
+    : goal === 'maintain' ? (ratio < -0.1 ? 'maintainDown' : ratio > 0.1 ? 'maintainUp' : 'maintainGood')
+    : ratio < 0.05 ? 'gainLow' : ratio > 0.2 ? 'gainHigh' : 'gainGood';
+  const versions = CALORIE_ADVICE[kind]({ balance: formatBalance(eaten - burned) });
+  const week = Math.round(parseDay(weekOf(today).start) / (7 * 86400000));
+  return { kind, text: versions[week % versions.length] };
+}
+
+// Punkty wykresu od najstarszego: pojedyncze dni albo średnie z tygodni.
+function caloriePoints(days, weekly) {
+  const full = days.filter(day => day.full).reverse();
+  if (!weekly) return full.map(({ date, eaten, burned, balance }) => ({ date, eaten, burned, balance, label: app.formatDate(date) }));
+  const weeks = new Map();
+  full.forEach(day => {
+    const { start } = weekOf(day.date);
+    weeks.set(start, [...(weeks.get(start) || []), day]);
+  });
+  return [...weeks].map(([date, list]) => {
+    const eaten = average(list, 'eaten');
+    const burned = list[0].burned === null ? null : average(list, 'burned');
+    return { date, eaten, burned, balance: burned === null ? null : eaten - burned, label: `Tydzień od ${app.formatDate(date)}, średnio` };
+  });
+}
+
+Object.assign(app, {
+  calorieRange: 'fortnight',
+  caloriePoints: [],
+
+  readCalorieDays(count) {
+    const read = key => {
+      try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+    };
+    const archive = read(CALORIE_WEEK_KEYS.archive);
+    const copy = strava.read();
+    return {
+      hasStrava: Boolean(copy),
+      days: calorieDays({
+        weeks: [...(Array.isArray(archive) ? archive : []), read(CALORIE_WEEK_KEYS.draft)], // szkic jest nowszy niż historia
+        trainings: copy ? mergeStravaDuplicates(copy.activities) : [],
+        weights: this.weights, profile: readProfile(), count
+      })
+    };
+  },
+
+  renderCalories() {
+    if (this.currentTab !== 'calories') return; // liczone dopiero po otwarciu zakładki
+    const { days, hasStrava } = this.readCalorieDays(CALORIE_RANGES.quarter.days + 1);
+    const recent = days.slice(1, 8);
+    const full = recent.filter(day => day.full);
+    const enough = full.length >= CALORIE_MIN_DAYS;
+    const hasBurned = days[0].burned !== null;
+    const tile = (label, value, text) => `
+      <div class="metric-tile">
+        <span class="metric-label">${label}</span>
+        <span class="metric-value">${value}</span>
+        <span class="metric-sub">${text}</span>
+      </div>`;
+    const balance = enough && hasBurned ? average(full, 'balance') : null;
+    document.getElementById('calorie-metrics').innerHTML =
+      tile('Zjedzone', enough ? formatKcal(average(full, 'eaten')) : '--', 'średnio dziennie')
+      + tile('Spalone', enough && hasBurned ? formatKcal(average(full, 'burned')) : '--', enough && hasBurned ? `na co dzień ${formatKcal(average(full, 'base'))} + treningi ${formatKcal(average(full, 'training'))}` : 'średnio dziennie')
+      + tile('Bilans', balance === null ? '--' : formatBalance(balance), balance === null ? 'średnio dziennie' : `${describeBalance(balance)}, średnio dziennie`)
+      + tile('Pełne dni', `${full.length} z 7`, 'z nich liczone są średnie');
+
+    document.getElementById('calorie-profile').hidden = hasBurned;
+    document.getElementById('calorie-profile-text').textContent = this.weights.length
+      ? 'Do policzenia spalonych kalorii potrzebne są: płeć, data urodzenia i wzrost.'
+      : 'Do policzenia spalonych kalorii potrzebne są: płeć, data urodzenia, wzrost i przynajmniej jeden pomiar wagi.';
+    const advice = document.getElementById('calorie-advice');
+    advice.hidden = enough && !hasBurned;
+    advice.textContent = !enough
+      ? `Porada pojawi się, gdy w ostatnich 7 dniach będą co najmniej ${CALORIE_MIN_DAYS} pełne dni, czyli takie z odhaczonymi wszystkimi posiłkami.`
+      : hasBurned ? calorieAdvice({ days: full, profile: readProfile(), weight: byDate(this.weights).pop().value }).text : '';
+    advice.className = `week-status ${enough ? 'is-done' : ''}`;
+
+    const unknown = recent.reduce((sum, day) => sum + day.trainingUnknown, 0);
+    document.getElementById('calorie-note').textContent = [
+      'Spalone kalorie to szacunek: zwykły dzień (z płci, wieku, wzrostu i wagi) plus treningi i spacery ze Stravy. Ważniejsze od jednego dnia jest to, jak zmienia się waga.',
+      hasStrava ? '' : 'Teraz nie ma danych ze Stravy, więc treningi nie są doliczone.',
+      unknown ? `Treningi z ostatnich 7 dni bez podanych kalorii: ${unknown}.` : ''
+    ].filter(Boolean).join(' ');
+
+    document.getElementById('calorie-ranges').innerHTML = Object.entries(CALORIE_RANGES).map(([key, { label }]) =>
+      `<button type="button" class="chart-filter-btn ${key === this.calorieRange ? 'is-active' : ''}" aria-pressed="${key === this.calorieRange}" data-click="app.showCalorieRange('${key}')">${label}</button>`).join('');
+    const range = CALORIE_RANGES[this.calorieRange];
+    this.drawCalorieChart(caloriePoints(days.slice(0, range.days + 1), range.weekly), hasBurned);
+    document.getElementById('calorie-list').innerHTML = days.slice(0, CALORIE_LIST_DAYS).map(day => this.renderCalorieDay(day)).join('');
+  },
+
+  renderCalorieDay(day) {
+    const today = day.date === dayKey(new Date());
+    const burned = day.burned === null ? (day.training ? `treningi ${formatKcal(day.training)}` : '') : `spalone ${formatKcal(day.burned)}${day.training ? ` (w tym treningi ${formatKcal(day.training)})` : ''}`;
+    const reason = !day.planned ? 'brak posiłków w planie'
+      : day.unknown ? 'jeden z posiłków nie ma podanych kalorii'
+      : day.ticked < day.planned ? `odhaczone posiłki: ${day.ticked} z ${day.planned}`
+      : day.planned < CALORIE_MIN_MEALS ? `w planie tylko ${day.planned === 1 ? '1 posiłek' : `${day.planned} posiłki`}` : '';
+    const value = today ? 'dzień trwa' : !day.full ? 'niepełny dzień' : day.balance === null ? formatKcal(day.eaten) : `${formatBalance(day.balance)} ${describeBalance(day.balance)}`;
+    return `
+      <div class="measurement-item ${day.full ? '' : 'is-partial'}"><div class="measurement-info">
+        <div class="measurement-date">${this.formatDate(day.date)}</div>
+        <div class="measurement-value">${value}</div>
+        <div class="measurement-meta">${[day.planned ? `zjedzone ${formatKcal(day.eaten)}` : '', burned, reason].filter(Boolean).join(' · ')}</div>
+      </div></div>`;
+  },
+
+  showCalorieRange(range) {
+    if (Object.hasOwn(CALORIE_RANGES, range)) this.calorieRange = range;
+    this.renderCalories();
+  },
+
+  drawCalorieChart(points, hasBurned) {
+    const chart = document.getElementById('calorie-chart');
+    this.hideCaloriePoint();
+    this.caloriePoints = [];
+    document.getElementById('calorie-legend-burned').hidden = !hasBurned;
+    const width = chart.clientWidth;
+    const height = chart.clientHeight;
+    if (!width || !height) return;
+    if (!points.length) {
+      const text = 'Odhacz wszystkie posiłki z dnia, a pojawi się tu wykres.';
+      chart.innerHTML = `<svg width="${width}" height="${height}" role="img" aria-label="${text}"><text class="chart-empty" x="${width / 2}" y="${height / 2}" text-anchor="middle">${text}</text></svg>`;
+      return;
+    }
+    const [left, right, top, bottom] = [44, 16, 14, 24];
+    const values = points.flatMap(point => hasBurned ? [point.eaten, point.burned] : [point.eaten]);
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    const step = [100, 200, 500, 1000, 2000].find(s => Math.ceil(high / s) - Math.floor(low / s) <= 5) || 5000;
+    let min = Math.floor(low / step) * step;
+    let max = Math.ceil(high / step) * step;
+    if (min === max) {
+      min -= step;
+      max += step;
+    }
+    const times = points.map(point => parseDay(point.date).getTime());
+    const span = times[times.length - 1] - times[0];
+    const plotWidth = width - left - right;
+    const x = time => span ? left + (time - times[0]) / span * plotWidth : left + plotWidth / 2;
+    const y = value => top + (max - value) / (max - min) * (height - top - bottom);
+    this.caloriePoints = points.map((point, i) => ({ ...point, x: x(times[i]) }));
+
+    let grid = '';
+    for (let value = min; value <= max; value += step) {
+      grid += `<line x1="${left}" x2="${width - right}" y1="${y(value)}" y2="${y(value)}" stroke="rgba(142,203,255,0.14)" /><text x="${left - 8}" y="${y(value) + 4}" text-anchor="end">${value}</text>`;
+    }
+    const days = Math.round(span / 86400000);
+    const labelCount = span ? Math.min(days, Math.max(1, Math.floor(plotWidth / 90)), 6) : 0;
+    let labels = '';
+    for (let i = 0; i <= labelCount; i++) {
+      const time = labelCount ? times[0] + span * i / labelCount : times[0];
+      labels += `<text x="${x(time)}" y="${height - 6}" text-anchor="middle">${new Date(time).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short' })}</text>`;
+    }
+    const line = (field, color, dash) => `
+      <polyline points="${this.caloriePoints.map(point => `${point.x},${y(point[field])}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" ${dash} />
+      ${this.caloriePoints.map(point => `<circle cx="${point.x}" cy="${y(point[field])}" r="4" fill="${color}" stroke="#070c16" stroke-width="2" />`).join('')}`;
+    chart.innerHTML = `
+      <svg width="${width}" height="${height}" role="img" aria-label="Wykres zjedzonych i spalonych kalorii. Wartości z ostatnich dni są na liście poniżej.">
+        ${grid}${labels}
+        ${hasBurned ? line('burned', '#ffb454', 'stroke-dasharray="6 4"') : ''}
+        ${line('eaten', '#52e5d1', '')}
+        <line id="calorie-marker" y1="${top}" y2="${height - bottom}" stroke="rgba(244,251,255,0.5)" visibility="hidden" />
+      </svg>`;
+  },
+
+  showCaloriePoint(event) {
+    if (!this.caloriePoints.length) return;
+    const chart = document.getElementById('calorie-chart');
+    const pointerX = event.clientX - chart.getBoundingClientRect().left;
+    const point = this.caloriePoints.reduce((best, p) => Math.abs(p.x - pointerX) <= Math.abs(best.x - pointerX) ? p : best);
+    const marker = document.getElementById('calorie-marker');
+    marker.setAttribute('x1', point.x);
+    marker.setAttribute('x2', point.x);
+    marker.setAttribute('visibility', 'visible');
+    const tooltip = document.getElementById('calorie-tooltip');
+    tooltip.textContent = [point.label, `zjedzone ${formatKcal(point.eaten)}`, ...(point.burned === null ? [] : [`spalone ${formatKcal(point.burned)}`, `bilans ${formatBalance(point.balance)}`])].join('\n');
+    tooltip.hidden = false;
+    const half = tooltip.offsetWidth / 2;
+    tooltip.style.left = `${chart.offsetLeft + Math.min(Math.max(point.x, half), chart.clientWidth - half)}px`;
+    tooltip.style.top = `${chart.offsetTop + tooltip.offsetHeight + 14}px`;
+  },
+
+  hideCaloriePoint() {
+    document.getElementById('calorie-tooltip').hidden = true;
+    document.getElementById('calorie-marker')?.setAttribute('visibility', 'hidden');
+  }
+});
+
+window.addEventListener('load', () => {
+  const chart = document.getElementById('calorie-chart');
+  chart.addEventListener('pointermove', event => app.showCaloriePoint(event));
+  chart.addEventListener('pointerdown', event => app.showCaloriePoint(event));
+  chart.addEventListener('pointerleave', () => app.hideCaloriePoint());
+  window.addEventListener('resize', () => app.renderCalories());
+});

@@ -1106,6 +1106,46 @@ input[type="date"] {
   color: #c9fff6;
 }
 
+.chart-tooltip.is-multiline {
+  white-space: pre-line;
+}
+
+.calorie-legend {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 4px;
+  font-size: 0.76rem;
+}
+
+.calorie-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 22px;
+  margin-right: 6px;
+  border-top: 3px solid #52e5d1;
+  vertical-align: middle;
+}
+
+.calorie-legend .is-burned::before {
+  border-top: 3px dashed #ffb454;
+}
+
+#calorie-list .measurement-item.is-partial {
+  opacity: 0.65;
+}
+
+#calorie-list {
+  margin-top: 12px;
+}
+
+#calories-tab .field-hint a {
+  color: var(--accent);
+}
+
+#calorie-list .measurement-meta {
+  flex: 1 1 100%;
+}
+
 .chart-preview {
   min-height: 1.4em;
   margin: 10px 0 0;
