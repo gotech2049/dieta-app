@@ -676,7 +676,7 @@ function setupSync(profile = syncProfile) {
     if (!document.hidden || hasUnsentChanges()) retry();
   });
   watched = watchedData();
-  attempt();
+  return attempt();
 }
 
 // ---------- Ustawienia na stronie głównej ----------

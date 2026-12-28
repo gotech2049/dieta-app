@@ -79,7 +79,7 @@ h1::after {
 
 .apps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
 }
 
@@ -236,12 +236,19 @@ button:focus-visible {
   text-decoration: underline;
 }
 
+@media (max-width: 1000px) {
+  .apps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 600px) {
   body {
     padding: 12px 8px 32px;
   }
 
   .apps {
+    grid-template-columns: 1fr;
     gap: 12px;
   }
 
@@ -391,8 +398,21 @@ button:focus-visible {
             <div class="app-description">Sprawdzaj, jak zmienia się waga i sylwetka</div>
             <ul class="app-features">
               <li>✓ Waga i obwody z wykresem</li>
-              <li>✓ Tabela dla dietetyka</li>
               <li>✓ Notatki dzienne</li>
+            </ul>
+          </div>
+          <span class="app-button">Otwórz →</span>
+        </a>
+
+        <a href="app-measurements.html#dietetyk" class="app-card">
+          <div>
+            <div class="app-icon">📨</div>
+            <div class="app-title">Dla dietetyka</div>
+            <div class="app-description">Przygotuj i wyślij tabelę z pomiarami</div>
+            <ul class="app-features">
+              <li>✓ Gotowy Excel lub PDF</li>
+              <li>✓ Wysyłka e-mailem</li>
+              <li>✓ Treningi z ostatnich tygodni</li>
             </ul>
           </div>
           <span class="app-button">Otwórz →</span>
@@ -449,7 +469,7 @@ button:focus-visible {
 
       <div class="footer">
         <p id="privacy-note">Dane zostają w tej przeglądarce i nigdzie nie są wysyłane.</p>
-        <p>📁 <a href="app-recipes.html">Przepisy</a> • <a href="app-trainings.html">Treningi</a> • <a href="app-measurements.html">Pomiary</a></p>
+        <p>📁 <a href="app-recipes.html">Przepisy</a> • <a href="app-trainings.html">Treningi</a> • <a href="app-measurements.html">Pomiary</a> • <a href="app-measurements.html#dietetyk">Dla dietetyka</a></p>
       </div>
     </div>
     <script src="static/js/files.js"></script>

@@ -362,5 +362,7 @@ document.addEventListener('click', event => runAppAction('data-click', event));
 document.addEventListener('submit', event => runAppAction('data-submit', event));
 window.addEventListener('load', () => {
   app.init();
-  setupSync(measurementsSync);
+  // Otwarte okno wstrzymuje synchronizację, więc okno z linku czeka na świeże dane, ale nie dłużej niż 5 s.
+  const synced = setupSync(measurementsSync);
+  Promise.race([synced, new Promise(resolve => setTimeout(resolve, 5000))]).then(() => app.openFromLink?.());
 });

@@ -935,6 +935,13 @@ let app = {
     this.showMessage((await saveFile(blob, `pomiary-backup-${dayKey(new Date())}.json`)).text, 'success');
   },
 
+  // Kafelek „Dla dietetyka” na stronie głównej prowadzi tu z dopiskiem #dietetyk.
+  openFromLink() {
+    if (location.hash !== '#dietetyk' || document.querySelector('.open')) return;
+    history.replaceState(null, '', location.pathname); // odświeżenie strony nie otworzy okna drugi raz
+    this.showDietitianDialog();
+  },
+
   showDietitianDialog() {
     document.getElementById('dietitian-form').reset();
     document.getElementById('dietitian-message').classList.add('hidden');
