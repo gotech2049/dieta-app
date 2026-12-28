@@ -425,17 +425,17 @@ let app = {
       labels += `<text x="${x(time)}" y="${height - 6}" text-anchor="middle">${new Date(time).toLocaleDateString('pl-PL', labelFormat)}</text>`;
     }
 
-    const startTime = this.startDate() ? parseDay(this.startDate()).getTime() : null;
-    const startX = startTime !== null && startTime >= firstTime && startTime <= firstTime + span ? x(startTime) : null;
-    const startLine = startX === null ? '' : `<g id="chart-start"><title>Pomiar początkowy: ${this.formatDate(this.startDate())}</title><line x1="${startX}" x2="${startX}" y1="${top}" y2="${height - bottom}" stroke="#ff9ee5" stroke-width="1.5" stroke-dasharray="4 4" /><text x="${startX + 4}" y="${height - bottom - 5}">🏁</text></g>`;
+    // Dzień, od którego liczą się zmiany, ma większą, różową obwódkę.
+    const start = points.find(p => p.entry.date === this.startDate());
+    const startDot = start ? `<circle id="chart-start" cx="${start.x}" cy="${start.y}" r="7" fill="#070c16" stroke="#ff9ee5" stroke-width="3" />` : '';
 
     const last = points[points.length - 1];
     const dots = points.length <= 60 ? points : [last];
     chart.innerHTML = `
       <svg width="${width}" height="${height}" role="img" aria-label="Wykres: ${seriesName}, pomiarów: ${data.length}. Wszystkie wartości są na liście w zakładce ${isWeight ? 'Waga' : 'Obwody'}.">
-        ${grid}${labels}${startLine}
+        ${grid}${labels}
         <polyline points="${points.map(p => `${p.x},${p.y}`).join(' ')}" fill="none" stroke="#52e5d1" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
-        ${dots.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#52e5d1" stroke="#070c16" stroke-width="2" />`).join('')}
+        ${dots.map(p => `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#52e5d1" stroke="#070c16" stroke-width="2" />`).join('')}${startDot}
         <circle id="chart-marker" r="6" fill="#f4fbff" stroke="#070c16" stroke-width="2" visibility="hidden" />
         <text class="chart-end-label" x="${last.x + 10}" y="${last.y + 4}">${formatKg(last.entry.value)}</text>
       </svg>`;
@@ -452,7 +452,7 @@ let app = {
     marker.setAttribute('cy', point.y);
     marker.setAttribute('visibility', 'visible');
     const tooltip = document.getElementById('chart-tooltip');
-    tooltip.textContent = `${this.formatDate(point.entry.date)}: ${formatKg(point.entry.value)} ${seriesUnit(this.chartSeries)}`;
+    tooltip.textContent = `${this.formatDate(point.entry.date)}: ${formatKg(point.entry.value)} ${seriesUnit(this.chartSeries)}${point.entry.date === this.startDate() ? ' · start' : ''}`;
     tooltip.hidden = false;
     const half = tooltip.offsetWidth / 2;
     tooltip.style.left = `${chart.offsetLeft + Math.min(Math.max(point.x, half), chart.clientWidth - half)}px`;
@@ -545,17 +545,19 @@ let app = {
   },
 
   sinceText() {
-    return this.startDate() ? 'od pomiaru początkowego' : 'od pierwszego pomiaru';
+    const start = this.startDate();
+    return start ? `od ${parseDay(start).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' })}` : 'od pierwszego pomiaru';
   },
 
   toggleStart(date) {
+    if (this.startLocked(date)) return;
     const { startDate, ...profile } = readProfile() || {};
     const chosen = startDate !== date;
     saveProfile(cleanProfile(chosen ? { ...profile, startDate: date } : profile));
     this.refresh();
     this.showMessage(chosen
-      ? `Pomiar początkowy: ${this.formatDate(date)}. Od tego dnia liczą się zmiany i tabela dla dietetyka.`
-      : 'Bez wybranego początku zmiany liczą się od najstarszego pomiaru.', 'success');
+      ? `Start pomiarów: ${this.formatDate(date)}. Od tego dnia liczą się zmiany i tabela dla dietetyka.`
+      : 'Zmiany liczą się znowu od najstarszego pomiaru.', 'success');
   },
 
   formatWeekAndDate(date) {
@@ -983,7 +985,7 @@ let app = {
     document.getElementById('dietitian-weeks').innerHTML = weeks.length
       ? `<div class="report-weeks">${weeks.slice(-REPORT_WEEKS).map(form).join('')}</div>
         ${older.length ? `<details><summary>Starsze tygodnie (${older.length})</summary><div class="report-weeks">${older.reverse().map(form).join('')}</div></details>` : ''}`
-      : '<p>Pierwszy tydzień w tabeli zaczyna się w poniedziałek po pomiarze początkowym.</p>';
+      : '<p>Pierwszy tydzień w tabeli zaczyna się w poniedziałek po starcie pomiarów.</p>';
   },
 
   // Zapisuje się od razu po zmianie pola. Treningów dodanych ręcznie nie da się tu odjąć.

@@ -21,7 +21,8 @@ const CIRCUMFERENCE_LABELS = {
 // Okoliczności z formularza dietetyka, zaznaczane przy notatce.
 const NOTE_TAGS = { period: 'miesiączka', illness: 'choroba', stress: 'większy stres', sleep: 'problemy ze spaniem', party: 'impreza' };
 const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
-const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne' };
+const TRAINING_LABELS = { strength: 'siłowy', cardio: 'cardio', interval: 'interwałowy', sport: 'zajęcia zorganizowane', flexibility: 'elastyczność', other: 'inne', walk: 'spacer' };
+const isWalk = type => type === 'walk'; // spacery są widoczne, ale nie wchodzą do sumy treningów ani do raportu
 const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport']; // te rodzaje są w tabeli dietetyka
 const REPORT_LIMITS = { count: 50, minutes: 5000 };
 const REPORT_WEEKS = 2; // raport idzie co dwa tygodnie, więc tyle tygodni widać od razu, starsze są zwinięte
@@ -223,13 +224,19 @@ const sharedActions = {
     return readProfile()?.startDate || null;
   },
 
+  // Wybrany dzień blokuje pozostałe. Gdy jego pomiar usunięto, nie ma czego odznaczyć, więc nic nie blokuje.
+  startLocked(date) {
+    const start = this.startDate();
+    return Boolean(start) && start !== date && [...this.weights, ...this.circumferences].some(item => item.date === start);
+  },
+
   renderEntry(id, kind, content, date) {
-    const isStart = date && date === this.startDate();
+    const locked = date && this.startLocked(date);
     return `
       <div class="measurement-item">
-        <div class="measurement-info">${content}${isStart ? '<div class="measurement-meta">🏁 pomiar początkowy</div>' : ''}</div>
+        <div class="measurement-info">${content}</div>
         <div class="measurement-actions">
-          ${date ? `<button type="button" data-click="app.toggleStart('${date}')" title="Od tego pomiaru liczyć zmiany">${isStart ? 'cofnij początek' : 'początek'}</button>` : ''}
+          ${date ? `<label class="start-check ${locked ? 'is-locked' : ''}" title="${locked ? `Najpierw odznacz ${this.formatDate(this.startDate())}` : 'Od tego dnia liczą się zmiany i tabela dla dietetyka'}"><input type="checkbox" data-click="app.toggleStart('${date}')" ${date === this.startDate() ? 'checked' : ''} ${locked ? 'disabled' : ''} />start pomiarów</label>` : ''}
           <button type="button" data-click="app.${kind === 'Note' ? 'editNote' : `show${kind}Dialog`}('${id}')">popraw</button>
           <button type="button" data-click="app.delete${kind}('${id}')">usuń</button>
         </div>
@@ -343,7 +350,7 @@ const measurementsSync = {
       const conflicts = [];
       const merged = mergeEntryMaps(base, mine, remote[file], conflicts, choice, {
         hash: syncHash,
-        label: (item, key) => key === PROFILE_ENTRY ? 'Wiek, wzrost, cel i pomiar początkowy' : `${MEASUREMENT_NAMES[key.split('/')[0]]}, ${app.formatDate(item.date)}`
+        label: (item, key) => key === PROFILE_ENTRY ? 'Wiek, wzrost, cel i start pomiarów' : `${MEASUREMENT_NAMES[key.split('/')[0]]}, ${app.formatDate(item.date)}`
       });
       if (!conflicts.length || choice) return { local, merged: { [file]: merged } };
       choice = await askConflicts(conflicts);

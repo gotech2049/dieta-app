@@ -30,7 +30,8 @@ let app = {
       date.setDate(date.getDate() - 7 * back);
       return dayKey(date);
     };
-    const inWeek = back => this.entriesInWeek(this.trainings, weekStart(back));
+    const inWeek = back => this.entriesInWeek(this.trainings, weekStart(back)).filter(t => !isWalk(t.type));
+    const walks = [0, 1].map(back => this.entriesInWeek(this.trainings, weekStart(back)).filter(t => isWalk(t.type)));
     const kinds = list => Object.entries(TRAINING_LABELS)
       .map(([type, label]) => [list.filter(t => (Object.hasOwn(TRAINING_LABELS, t.type) ? t.type : 'other') === type).length, label])
       .filter(([count]) => count).map(([count, label]) => `${count} × ${label}`).join(', ');
@@ -44,7 +45,8 @@ let app = {
     document.getElementById('training-metrics').innerHTML = !this.trainings.length ? '' :
       tile('Ten tydzień', inWeek(0), kinds(inWeek(0)) || 'jeszcze bez treningu')
       + tile('Poprzedni tydzień', inWeek(1), kinds(inWeek(1)) || 'bez treningu')
-      + tile('Ostatnie 4 tygodnie', month, `średnio ${formatKg(month.length / 4)} na tydzień`);
+      + tile('Ostatnie 4 tygodnie', month, `średnio ${formatKg(month.length / 4)} na tydzień`)
+      + (walks.flat().length ? tile('Spacery w tym tygodniu', walks[0], `poprzednio: ${walks[1].length}`) : '');
   },
 
   renderTrainings() {
@@ -52,7 +54,7 @@ let app = {
     const list = document.getElementById('training-list');
     const sorted = [...this.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
 
-    const typeIcons = { cardio: '🏃', strength: '💪', interval: '⏱️', flexibility: '🧘', sport: '⚽', other: '✨' };
+    const typeIcons = { cardio: '🏃', strength: '💪', interval: '⏱️', flexibility: '🧘', sport: '⚽', other: '✨', walk: '🚶' };
 
     list.innerHTML = sorted.map(t => this.renderEntry(t.id, 'Training', `
       <div class="measurement-date">${this.formatDate(t.date)}</div>

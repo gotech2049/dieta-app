@@ -14,6 +14,7 @@ const STRAVA_KINDS = {
   interval: ['HighIntensityIntervalTraining', 'Crossfit'],
   flexibility: ['Yoga', 'Pilates'],
   sport: ['Dance', 'Soccer', 'Tennis', 'Padel', 'Pickleball', 'Racquetball', 'Squash', 'Badminton', 'TableTennis', 'Basketball', 'Volleyball', 'Cricket', 'Golf', 'RockClimbing'],
+  walk: ['Walk'],
   other: ['Workout', '']
 };
 
@@ -23,6 +24,7 @@ function stravaKind(type, name) {
   if (/interwa|interval|hiit|tabata/.test(text)) return 'interval';
   if (/zajęcia|zumba|aerobik|aerobic|fitness/.test(text)) return 'sport';
   if (/siłow|siłown|strength/.test(text)) return 'strength';
+  if (/spacer/.test(text)) return 'walk';
   return Object.keys(STRAVA_KINDS).find(kind => STRAVA_KINDS[kind].includes(type)) || 'cardio';
 }
 
@@ -90,6 +92,9 @@ const formatMinutes = minutes => minutes < 60 ? `${minutes} min` : `${Math.floor
 const sumOf = (list, field) => list.reduce((total, item) => total + item[field], 0);
 // Sumujemy sekundy i zaokrąglamy raz, żeby wynik zgadzał się ze Stravą.
 const formatTime = list => formatMinutes(Math.round(sumOf(list, 'seconds') / 60));
+// Spacery liczymy osobno, poza sumą treningów.
+const withoutWalks = list => list.filter(item => !isWalk(item.kind));
+const onlyWalks = list => list.filter(item => isWalk(item.kind));
 const formatKm = meters => `${(meters / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`;
 
 const STRAVA_CHART_WEEKS = 8; // tyle mieści się z podpisami na telefonie
@@ -104,8 +109,16 @@ const STRAVA_METRICS = {
     short: meters => (meters / 1000).toLocaleString('pl-PL', { maximumFractionDigits: meters < 10000 ? 1 : 0 })
   },
   calories: { label: 'Kalorie', title: 'Ile kalorii spaliłam w kolejnych tygodniach', value: list => sumOf(list, 'calories'), show: list => formatCalories(list) || 'brak danych', short: String },
-  count: { label: 'Liczba', title: 'Ile razy ćwiczyłam w kolejnych tygodniach', value: list => list.length, show: list => `${list.length} × trening`, short: String }
+  count: { label: 'Liczba', title: 'Ile razy ćwiczyłam w kolejnych tygodniach', value: list => list.length, show: list => `${list.length} × trening`, short: String },
+  walks: { label: 'Spacery', pick: onlyWalks, none: 'bez spaceru', title: 'Ile czasu spacerowałam w kolejnych tygodniach (godziny:minuty)', value: list => sumOf(list, 'seconds'), show: list => formatWalks(list) }
 };
+
+STRAVA_METRICS.walks.short = STRAVA_METRICS.time.short;
+
+function formatWalks(list) {
+  const distance = sumOf(list, 'distance');
+  return `${list.length} × spacer, ${formatTime(list)}${distance ? `, ${formatKm(distance)}` : ''}`;
+}
 
 // Suma kalorii z informacją, ilu treningom ich brakuje. Pusty tekst = żaden ich nie ma.
 function formatCalories(list) {
@@ -188,7 +201,8 @@ const strava = {
   },
 
   renderRecent(trainings) {
-    const { recent, earlier } = stravaRecent(trainings);
+    const { recent, earlier } = stravaRecent(withoutWalks(trainings));
+    const walks = stravaRecent(onlyWalks(trainings));
     const tile = (label, value, before) => `
       <div class="metric-tile">
         <span class="metric-label">${label}</span>
@@ -199,7 +213,8 @@ const strava = {
       tile('Treningi', recent.length, earlier.length)
       + tile('Czas', formatTime(recent), formatTime(earlier))
       + tile('Kilometry', formatKm(sumOf(recent, 'distance')), formatKm(sumOf(earlier, 'distance')))
-      + tile('Kalorie', formatCalories(recent) || '0 kcal', formatCalories(earlier) || '0 kcal');
+      + tile('Kalorie', formatCalories(recent) || '0 kcal', formatCalories(earlier) || '0 kcal')
+      + (walks.recent.length || walks.earlier.length ? tile('Spacery (osobno)', formatTime(walks.recent), formatTime(walks.earlier)) : '');
   },
 
   weekTitle({ start, end }, index) {
@@ -214,14 +229,16 @@ const strava = {
     document.getElementById('strava-metrics').innerHTML = Object.entries(STRAVA_METRICS).map(([key, { label }]) =>
       `<button type="button" class="chart-filter-btn ${key === this.metric ? 'is-active' : ''}" aria-pressed="${key === this.metric}" data-click="app.showStravaMetric('${key}')">${label}</button>`).join('');
     document.getElementById('strava-chart-title').textContent = metric.title;
-    const values = weeks.map(week => metric.value(week.items));
+    const { pick = withoutWalks, none = 'bez treningu' } = metric;
+    const lists = weeks.map(week => pick(week.items));
+    const describe = index => lists[index].length ? metric.show(lists[index]) : none;
+    const values = lists.map(metric.value);
     const max = Math.max(...values, 1);
     if (this.chosenWeek >= weeks.length) this.chosenWeek = 0;
-    const chosen = weeks[this.chosenWeek];
-    document.getElementById('strava-readout').innerHTML = `${this.weekTitle(chosen, this.chosenWeek)}: <strong>${chosen.items.length ? metric.show(chosen.items) : 'bez treningu'}</strong>`;
+    document.getElementById('strava-readout').innerHTML = `${this.weekTitle(weeks[this.chosenWeek], this.chosenWeek)}: <strong>${describe(this.chosenWeek)}</strong>`;
     // Od najstarszego. Pod słupkiem jest poniedziałek, od którego zaczął się tydzień.
     document.getElementById('strava-chart').innerHTML = weeks.map((week, index) => `
-      <button type="button" class="${index ? '' : 'is-current'}" data-click="app.chooseStravaWeek('${index}')" aria-pressed="${index === this.chosenWeek}" aria-label="${this.weekTitle(week, index)}: ${week.items.length ? metric.show(week.items) : 'bez treningu'}">
+      <button type="button" class="${index ? '' : 'is-current'}" data-click="app.chooseStravaWeek('${index}')" aria-pressed="${index === this.chosenWeek}" aria-label="${this.weekTitle(week, index)}: ${describe(index)}">
         <span class="strava-value">${values[index] ? metric.short(values[index]) : '–'}</span>
         <span class="strava-bar" style="height: ${values[index] ? Math.max(3, Math.round(values[index] / max * 140)) : 0}px"></span>
         <span class="strava-day">${this.shortDay(week.start)}${index ? '' : '<br />trwa'}</span>
@@ -231,12 +248,17 @@ const strava = {
   renderWeek({ start, end, items }, index) {
     const title = `<strong>${this.weekTitle({ start, end }, index)}</strong>`;
     if (!items.length) return `<div class="strava-week is-empty">${title}<span class="strava-sum">bez treningu</span></div>`;
-    const distance = sumOf(items, 'distance');
+    const trainings = withoutWalks(items);
+    const walks = onlyWalks(items);
+    const distance = sumOf(trainings, 'distance');
     const sum = [
-      `${items.length} × trening`,
-      formatTime(items),
-      distance ? formatKm(distance) : '',
-      formatCalories(items)
+      ...(trainings.length ? [
+        `${trainings.length} × trening`,
+        formatTime(trainings),
+        distance ? formatKm(distance) : '',
+        formatCalories(trainings)
+      ] : ['bez treningu']),
+      walks.length ? `osobno ${formatWalks(walks)}` : ''
     ].filter(Boolean).join(' · ');
     const kinds = Object.entries(TRAINING_LABELS).map(([kind, label]) => {
       const some = items.filter(item => item.kind === kind);
