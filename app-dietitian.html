@@ -17,6 +17,7 @@
     <nav class="module-nav" aria-label="Moduły">
       <a href="index.html" class="nav-home" aria-label="Dieta, strona główna"><img src="static/icon.svg" alt="" width="28" height="28" />← Dieta</a>
       <a href="app-settings.html#profile" class="nav-goal" title="Zmień cel w Ustawieniach" hidden></a>
+      <a href="index.html" class="nav-goal nav-warnings" title="Pokaż pełne ostrzeżenie" hidden></a>
       <a href="app-recipes.html" class="nav-module" title="Przepisy i plan" aria-label="Przepisy i plan"><img src="static/icon-recipes.svg" alt="" width="28" height="28" /><span>Przepisy</span></a>
       <a href="app-trainings.html" class="nav-module" title="Treningi i aktywność" aria-label="Treningi i aktywność"><img src="static/icon-trainings.svg" alt="" width="28" height="28" /><span>Treningi</span></a>
       <a href="app-measurements.html" class="nav-module" title="Pomiary i postępy" aria-label="Pomiary i postępy"><img src="static/icon-measurements.svg" alt="" width="28" height="28" /><span>Pomiary</span></a>
@@ -29,54 +30,16 @@
           <h1><img class="title-icon" src="static/icon-dietitian.svg" alt="" width="34" height="34" />Dla dietetyka</h1>
           <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="app-settings.html#synchronizacja">Połącz</a></span>
         </div>
+        <button type="submit" form="dietitian-form" class="primary send-report">Sprawdź i wyślij</button>
       </header>
 
-      <div id="send-reminder" class="module-reminder" hidden>
-        <span id="send-reminder-text"></span>
-        <span class="measurement-actions">
-          <button type="button" data-click="app.markSent()">już wysłane</button>
-        </span>
-      </div>
+      <p id="send-reminder" class="module-reminder" role="status" hidden></p>
 
       <p id="training-reminder" class="module-reminder" role="status" hidden></p>
 
-      <form id="dietitian-form" data-submit="app.showPreview(event)">
-        <div class="section">
-          <h2>Dane do raportu</h2>
-          <div class="report-fields">
-            <div class="input-group">
-              <label for="dietitian-first">Imię</label>
-              <input id="dietitian-first" type="text" maxlength="60" autocomplete="off" />
-            </div>
-            <div class="input-group">
-              <label for="dietitian-last">Nazwisko</label>
-              <input id="dietitian-last" type="text" maxlength="60" autocomplete="off" />
-            </div>
-            <div class="input-group">
-              <label for="dietitian-goal">Cel</label>
-              <select id="dietitian-goal">
-                <option value="">Nie wybrano</option>
-                <option value="REDUKCJA WAGI">Redukcja wagi</option>
-                <option value="UTRZYMANIE WAGI">Utrzymanie wagi</option>
-                <option value="BUDOWANIE MASY">Budowanie masy</option>
-              </select>
-            </div>
-            <div class="input-group">
-              <label for="dietitian-start">Start pomiarów</label>
-              <input id="dietitian-start" type="date" required />
-            </div>
-          </div>
-          <div class="note-tags"><label><input id="dietitian-remember" type="checkbox" />Zapamiętaj imię i nazwisko na tym urządzeniu</label></div>
-          <details class="more-info">
-            <summary>Skąd są dane i co z nazwiskiem?</summary>
-            <ul>
-              <li>Waga, obwody i samopoczucie wezmą się same z <a href="app-measurements.html">Pomiarów</a>.</li>
-              <li>Tydzień startu to tydzień 0. Tydzień 1 zaczyna się w następny poniedziałek.</li>
-              <li>Imię i nazwisko trafiają tylko do raportu i wiadomości. Nie ma ich na GitHubie ani w kopii danych.</li>
-            </ul>
-          </details>
-        </div>
+      <div id="message" class="message info hidden" role="status"></div>
 
+      <form id="dietitian-form" data-submit="app.showPreview(event)">
         <div class="section">
           <h2>Treningi</h2>
           <p class="field-hint">Obowiązkowe: co to było, ile razy i ile minut razem.</p>
@@ -86,6 +49,7 @@
               <li>Treningi dodane ręcznie w <a href="app-trainings.html">Treningach</a> są już wpisane.</li>
               <li>Spacery i rozciąganie to typ „Inne”.</li>
               <li>Tydzień bez ruchu oznacz „Bez treningów”.</li>
+              <li>Waga, obwody i samopoczucie wezmą się same z <a href="app-measurements.html">Pomiarów</a>, a imię, nazwisko, cel i start pomiarów z <a href="app-settings.html#profile">Moich danych</a>.</li>
               <li id="strava-hint-info" hidden>Podpowiedzi ze Stravy widzisz tylko Ty. Do raportu trafia to, co wpiszesz.</li>
             </ul>
           </details>
@@ -95,18 +59,6 @@
             <button type="button" id="report-weeks-next" class="arrow-btn is-next" data-click="app.moveReportWeeks('next')" aria-label="Następny tydzień">Następny</button>
           </div>
           <div id="dietitian-weeks"></div>
-        </div>
-
-        <div class="section">
-          <h2>Wysyłka</h2>
-          <div class="report-message">
-            <div class="note-tags"><label><input id="dietitian-add-message" type="checkbox" />Dodaj wiadomość do e-maila</label></div>
-            <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="600" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
-          </div>
-          <div id="message" class="message info hidden" role="status"></div>
-          <div class="dialog-actions">
-            <button type="submit" class="primary">Sprawdź i wyślij</button>
-          </div>
         </div>
       </form>
     </div>
@@ -118,6 +70,10 @@
         <ul id="report-check" class="report-check"></ul>
         <p>Tabela dla dietetyka, można ją przesuwać na boki:</p>
         <div id="report-table" class="report-table" tabindex="0" role="region" aria-label="Podgląd tabeli dla dietetyka"></div>
+        <div class="report-message">
+          <div class="note-tags"><label><input id="dietitian-add-message" type="checkbox" />Dodaj wiadomość do e-maila</label></div>
+          <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="600" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
+        </div>
         <div class="dialog-actions">
           <button type="button" class="report-back" data-click="app.closePreview()">Wróć</button>
           <button type="button" data-saves-file data-click="app.printDietitian()">Drukuj / PDF</button>
@@ -131,9 +87,12 @@
 
     <script src="static/js/files.js"></script>
     <script src="static/js/sync.js"></script>
+    <script src="static/js/core.js"></script>
+    <script src="static/js/substitutes.js"></script>
     <script src="static/js/activity.js"></script>
     <script src="static/js/measurements-data.js"></script>
     <script src="static/js/send-reminder.js"></script>
+    <script src="static/js/health.js"></script>
     <script src="static/js/dietitian-excel.js"></script>
     <script src="static/js/dietitian.js"></script>
     <script src="static/js/strava.js"></script>

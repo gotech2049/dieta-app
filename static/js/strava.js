@@ -27,11 +27,24 @@ const formatMinutes = minutes => minutes < 60 ? `${minutes} min` : `${Math.floor
 const formatTime = list => formatMinutes(Math.round(sumOf(list, 'seconds') / 60));
 const formatKm = meters => `${(meters / 1000).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} km`;
 
-const STRAVA_PERIODS = { 5: 'Miesiąc', 9: '2 miesiące', 13: '3 miesiące' }; // ile tygodni na wykresie
+const STRAVA_PERIODS = { month: 5, quarter: 13, year: 53 }; // ile tygodni na wykresie. Bez „Całość”: kopia ze Stravy obejmuje rok
+const STRAVA_PLOT = 160; // px: wysokość najwyższego słupka i linii nad nimi, ta sama w measurements.css
+const TREND_MIN_WEEKS = 3; // z dwóch tygodni trend jeszcze nic nie mówi
+
+// Prosta najlepiej dopasowana do wartości: [początek, koniec] albo null, gdy tygodni jest za mało.
+function trendLine(values) {
+  if (values.length < TREND_MIN_WEEKS) return null;
+  const middle = (values.length - 1) / 2;
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const slope = values.reduce((sum, value, i) => sum + (i - middle) * (value - mean), 0) / values.reduce((sum, _, i) => sum + (i - middle) ** 2, 0);
+  return [mean - slope * middle, mean + slope * middle];
+}
+
 // Wielkości na wykresie, w kolejności kafelków. show: pełny opis tygodnia, short: liczba nad słupkiem (jednostka jest w tytule).
 const STRAVA_METRICS = {
   count: { label: 'Liczba', title: 'Liczba treningów w tygodniu', value: list => list.length, show: list => `${list.length} × trening`, short: String },
   time: {
+    goal: DAILY_MINUTES * 7 * 60, // activity.js: 30 minut dziennie
     label: 'Czas', title: 'Czas treningów w tygodniu (godziny:minuty)', value: list => sumOf(list, 'seconds'), show: formatTime,
     short: seconds => { const minutes = Math.round(seconds / 60); return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`; }
   },
@@ -64,7 +77,7 @@ function stravaRecent(trainings, today = dayKey(new Date())) {
 
 const strava = {
   metric: 'time',
-  period: 9, // klucz STRAVA_PERIODS
+  period: 'quarter', // klucz STRAVA_PERIODS
   chosenWeek: 0, // ile tygodni wstecz, 0 = bieżący: słupek wykresu i lista pod nim
   checkedAt: 0,
 
@@ -119,7 +132,7 @@ const strava = {
       <div class="metric-tile">
         <span class="metric-label">${label}</span>
         <span class="metric-value">${value}</span>
-        <span class="metric-sub">poprzednio: ${before}</span>
+        <span class="metric-sub">poprzednie 7 dni: ${before}</span>
       </div>`;
     document.getElementById('strava-recent').innerHTML =
       tile('Treningi', recent.length, earlier.length)
@@ -136,15 +149,16 @@ const strava = {
   // Tygodnie z wybranego okresu, wśród których jest wybrany. Starsze pokazują się, gdy wybrany wyjdzie poza wykres.
   renderChart(allWeeks) {
     this.chosenWeek = Math.min(this.chosenWeek, allWeeks.length - 1);
-    const first = Math.floor(this.chosenWeek / this.period) * this.period;
-    const weeks = allWeeks.slice(first, first + this.period);
+    const size = STRAVA_PERIODS[this.period];
+    const first = Math.floor(this.chosenWeek / size) * size;
+    const weeks = allWeeks.slice(first, first + size);
     const chosen = this.chosenWeek - first;
     const numbers = weeks.map(week => dietWeekNumber(week.start));
     const dates = `${this.shortDay(weeks[weeks.length - 1].start)}–${this.shortDay(weeks[0].end)}`;
     document.getElementById('strava-chart-range').textContent = weeks.length === 1 ? this.weekTitle(weeks[0])
       : numbers[weeks.length - 1] === null ? `Tygodnie ${dates}` : `Tygodnie ${numbers[weeks.length - 1]}–${numbers[0]} (${dates})`;
-    document.getElementById('strava-periods').innerHTML = Object.entries(STRAVA_PERIODS).map(([count, label]) =>
-      `<button type="button" class="chart-filter-btn ${Number(count) === this.period ? 'is-active' : ''}" aria-pressed="${Number(count) === this.period}" data-click="app.showStravaPeriod('${count}')">${label}</button>`).join('');
+    document.getElementById('strava-periods').innerHTML = Object.keys(STRAVA_PERIODS).map(key =>
+      `<button type="button" class="chart-filter-btn ${key === this.period ? 'is-active' : ''}" aria-pressed="${key === this.period}" data-click="app.showStravaPeriod('${key}')">${PERIODS[key]}</button>`).join('');
     const metric = STRAVA_METRICS[this.metric];
     document.getElementById('strava-metrics').innerHTML = Object.entries(STRAVA_METRICS).map(([key, { label }]) =>
       `<button type="button" class="chart-filter-btn ${key === this.metric ? 'is-active' : ''}" aria-pressed="${key === this.metric}" data-click="app.showStravaMetric('${key}')">${label}</button>`).join('');
@@ -152,16 +166,38 @@ const strava = {
     const lists = weeks.map(week => week.items);
     const describe = index => lists[index].length ? metric.show(lists[index]) : 'bez treningu';
     const values = lists.map(metric.value);
-    const max = Math.max(...values, 1);
+    const { goal = 0 } = metric;
+    const max = Math.max(...values, goal, 1);
     document.getElementById('strava-readout').innerHTML = `<span class="week-name">${this.weekTitle(weeks[chosen])}</span> <strong>${describe(chosen)}</strong>`;
     // Od najstarszego. Pod słupkiem jest numer tygodnia diety, daty widać po wybraniu tygodnia.
-    document.getElementById('strava-chart').classList.toggle('is-dense', weeks.length > 7);
-    document.getElementById('strava-chart').innerHTML = weeks.map((week, index) => `
-      <button type="button" class="${first + index ? '' : 'is-current'}" data-click="app.chooseStravaWeek('${first + index}')" aria-pressed="${index === chosen}" aria-label="${this.weekTitle(week)}: ${describe(index)}">
-        <span class="strava-value">${values[index] ? metric.short(values[index]) : '–'}</span>
-        <span class="strava-bar" style="height: ${values[index] ? Math.max(3, Math.round(values[index] / max * 140)) : 0}px"></span>
-        <span class="strava-day">${numbers[index] === null ? '' : `<span class="strava-word">tydz. </span>${numbers[index]}`}</span>
-      </button>`).reverse().join('');
+    const chart = document.getElementById('strava-chart');
+    const every = weeks.length > 13 ? 4 : 1; // przy roku co czwarty numer, a wynik tylko przy wybranym tygodniu
+    chart.classList.toggle('is-dense', weeks.length > 7);
+    chart.classList.toggle('is-long', every > 1);
+    chart.style.maxWidth = `${weeks.length * 110}px`; // kilka tygodni nie rozjeżdża się na cały ekran
+    chart.innerHTML = weeks.map((week, index) => `
+      <button type="button" class="${[!(first + index) && 'is-current', goal && values[index] >= goal && 'is-good'].filter(Boolean).join(' ')}" data-click="app.chooseStravaWeek('${first + index}')" aria-pressed="${index === chosen}" aria-label="${this.weekTitle(week)}: ${describe(index)}">
+        <span class="strava-value">${every > 1 && index !== chosen ? '' : values[index] ? metric.short(values[index]) : '–'}</span>
+        <span class="strava-bar" style="height: ${values[index] ? Math.max(3, Math.round(values[index] / max * STRAVA_PLOT)) : 0}px"></span>
+        <span class="strava-day">${numbers[index] === null || (first + index) % every ? '' : `<span class="strava-word">tydz. </span>${numbers[index]}`}</span>
+      </button>`).reverse().join('') + this.chartLines(values.map((value, index) => ({ value, running: !(first + index) })).reverse(), goal, max);
+    document.getElementById('strava-legend').innerHTML = [
+      goal && `<span class="is-goal">cel: ${goal / 60 / 7} min dziennie, czyli ${formatMinutes(goal / 60)} w tygodniu</span>`,
+      chart.querySelector('.strava-trend') && '<span class="is-trend">trend z pełnych tygodni</span>',
+      !first && '<span class="is-current">ten tydzień jeszcze trwa</span>'
+    ].filter(Boolean).join('');
+  },
+
+  // Linia celu i linia trendu nad słupkami. weeks: od najstarszego; tydzień, który trwa, nie zaniża trendu.
+  chartLines(weeks, goal, max) {
+    const y = value => (1 - Math.min(max, Math.max(0, value)) / max) * 100;
+    const x = index => (index + 0.5) / weeks.length * 100;
+    const full = weeks.filter(week => !week.running).map(week => week.value);
+    const trend = full.some(Boolean) && trendLine(full);
+    return `<svg class="strava-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      ${goal ? `<line class="strava-goal" x1="0" x2="100" y1="${y(goal)}" y2="${y(goal)}" />` : ''}
+      ${trend ? `<line class="strava-trend" x1="${x(0)}" x2="${x(full.length - 1)}" y1="${y(trend[0])}" y2="${y(trend[1])}" />` : ''}
+    </svg>`;
   },
 
   renderWeek({ items }) {
@@ -201,8 +237,8 @@ app.moveStravaWeek = step => {
   strava.render();
 };
 
-app.showStravaPeriod = count => {
-  if (Object.hasOwn(STRAVA_PERIODS, count)) strava.period = Number(count);
+app.showStravaPeriod = period => {
+  if (Object.hasOwn(STRAVA_PERIODS, period)) strava.period = period;
   strava.render();
 };
 

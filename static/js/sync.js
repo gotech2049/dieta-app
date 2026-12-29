@@ -851,7 +851,7 @@ function dayNameHtml(day, { before = '', time = '' } = {}) {
 const GOALS = { loss: 'redukcja wagi', maintain: 'utrzymanie wagi', gain: 'budowanie masy' };
 
 function renderNavGoal() {
-  const link = document.querySelector('.nav-goal');
+  const link = document.querySelector('.nav-goal:not(.nav-warnings)');
   if (!link) return; // strona główna
   let goal = '';
   try { goal = JSON.parse(localStorage.getItem('measurements_profile_v1') || 'null')?.goal; } catch { /* zepsuty zapis: bez celu */ }

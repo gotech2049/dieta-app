@@ -17,6 +17,7 @@
     <nav class="module-nav" aria-label="Moduły">
       <a href="index.html" class="nav-home" aria-label="Dieta, strona główna"><img src="static/icon.svg" alt="" width="28" height="28" />← Dieta</a>
       <a href="app-settings.html#profile" class="nav-goal" title="Zmień cel w Ustawieniach" hidden></a>
+      <a href="index.html" class="nav-goal nav-warnings" title="Pokaż pełne ostrzeżenie" hidden></a>
       <a href="app-recipes.html" class="nav-module" title="Przepisy i plan" aria-label="Przepisy i plan"><img src="static/icon-recipes.svg" alt="" width="28" height="28" /><span>Przepisy</span></a>
       <a href="app-trainings.html" class="nav-module" title="Treningi i aktywność" aria-label="Treningi i aktywność"><img src="static/icon-trainings.svg" alt="" width="28" height="28" /><span>Treningi</span></a>
       <a href="app-measurements.html" class="nav-module" title="Pomiary i postępy" aria-label="Pomiary i postępy" aria-current="page"><img src="static/icon-measurements.svg" alt="" width="28" height="28" /><span>Pomiary</span></a>
@@ -49,14 +50,13 @@
       <div id="weight-tab" class="tab-content active">
         <div class="metrics-row">
           <div class="metric-tile">
-            <span class="metric-label">Ostatnia waga</span>
+            <span class="metric-label">Aktualna waga</span>
             <span class="metric-value" id="last-weight">--</span>
-            <span class="metric-sub" id="last-weight-date">--</span>
           </div>
           <div class="metric-tile">
             <span class="metric-label">Najniższa waga</span>
             <span class="metric-value" id="min-weight">--</span>
-            <span class="metric-sub" id="min-weight-date">--</span>
+            <span class="metric-sub" id="min-weight-since">--</span>
           </div>
           <div class="metric-tile">
             <span class="metric-label" id="total-change-label">Zmiana wagi</span>
@@ -69,7 +69,7 @@
             <span class="metric-sub" id="recent-change-since"></span>
           </div>
           <div class="metric-tile">
-            <span class="metric-label">Pomiary</span>
+            <span class="metric-label">Liczba pomiarów</span>
             <span class="metric-value" id="measurement-count">0</span>
             <span class="metric-sub" id="measurement-span">--</span>
           </div>
@@ -86,17 +86,25 @@
           <!-- Jeden wykres dla obu zakładek: switchTab przenosi go do otwartej (Waga albo Obwody). -->
           <div id="weight-chart-slot" class="chart-slot">
             <div id="chart-block">
-              <div class="chart-controls">
+              <div class="chart-controls" role="group" aria-label="Okres na wykresie i liście">
+                <button class="chart-filter-btn" data-weight-range="week" data-click="app.updateChartRange('week')">Tydzień</button>
                 <button class="chart-filter-btn" data-weight-range="month" data-click="app.updateChartRange('month')">Miesiąc</button>
                 <button class="chart-filter-btn is-active" data-weight-range="quarter" data-click="app.updateChartRange('quarter')">3 miesiące</button>
                 <button class="chart-filter-btn" data-weight-range="year" data-click="app.updateChartRange('year')">Rok</button>
                 <button class="chart-filter-btn" data-weight-range="all" data-click="app.updateChartRange('all')">Całość</button>
               </div>
 
+              <div id="list-week-nav" class="period-nav" hidden>
+                <h3 id="list-week-name" class="week-name" aria-live="polite"></h3>
+                <button type="button" id="list-week-prev" class="arrow-btn is-prev" data-click="app.moveListWeek('prev')" aria-label="Poprzedni tydzień">Poprzedni</button>
+                <button type="button" id="list-week-today" class="arrow-btn is-today" data-click="app.moveListWeek('today')" aria-label="Dziś: bieżący tydzień">Dziś</button>
+                <button type="button" id="list-week-next" class="arrow-btn is-next" data-click="app.moveListWeek('next')" aria-label="Następny tydzień">Następny</button>
+              </div>
+
               <p id="chart-series-label" class="series-label">Pokaż na wykresie</p>
               <div id="chart-series" class="chart-series" role="group" aria-labelledby="chart-series-label"></div>
 
-              <div class="weight-chart-wrap">
+              <div id="chart-wrap" class="weight-chart-wrap">
                 <div id="weight-chart" class="weight-chart"></div>
                 <div id="all-charts" class="all-charts" hidden></div>
                 <div id="chart-tooltip" class="chart-tooltip" hidden></div>
@@ -111,7 +119,7 @@
       </div>
 
       <div id="circumference-tab" class="tab-content">
-        <div id="circumference-metrics" class="metrics-row"></div>
+        <div id="circumference-metrics"></div>
 
         <div class="section">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
@@ -130,14 +138,13 @@
       <div id="calories-tab" class="tab-content">
         <div class="section">
           <h2>Bilans kaloryczny</h2>
-          <div id="calorie-ranges" class="chart-controls" role="group" aria-label="Okres bilansu"></div>
-          <div id="calorie-day-nav" class="period-nav">
-            <h3 id="calorie-day-name" aria-live="polite"></h3>
-            <button type="button" id="calorie-day-prev" class="arrow-btn is-prev" data-click="app.moveCalorieDay('prev')" aria-label="Poprzedni dzień">Poprzedni</button>
-            <button type="button" id="calorie-day-today" class="arrow-btn is-today" data-click="app.moveCalorieDay('today')" aria-label="Dziś: wróć do bieżącego okresu">Dziś</button>
-            <button type="button" id="calorie-day-next" class="arrow-btn is-next" data-click="app.moveCalorieDay('next')" aria-label="Następny dzień">Następny</button>
+          <div class="period-nav">
+            <h3 id="calorie-week-name" class="week-name" aria-live="polite"></h3>
+            <button type="button" id="calorie-week-prev" class="arrow-btn is-prev" data-click="app.moveCalorieWeek('prev')" aria-label="Poprzedni tydzień">Poprzedni</button>
+            <button type="button" id="calorie-week-today" class="arrow-btn is-today" data-click="app.moveCalorieWeek('today')" aria-label="Dziś: bieżący tydzień">Dziś</button>
+            <button type="button" id="calorie-week-next" class="arrow-btn is-next" data-click="app.moveCalorieWeek('next')" aria-label="Następny tydzień">Następny</button>
           </div>
-          <p id="calorie-period" class="field-hint">Średnio dziennie, bez dzisiejszego dnia.</p>
+          <p id="calorie-period" class="field-hint">Średnio dziennie, z pełnych dni tego tygodnia.</p>
           <div id="calorie-metrics" class="metrics-row"></div>
           <div id="calorie-profile" class="week-status send-reminder" hidden>
             <span id="calorie-profile-text"></span>
@@ -148,10 +155,10 @@
           <p class="field-hint">Posiłki odhaczasz w <a href="app-recipes.html">Przepisach i planie</a>.</p>
         </div>
 
-        <div class="section" id="calorie-chart-section" hidden>
+        <div class="section" id="calorie-chart-section">
           <h2 id="calorie-chart-title">Dzień po dniu</h2>
           <div class="weight-chart-wrap">
-            <div class="calorie-legend"><span class="is-eaten">posiłki</span><span id="calorie-legend-burned" class="is-burned">szacunkowe zużycie</span></div>
+            <div class="calorie-legend"><span class="is-eaten">posiłki</span><span id="calorie-legend-burned" class="is-burned">szacunkowe zużycie</span><span id="calorie-legend-partial" class="is-partial" hidden>niepełny dzień</span></div>
             <div id="calorie-chart" class="weight-chart"></div>
             <div id="calorie-tooltip" class="chart-tooltip is-multiline" hidden></div>
           </div>

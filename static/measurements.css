@@ -134,7 +134,124 @@ h1 {
   z-index: 1;
 }
 
-/* Strona „Ustawienia” */
+/* Strona „Ustawienia”: sekcje zwijają się do samego tytułu */
+.settings-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.settings-section > summary::-webkit-details-marker,
+.health-card > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-section > summary::before,
+.health-card > summary::before {
+  content: "▸";
+  flex: none;
+  width: 1em;
+  color: #89f0ca;
+}
+
+.settings-section[open] > summary::before,
+.health-card[open] > summary::before {
+  content: "▾";
+}
+
+.settings-page .settings-section > summary h2 {
+  margin: 0;
+}
+
+.settings-section[open] > summary {
+  margin-bottom: 12px;
+}
+
+.settings-subtitle {
+  margin: 22px 0 6px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(142, 203, 255, 0.2);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.health-cards {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.health-card {
+  padding: 4px 14px;
+  border: 1px solid rgba(142, 203, 255, 0.28);
+  border-radius: 12px;
+  background: rgba(9, 13, 24, 0.45);
+}
+
+.health-card > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 40px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.health-name {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.health-tag {
+  padding: 2px 9px;
+  border: 1px solid rgba(82, 229, 209, 0.5);
+  border-radius: 999px;
+  color: #c9fff6;
+  font-size: 0.72rem;
+}
+
+.health-area {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(142, 203, 255, 0.16);
+  font-size: 0.86rem;
+}
+
+.settings-page .section .health-area .health-warn {
+  color: #ff9f9f;
+}
+
+@media (max-width: 480px) {
+  .health-area {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Dla dietetyka: główny przycisk w nagłówku, zawsze pod ręką */
+header .send-report {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: auto;
+}
+
+@media (max-width: 600px) {
+  header:has(.send-report) {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  header .send-report {
+    width: 100%;
+    min-height: 42px;
+  }
+}
+
 .settings-page [hidden] {
   display: none !important;
 }
@@ -342,18 +459,54 @@ button.primary:hover {
   font-size: 0.66rem;
 }
 
-/* Dwa porównania w kafelku obwodu: do tygodnia 0 i do poprzedniego */
-.metric-compare {
-  margin-top: 8px;
+/* Obwody: dwie linie kafelków, każda z własnym porównaniem w nagłówku */
+.compare-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  font-weight: 500;
 }
 
-.metric-compare + .metric-compare {
-  padding-top: 6px;
-  border-top: 1px solid rgba(142, 203, 255, 0.16);
+.compare-row {
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+  gap: 8px;
 }
 
-.metric-compare .change-badge {
-  margin-top: 4px;
+.compare-row .metric-tile {
+  padding: 10px;
+}
+
+.compare-row .metric-label {
+  letter-spacing: 0.06em;
+}
+
+.compare-row .metric-value {
+  display: block;
+}
+
+.compare-row .change-badge {
+  margin-top: 5px;
+  padding: 3px 6px;
+  font-size: 0.66rem;
+}
+
+/* Telefon i wąskie okno: każda linia kafelków przewija się w bok */
+@media (max-width: 900px) {
+  .metrics-row.compare-row {
+    grid-auto-columns: minmax(128px, 36%);
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    padding-bottom: 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+  }
+
+  .compare-row .metric-tile {
+    scroll-snap-align: start;
+  }
 }
 
 /* Wyjaśnienie kafelka: po najechaniu, dotknięciu albo klawiszem Tab */
@@ -846,7 +999,7 @@ textarea {
   margin: 16px 0;
 }
 
-#dietitian-form .dialog-actions button,
+header .send-report,
 .report-preview .dialog-actions button {
   padding: 10px 14px;
   font-size: 0.82rem;
@@ -1060,7 +1213,7 @@ textarea {
   margin: 0 0 14px;
 }
 
-/* Wykres tygodni: wynik nad słupkiem, numer tygodnia diety pod nim. Bieżący tydzień ma inny kolor. */
+/* Wykres tygodni: wynik nad słupkiem, numer tygodnia diety pod nim, na wierzchu linia celu i trendu. */
 .strava-readout {
   margin: 4px 0 10px;
   font-size: 0.92rem;
@@ -1073,9 +1226,10 @@ textarea {
 }
 
 .strava-chart {
+  position: relative;
   display: flex;
   align-items: flex-end;
-  gap: 4px;
+  margin: 0 auto;
 }
 
 .strava-chart button {
@@ -1086,7 +1240,7 @@ textarea {
   justify-content: flex-end;
   width: auto;
   min-width: 0;
-  height: 214px;
+  height: 212px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -1109,18 +1263,91 @@ textarea {
 }
 
 .strava-value {
+  position: relative;
+  z-index: 2;
   margin-bottom: 4px;
   font-size: 0.8rem;
+  text-shadow: 0 0 4px #070c16, 0 0 4px #070c16, 0 0 6px #070c16;
 }
 
 .strava-bar {
-  width: min(34px, 76%);
-  border-radius: 4px 4px 0 0;
-  background: #2f9d90;
+  width: min(46px, 68%);
+  border-radius: 5px 5px 0 0;
+  background: linear-gradient(180deg, #5ab8ff, rgba(90, 184, 255, 0.32));
 }
 
+/* Zielony: cel tygodnia osiągnięty */
+.strava-chart .is-good .strava-bar {
+  background: linear-gradient(180deg, #52e5a1, rgba(82, 229, 161, 0.32));
+}
+
+/* Tydzień, który trwa: tylko obrys */
 .strava-chart .is-current .strava-bar {
-  background: #5ab8ff;
+  border: 1px dashed rgba(142, 203, 255, 0.85);
+  border-bottom: 0;
+  background: rgba(90, 184, 255, 0.16);
+}
+
+.strava-chart .is-current.is-good .strava-bar {
+  border-color: #52e5a1;
+  background: rgba(82, 229, 161, 0.2);
+}
+
+.strava-lines {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 26px;
+  left: 0;
+  width: 100%;
+  height: 160px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.strava-lines line {
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.strava-goal {
+  stroke: #ff6edb;
+  stroke-dasharray: 7 6;
+}
+
+.strava-trend {
+  stroke: #ffd36e;
+}
+
+.strava-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.strava-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 20px;
+  margin-right: 7px;
+  border-top: 2px solid #ffd36e;
+  vertical-align: middle;
+}
+
+.strava-legend .is-goal::before {
+  border-top: 2px dashed #ff6edb;
+}
+
+.strava-legend .is-current::before {
+  width: 11px;
+  height: 11px;
+  border: 1px dashed rgba(142, 203, 255, 0.85);
+  background: rgba(90, 184, 255, 0.16);
 }
 
 .strava-day {
@@ -1140,10 +1367,6 @@ textarea {
 }
 
 @media (max-width: 600px) {
-  .strava-chart.is-dense {
-    gap: 2px;
-  }
-
   .strava-chart.is-dense .strava-value {
     font-size: 0.6rem;
   }
@@ -1153,7 +1376,11 @@ textarea {
   }
 }
 
-.strava-chart + .strava-readout {
+.strava-chart.is-long .strava-word {
+  display: none;
+}
+
+.strava-legend + .strava-readout {
   margin: 12px 0 0;
 }
 
@@ -1293,7 +1520,8 @@ textarea {
 .chart-series[hidden],
 .series-label[hidden],
 .all-charts[hidden],
-.weight-chart[hidden] {
+.weight-chart[hidden],
+.weight-chart-wrap[hidden] {
   display: none;
 }
 
@@ -1424,8 +1652,36 @@ input[type="date"] {
   font-size: 0.76rem;
 }
 
-.profile-form {
-  max-width: 460px;
+.profile-form .report-fields {
+  align-items: start;
+  max-width: 720px;
+}
+
+@media (max-width: 600px) {
+  .profile-form .goal-field {
+    grid-column: 1 / -1;
+  }
+
+  .profile-form .profile-save {
+    margin-top: -46px;
+  }
+}
+
+.profile-save {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin: -52px 26px 14px 0; /* w linii tytułu sekcji */
+  pointer-events: none;
+}
+
+.profile-save button {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: auto;
+  pointer-events: auto;
 }
 
 .goal-field {
@@ -1478,7 +1734,8 @@ input[type="date"] {
 
 .calorie-legend {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 2px 16px;
   margin-bottom: 4px;
   font-size: 0.76rem;
 }
@@ -1494,6 +1751,17 @@ input[type="date"] {
 
 .calorie-legend .is-burned::before {
   border-top: 3px dashed #ffb454;
+}
+
+.calorie-legend .is-partial::before {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.calorie-legend [hidden] {
+  display: none;
 }
 
 #calorie-list .measurement-item.is-partial {
@@ -1791,6 +2059,15 @@ input[type="date"] {
 
   button {
     font-size: 0.68rem;
+  }
+}
+
+/* Pięć okresów w jednej linii */
+@media (max-width: 480px) {
+  .chart-controls .chart-filter-btn[data-weight-range] {
+    padding: 4px 2px;
+    font-size: 0.62rem;
+    letter-spacing: 0;
   }
 }
 

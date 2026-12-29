@@ -6,7 +6,7 @@ const CIRCUMFERENCE_KEY = 'measurements_circumference_v1';
 const TRAINING_KEY = 'measurements_training_v1';
 const NOTES_KEY = 'measurements_notes_v1';
 const TRAINING_WEEKS_KEY = 'measurements_training_weeks_v1'; // sumy tygodnia dla dietetyka: { id, date: poniedziałek, strength: { count, minutes, kind }, … }
-const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, sex, goal, startDate, sentDate }
+const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, goal, startDate, sentDate }
 
 // Pomiary z dawnego planera. Tylko do odczytu, oryginał zostaje bez zmian.
 const LEGACY_WEIGHT_KEY = 'planner-weight-entries';
@@ -36,6 +36,8 @@ const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa r
 const READING_LIMIT = 1; // cm: przy większej różnicy potrzebny jest trzeci pomiar
 const CHART_SERIES = { weight: 'Waga', ...CIRCUMFERENCE_LABELS };
 const seriesUnit = series => series === 'weight' ? 'kg' : 'cm';
+// Okresy do wyboru: te same nazwy w Pomiarach i w Treningach.
+const PERIODS = { month: 'Miesiąc', quarter: '3 miesiące', year: 'Rok', all: 'Całość' };
 const CHART_RANGE_MONTHS = { month: 1, quarter: 3, year: 12 };
 
 // Pozycje na listach zaczynają się wielką literą, a w środku zdań te same słowa małą.
@@ -152,12 +154,11 @@ const MEASUREMENT_CLEANERS = (() => {
 const MEASUREMENT_ID = /^[a-z]_\w+$/;
 
 function cleanProfile(profile) {
-  const { birthDate, sex, goal, startDate, sentDate } = profile || {};
+  const { birthDate, goal, startDate, sentDate } = profile || {};
   const height = Number(profile?.height);
   const clean = {
     ...(isDay(birthDate) && birthDate >= '1900-01-01' && birthDate <= dayKey(new Date()) ? { birthDate } : {}),
     ...(height >= 50 && height <= 250 ? { height } : {}),
-    ...(['female', 'male'].includes(sex) ? { sex } : {}),
     ...(Object.hasOwn(GOALS, goal) ? { goal } : {}),
     ...(isDay(startDate) && startDate <= dayKey(new Date()) ? { startDate } : {}),
     ...(isDay(sentDate) && sentDate <= dayKey(new Date()) ? { sentDate } : {})
@@ -173,6 +174,21 @@ function saveProfile(profile) {
   if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
   else localStorage.removeItem(PROFILE_KEY);
   renderNavGoal(); // sync.js
+}
+
+// Imię i nazwisko do raportu, z Ustawień. Tylko w tej przeglądarce: nazwa klucza trzyma je poza kopią danych i synchronizacją.
+const REPORT_NAME_KEY = 'dieta_report_name_v1'; // { first, last }
+
+function readReportName() {
+  let name = null;
+  try { name = JSON.parse(localStorage.getItem(REPORT_NAME_KEY)); } catch { /* uszkodzony zapis: puste pola */ }
+  const clean = value => typeof value === 'string' ? value.trim().slice(0, 60) : '';
+  return { first: clean(name?.first), last: clean(name?.last) };
+}
+
+function saveReportName({ first, last }) {
+  if (first || last) localStorage.setItem(REPORT_NAME_KEY, JSON.stringify({ first, last }));
+  else localStorage.removeItem(REPORT_NAME_KEY);
 }
 
 const sharedActions = {

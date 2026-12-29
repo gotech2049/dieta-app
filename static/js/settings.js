@@ -14,6 +14,9 @@ let app = {
     this.setUpHealth();
     this.loadData();
     this.refresh();
+    // Link prosto do sekcji, np. #synchronizacja: otwórz ją, bo pozostałe są zwinięte.
+    this.openLinked();
+    window.addEventListener('hashchange', () => this.openLinked());
     // Wejście z listy braków w raporcie dla dietetyka.
     document.getElementById('back-to-report').hidden = !sessionStorage.getItem(REPORT_DRAFT_KEY);
     // Zapis w drugiej karcie albo wczytana kopia (backup.js).
@@ -26,6 +29,14 @@ let app = {
 
   refresh() {
     this.renderProfile();
+    renderReminders(); // send-reminder.js
+  },
+
+  openLinked() {
+    const section = document.getElementById(location.hash.slice(1));
+    if (!section?.matches('.settings-section')) return;
+    section.open = true;
+    section.scrollIntoView();
   },
 
   // Synchronizacja w tle nie zmienia pól, w których coś właśnie wpisano.
@@ -36,8 +47,12 @@ let app = {
     document.getElementById('profile-birth').max = dayKey(new Date());
     show('birth', profile?.birthDate);
     show('height', profile?.height);
-    show('sex', profile?.sex);
     show('goal', profile?.goal);
+    show('start', profile?.startDate);
+    document.getElementById('profile-start').max = dayKey(new Date());
+    const { first, last } = readReportName();
+    show('first', first);
+    show('last', last);
   },
 
   // „Na co uważać” zapisuje się od razu po zaznaczeniu, tylko w tej przeglądarce (health.js).
@@ -51,15 +66,17 @@ let app = {
     look.innerHTML = boxes(HEALTH_LOOK, health?.look);
     name.value = health?.name || '';
     const checked = element => [...element.querySelectorAll('input:checked')].map(input => input.value);
-    // Pole „Inne” i opisy reguł widać dopiero po zaznaczeniu.
-    const showChosen = () => {
+    // Każdy zaznaczony problem ma swoją kartę: na co wpływa i kiedy aplikacja ostrzeże. Karta otwiera się raz, zaraz po zaznaczeniu.
+    const showChosen = added => {
       const chosen = checked(problems);
       document.getElementById('health-other').hidden = !chosen.includes('other');
-      document.querySelectorAll('#health-rules [data-rule]').forEach(rule => { rule.hidden = !chosen.includes(rule.dataset.rule); });
+      const cards = document.getElementById('health-cards');
+      const open = [...cards.querySelectorAll('[open]')].map(card => card.dataset.problem);
+      cards.innerHTML = chosen.map(problem => this.healthCard(problem, checked(look), problem === added || open.includes(problem))).join('');
     };
     showChosen();
-    document.getElementById('health-form').addEventListener('change', () => {
-      showChosen();
+    document.getElementById('health-form').addEventListener('change', event => {
+      showChosen(problems.contains(event.target) && event.target.checked ? event.target.value : '');
       saveHealth({ watch: checked(problems), name: name.value, look: checked(look) });
       renderReminders();
       document.getElementById('health-saved').textContent = '✓ Zapisano na tym urządzeniu.';
@@ -67,10 +84,30 @@ let app = {
     document.getElementById('health-form').addEventListener('submit', event => event.preventDefault());
   },
 
+  // Przy „Inne” aplikacja pilnuje tylko tego, co wybrano.
+  healthCard(problem, look, isOpen) {
+    const { source, ...areas } = HEALTH_INFO[problem];
+    const rows = Object.entries(areas).map(([area, { text, warn }]) => {
+      const isOn = problem !== 'other' || look.includes(area);
+      return { area, isOn, html: `
+        <div class="health-area">
+          <strong>${HEALTH_LOOK[area]}</strong>
+          <div>${problem === 'other' && isOn ? '' : `<p>${text}</p>`}${warn && isOn ? `<p class="health-warn">Ostrzeżenie: ${warn}.</p>` : ''}</div>
+        </div>` };
+    });
+    return `
+      <details class="health-card" data-problem="${problem}" ${isOpen ? 'open' : ''}>
+        <summary><span class="health-name">${HEALTH_PROBLEMS[problem]}</span>${rows.filter(({ isOn }) => isOn).map(({ area }) => `<span class="health-tag">${HEALTH_LOOK[area]}</span>`).join('')}</summary>
+        ${rows.map(({ html }) => html).join('')}
+        ${source ? `<p class="field-hint">Źródło: ${source}.</p>` : ''}
+      </details>`;
+  },
+
   saveProfile(event) {
     event.preventDefault();
     const field = name => document.getElementById(`profile-${name}`).value;
-    saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), sex: field('sex'), goal: field('goal') }));
+    saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), goal: field('goal'), startDate: field('start') }));
+    saveReportName({ first: field('first').trim(), last: field('last').trim() });
     this.profileEdited = false;
     this.refresh();
     document.getElementById('profile-saved').textContent = '✓ Zapisano.';

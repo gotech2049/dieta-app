@@ -105,11 +105,55 @@ html {
   text-decoration: underline;
 }
 
+/* Ostrzeżenie w pasku: jak cel, ale czerwone, z pulsującym znacznikiem */
+.module-nav .nav-warnings {
+  color: #ff8f8f;
+  text-shadow: 0 0 10px rgba(255, 64, 64, 0.8);
+}
+
+.module-nav .nav-warnings::before,
+.module-reminder.is-warning::before {
+  content: "!";
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ff3b3b;
+  box-shadow: 0 0 10px #ff3b3b, 0 0 18px rgba(255, 59, 59, 0.7);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: none;
+  animation: warning-pulse 1.6s ease-in-out infinite;
+}
+
+.module-nav .nav-warnings:hover {
+  color: #ffd0d0;
+}
+
+@keyframes warning-pulse {
+  50% {
+    box-shadow: 0 0 4px rgba(255, 59, 59, 0.6);
+    opacity: 0.65;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-nav .nav-warnings::before,
+  .module-reminder.is-warning::before {
+    animation: none;
+  }
+}
+
 .module-nav .nav-goal[hidden] {
   display: none;
 }
 
-.module-nav .nav-goal + .nav-module {
+.module-nav .nav-warnings + .nav-module {
   margin-left: auto;
 }
 
@@ -122,6 +166,13 @@ html {
   }
 
   .module-nav .nav-module span {
+    display: none;
+  }
+}
+
+/* Cel i ostrzeżenie obok siebie: na węższym ekranie moduły są samymi ikonami */
+@media (max-width: 1240px) {
+  .module-nav:has(.nav-warnings:not([hidden])) .nav-module span {
     display: none;
   }
 }
@@ -140,7 +191,7 @@ html {
     margin: 0;
   }
 
-  .module-nav .nav-goal + .nav-module {
+  .module-nav .nav-warnings + .nav-module {
     margin-left: 0;
   }
 }
@@ -180,10 +231,14 @@ html {
 
 /* Ostrzeżenie: czerwone, tylko gdy trzeba porozmawiać z dietetykiem lub lekarzem */
 .module-reminder.is-warning {
-  border-left-color: #ff5c5c;
-  background: rgba(255, 92, 92, 0.12);
-  color: #ffb3b3;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  border: 0;
+  background: none;
+  color: #ff9f9f;
   font-weight: 600;
+  text-shadow: 0 0 10px rgba(255, 64, 64, 0.55);
   white-space: pre-line;
 }
 
@@ -276,6 +331,7 @@ h2 > .week-name {
   text-transform: none;
 }
 
+.period-nav[hidden],
 .period-nav .arrow-btn[hidden] {
   display: none;
 }

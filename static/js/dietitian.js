@@ -7,9 +7,6 @@ function openMailDraft(subject, body) {
   link.click();
 }
 
-// Imię i nazwisko, tylko na życzenie i tylko w tej przeglądarce. Nazwa klucza trzyma je poza kopią danych i synchronizacją.
-const REPORT_NAME_KEY = 'dieta_report_name_v1'; // { first, last }
-
 // Numery tygodni w skrócie i z datami, np. „1–3 (09.11–29.11), 5 (07.12–13.12)”. mondays[numer] = poniedziałek.
 function weekRanges(numbers, mondays) {
   const ranges = [];
@@ -32,8 +29,8 @@ function reportCheck({ start, weeks, weights, circumferences, trainings, summari
   const inWeeks = numbers => `${numbers.length === 1 ? 'w tygodniu' : 'w tygodniach'} ${weekRanges(numbers, all)}`;
   const emptyWeeks = has => all.map((week, i) => has(week) ? -1 : i).filter(i => i >= 0);
 
-  const personal = [['imienia', person.firstName, 'first'], ['nazwiska', person.lastName, 'last'], ['celu', person.goal, 'goal']].filter(([, value]) => !value);
-  if (personal.length) add('missing', `Dane do raportu: brak ${personal.map(([name]) => name).join(', ')}`, personal[0][2]);
+  const personal = [['imienia', person.firstName], ['nazwiska', person.lastName], ['celu', person.goal]].filter(([, value]) => !value);
+  if (personal.length) add('missing', `Moje dane: brak ${personal.map(([name]) => name).join(', ')}`, 'profile');
   else add('ok', 'Imię, nazwisko i cel');
   const body = [!profile?.birthDate && 'daty urodzenia', !profile?.height && 'wzrostu'].filter(Boolean);
   if (body.length) add('missing', `Moje dane: brak ${body.join(' i ')}`, 'profile');
@@ -121,13 +118,6 @@ let app = {
       if (addMessage.checked) message.focus();
     });
     document.getElementById('dietitian-weeks').addEventListener('change', event => this.saveReportWeek(event.target.closest('[data-week]'), event.target));
-    document.getElementById('dietitian-start').addEventListener('change', event => {
-      event.target.dataset.chosen = 'yes';
-      this.reportPage = 0;
-      this.renderReportWeeks();
-    });
-    document.getElementById('dietitian-goal').addEventListener('change', event => { event.target.dataset.chosen = 'yes'; });
-    ['first', 'last', 'remember'].forEach(name => document.getElementById(`dietitian-${name}`).addEventListener('input', () => this.saveName()));
     document.getElementById('report-check').addEventListener('click', event => { if (event.target.closest('a')) this.keepForm(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') this.closePreview(); });
     if (this.restoreForm()) this.showPreview();
@@ -145,39 +135,24 @@ let app = {
     });
   },
 
-  saveName() {
-    const [first, last, remember] = ['first', 'last', 'remember'].map(name => document.getElementById(`dietitian-${name}`));
-    if (remember.checked) localStorage.setItem(REPORT_NAME_KEY, JSON.stringify({ first: first.value.trim(), last: last.value.trim() }));
-    else localStorage.removeItem(REPORT_NAME_KEY);
-  },
-
-  fillName() {
-    let name = null;
-    try { name = JSON.parse(localStorage.getItem(REPORT_NAME_KEY)); } catch { /* uszkodzony zapis: puste pola */ }
-    if (!name) return;
-    document.getElementById('dietitian-remember').checked = true;
-    ['first', 'last'].forEach(field => { document.getElementById(`dietitian-${field}`).value = typeof name[field] === 'string' ? name[field] : ''; });
-  },
-
-  // Pusty formularz, najwyżej z zapamiętanym imieniem i nazwiskiem. Wiadomości aplikacja nie zapisuje.
+  // Wiadomości aplikacja nie zapisuje.
   prepareForm() {
-    document.getElementById('dietitian-form').reset();
-    this.reportPage = 0;
-    this.fillName();
+    document.getElementById('dietitian-add-message').checked = false;
+    document.getElementById('dietitian-message').value = '';
     document.getElementById('dietitian-message').classList.add('hidden');
-    ['start', 'goal'].forEach(name => { delete document.getElementById(`dietitian-${name}`).dataset.chosen; });
+    this.reportPage = 0;
     this.refresh();
   },
 
-  // Po synchronizacji: nowe dane, ale bez zmiany tego, co już wybrano albo właśnie się wpisuje.
+  // Tydzień 0 raportu: start pomiarów z „Moich danych”, a bez niego najstarszy pomiar.
+  reportStart() {
+    return this.startDate() || dietFirstDay(this.circumferences, this.weights);
+  },
+
+  // Po synchronizacji: nowe dane, ale bez zmiany tego, co właśnie się wpisuje.
   refresh() {
-    const start = document.getElementById('dietitian-start');
-    const goal = document.getElementById('dietitian-goal');
-    start.max = dayKey(new Date());
-    if (!start.dataset.chosen) start.value = this.startDate() || dietFirstDay(this.circumferences, this.weights);
-    if (!goal.dataset.chosen) goal.value = (GOALS[readProfile()?.goal] || '').toUpperCase();
     if (!document.getElementById('dietitian-weeks').contains(document.activeElement)) this.renderReportWeeks();
-    this.renderReminder();
+    renderReminders(); // send-reminder.js
     if (document.getElementById('report-preview').classList.contains('open')) this.renderPreview();
   },
 
@@ -186,7 +161,8 @@ let app = {
   showPreview(event) {
     event?.preventDefault();
     if (!document.getElementById('dietitian-form').reportValidity()) return;
-    this.renderPreview();
+    const blocked = this.renderPreview();
+    if (!blocked) this.markSent(); // bez obowiązkowych treningów raport nie wyjdzie, więc przypomnienie zostaje
     const preview = document.getElementById('report-preview');
     preview.classList.add('open');
     preview.querySelector('.dialog').scrollTop = 0;
@@ -199,7 +175,7 @@ let app = {
 
   renderPreview() {
     const items = reportCheck({
-      start: document.getElementById('dietitian-start').value, weeks: this.reportWeeks(), weights: this.weights, circumferences: this.circumferences,
+      start: this.reportStart(), weeks: this.reportWeeks(), weights: this.weights, circumferences: this.circumferences,
       trainings: this.trainings, summaries: this.summaries, notes: this.notes, profile: readProfile(), person: this.reportPerson()
     });
     const blocked = items.some(item => item.state === 'required');
@@ -212,68 +188,53 @@ let app = {
       : target.startsWith('notes-') ? `<a href="app-measurements.html#${target}">zaznacz</a>`
       : target === 'profile' ? '<a href="app-settings.html#profile">uzupełnij</a>'
       : CHECK_PAGES.includes(target) ? `<a href="app-measurements.html#${target}">uzupełnij</a>`
-      : `<button type="button" data-click="app.fixInForm('${target}')">uzupełnij</button>`;
+      : '<button type="button" data-click="app.fixTrainings()">uzupełnij</button>';
     document.getElementById('report-check').innerHTML = items.map(({ state, text, target }) => `
       <li class="is-${state}"><span class="report-mark" role="img" aria-label="${CHECK_MARKS[state][1]}">${CHECK_MARKS[state][0]}</span><span>${text}</span>${action(target)}</li>`).join('');
     document.getElementById('report-table').innerHTML = dietitianTableHtml(this.dietitianSheet());
+    return blocked;
   },
 
-  fixInForm(target) {
+  // Najnowszy tydzień do uzupełnienia, także ten, którego akurat nie widać.
+  fixTrainings() {
     this.closePreview();
-    if (target === 'weeks') { // najnowszy tydzień do uzupełnienia, także ten, którego akurat nie widać
-      const weeks = this.reportWeeks().reverse();
-      const index = [week => this.isTrainingMissing(week), week => this.isPartial(week)].map(test => weeks.findIndex(test)).find(i => i >= 0);
-      this.reportPage = index || 0;
-      this.renderReportWeeks();
-    }
+    const weeks = this.reportWeeks().reverse();
+    const index = [week => this.isTrainingMissing(week), week => this.isPartial(week)].map(test => weeks.findIndex(test)).find(i => i >= 0);
+    this.reportPage = index || 0;
+    this.renderReportWeeks();
     const week = ['.is-missing', '.is-partial', ''].map(state => document.querySelector(`#dietitian-weeks .report-week${state}`)).find(Boolean);
-    const field = target === 'weeks' ? week?.querySelector('input') : document.getElementById(`dietitian-${target}`);
+    const field = week?.querySelector('input');
     field?.scrollIntoView({ block: 'center' });
     field?.focus();
   },
 
-  // Przejście do Pomiarów albo Ustawień nie może skasować tego, co już wpisano.
+  // Przejście do Pomiarów albo Ustawień nie może skasować wpisanej wiadomości.
   keepForm() {
-    const fields = Object.fromEntries([...document.querySelectorAll('#dietitian-form [id^="dietitian-"]')].filter(input => input.matches('input, select, textarea'))
-      .map(input => [input.id, { value: input.value, checked: input.checked, chosen: input.dataset.chosen }]));
-    sessionStorage.setItem(REPORT_DRAFT_KEY, JSON.stringify(fields));
+    sessionStorage.setItem(REPORT_DRAFT_KEY, JSON.stringify({ add: document.getElementById('dietitian-add-message').checked, message: document.getElementById('dietitian-message').value }));
   },
 
   restoreForm() {
-    let fields = null;
-    try { fields = JSON.parse(sessionStorage.getItem(REPORT_DRAFT_KEY)); } catch { /* uszkodzony zapis: zwykły formularz */ }
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(REPORT_DRAFT_KEY)); } catch { /* uszkodzony zapis: pusta wiadomość */ }
     sessionStorage.removeItem(REPORT_DRAFT_KEY);
-    if (!fields) return false;
-    Object.entries(fields).forEach(([id, { value, checked, chosen }]) => {
-      const input = document.getElementById(id);
-      // Startu i celu nie wybrano ręcznie: mogły się właśnie zmienić w Pomiarach.
-      if (!input || (['dietitian-start', 'dietitian-goal'].includes(id) && !chosen)) return;
-      if (input.type === 'checkbox') input.checked = checked;
-      else input.value = value;
-      if (chosen) input.dataset.chosen = chosen;
-    });
-    document.getElementById('dietitian-message').classList.toggle('hidden', !document.getElementById('dietitian-add-message').checked);
+    if (!saved) return false;
+    document.getElementById('dietitian-add-message').checked = Boolean(saved.add);
+    document.getElementById('dietitian-message').value = saved.message || '';
+    document.getElementById('dietitian-message').classList.toggle('hidden', !saved.add);
     this.refresh();
     return true;
   },
 
-  renderReminder() {
-    const text = sendReminder();
-    document.getElementById('send-reminder').hidden = !text;
-    document.getElementById('send-reminder-text').textContent = text;
-  },
-
+  // Zapamiętuje dzisiejszą wysyłkę: przypomnienie znika i wróci za 2 tygodnie.
   markSent() {
     saveProfile(cleanProfile({ ...readProfile(), sentDate: dayKey(new Date()) }));
-    this.renderReminder();
-    this.showMessage('Zapisano wysyłkę. Następne przypomnienie za 2 tygodnie.', 'success');
+    renderReminders();
   },
 
   // Tygodnie z tabeli dietetyka (jej pierwszy tydzień to ten po pomiarze początkowym), po kolei.
   // Od poniedziałku do środy bieżący tydzień dopiero się zaczął, więc go pomijamy.
   reportWeeks(today = dayKey(new Date())) {
-    const from = document.getElementById('dietitian-start').value;
-    if (!isDay(from)) return [];
+    const from = this.reportStart();
     const first = dietAddDays(weekOf(from).start, 7);
     const current = weekOf(today).start;
     const early = today <= dietAddDays(current, 2) && current > first;
@@ -389,8 +350,8 @@ let app = {
   },
 
   reportPerson() {
-    const field = name => document.getElementById(`dietitian-${name}`).value.trim();
-    return { firstName: field('first'), lastName: field('last'), goal: field('goal') };
+    const { first, last } = readReportName();
+    return { firstName: first, lastName: last, goal: (GOALS[readProfile()?.goal] || '').toUpperCase() };
   },
 
   // Tabela w układzie arkusza dietetyka: ta sama w podglądzie, na wydruku i w pliku.
@@ -403,7 +364,7 @@ let app = {
       summaries: this.summaries,
       profile: readProfile(),
       person: this.reportPerson(),
-      start: document.getElementById('dietitian-start').value
+      start: this.reportStart()
     });
   },
 
@@ -422,7 +383,7 @@ let app = {
   async emailDietitian() {
     if (!document.getElementById('dietitian-form').reportValidity()) return;
     const file = this.dietitianFile();
-    const name = ['first', 'last'].map(field => document.getElementById(`dietitian-${field}`).value.trim()).filter(Boolean).join(' ');
+    const name = Object.values(readReportName()).filter(Boolean).join(' ');
     const message = document.getElementById('dietitian-add-message').checked ? document.getElementById('dietitian-message').value.trim() : '';
     const title = `Pomiary${name ? ` – ${name}` : ''}`;
     const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`;
@@ -431,6 +392,7 @@ let app = {
         await navigator.share({ files: [file], title, text });
         this.closePreview();
         this.markSent();
+        this.showMessage('Wysłano. Następne przypomnienie za 2 tygodnie.', 'success');
       } catch (error) {
         if (error.name === 'AbortError') return; // zamknięte okno wyboru aplikacji
         this.closePreview();
@@ -441,8 +403,7 @@ let app = {
     const saved = await saveFile(file, file.name);
     this.closePreview();
     this.showMessage(`${saved.text} Dodaj go jako załącznik do otwartej wiadomości.`, 'success');
-    saveProfile(cleanProfile({ ...readProfile(), sentDate: dayKey(new Date()) }));
-    this.renderReminder();
+    this.markSent();
     openMailDraft(title, text);
   },
 

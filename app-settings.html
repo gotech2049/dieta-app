@@ -17,6 +17,7 @@
     <nav class="module-nav" aria-label="Moduły">
       <a href="index.html" class="nav-home" aria-label="Dieta, strona główna"><img src="static/icon.svg" alt="" width="28" height="28" />← Dieta</a>
       <a href="app-settings.html#profile" class="nav-goal" title="Zmień cel w Ustawieniach" hidden></a>
+      <a href="index.html" class="nav-goal nav-warnings" title="Pokaż pełne ostrzeżenie" hidden></a>
       <a href="app-recipes.html" class="nav-module" title="Przepisy i plan" aria-label="Przepisy i plan"><img src="static/icon-recipes.svg" alt="" width="28" height="28" /><span>Przepisy</span></a>
       <a href="app-trainings.html" class="nav-module" title="Treningi i aktywność" aria-label="Treningi i aktywność"><img src="static/icon-trainings.svg" alt="" width="28" height="28" /><span>Treningi</span></a>
       <a href="app-measurements.html" class="nav-module" title="Pomiary i postępy" aria-label="Pomiary i postępy"><img src="static/icon-measurements.svg" alt="" width="28" height="28" /><span>Pomiary</span></a>
@@ -34,38 +35,46 @@
 
       <a id="back-to-report" class="week-status back-to-report" href="app-dietitian.html" hidden>← Wróć do sprawdzania raportu dla dietetyka</a>
 
-      <section id="profile" class="section">
-        <h2>Moje dane</h2>
-        <form id="profile-form" class="profile-form" data-submit="app.saveProfile(event)">
-          <div class="input-group">
-            <label for="profile-birth">Data urodzenia (wiek policzy się sam)</label>
-            <input id="profile-birth" type="date" min="1900-01-01" />
+      <details id="profile" class="section settings-section" open>
+        <summary><h2>Moje dane</h2></summary>
+        <form id="profile-form" class="profile-form" autocomplete="off" data-submit="app.saveProfile(event)">
+          <div class="profile-save">
+            <p id="profile-saved" class="field-hint" role="status"></p>
+            <button type="submit" class="primary">Zapisz</button>
           </div>
-          <div class="input-group">
-            <label for="profile-height">Wzrost (cm)</label>
-            <input id="profile-height" type="number" step="0.5" min="50" max="250" inputmode="decimal" />
+          <div class="report-fields">
+            <div class="input-group">
+              <label for="profile-first">Imię</label>
+              <input id="profile-first" type="text" maxlength="60" autocomplete="off" />
+            </div>
+            <div class="input-group">
+              <label for="profile-last">Nazwisko</label>
+              <input id="profile-last" type="text" maxlength="60" autocomplete="off" />
+            </div>
+            <div class="input-group">
+              <label for="profile-birth">Data urodzenia</label>
+              <input id="profile-birth" type="date" min="1900-01-01" />
+            </div>
+            <div class="input-group">
+              <label for="profile-height">Wzrost (cm)</label>
+              <input id="profile-height" type="number" step="0.5" min="50" max="250" inputmode="decimal" />
+            </div>
+            <div class="input-group goal-field">
+              <label for="profile-goal">Cel</label>
+              <select id="profile-goal" aria-describedby="tone-hint"></select>
+              <p id="tone-hint" class="field-hint">Kolory zmian: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>.</p>
+            </div>
+            <div class="input-group">
+              <label for="profile-start">Start pomiarów (tydzień 0)</label>
+              <input id="profile-start" type="date" aria-describedby="start-hint" />
+              <p id="start-hint" class="field-hint">Puste: liczy się od najstarszego pomiaru.</p>
+            </div>
           </div>
-          <div class="input-group">
-            <label for="profile-sex">Płeć (nieobowiązkowo, do obliczania zużycia kalorii)</label>
-            <select id="profile-sex">
-              <option value="">Nie wybrano</option>
-              <option value="female">Kobieta</option>
-              <option value="male">Mężczyzna</option>
-            </select>
-          </div>
-          <div class="input-group goal-field">
-            <label for="profile-goal">Cel</label>
-            <select id="profile-goal" aria-describedby="tone-hint"></select>
-            <p id="tone-hint" class="field-hint">Kolory zmian: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>.</p>
-          </div>
-          <button type="submit" class="primary">Zapisz</button>
+          <p class="field-hint">Imię i nazwisko zostają tylko na tym urządzeniu. Trafiają do raportu i e-maila dla dietetyka, a nie na GitHub ani do kopii danych.</p>
         </form>
-        <p id="profile-saved" class="field-hint" role="status"></p>
-      </section>
 
-      <section class="section">
-        <h2>Na co uważać</h2>
-        <p class="field-hint">Znane problemy zdrowotne i leki. Aplikacja pokaże czerwone ostrzeżenie, gdy coś w diecie lub treningach będzie wymagało uwagi.</p>
+        <h3 class="settings-subtitle">Na co uważać</h3>
+        <p class="field-hint">Zaznacz znane problemy zdrowotne i leki. Zobaczysz, na co wpływają i kiedy aplikacja ostrzeże. Zapisuje się od razu.</p>
         <form id="health-form">
           <div id="health-problems" class="note-tags" role="group" aria-label="Znane problemy zdrowotne i leki"></div>
           <div id="health-other" hidden>
@@ -78,28 +87,22 @@
           </div>
         </form>
         <p id="health-saved" class="field-hint" role="status"></p>
+        <div id="health-cards" class="health-cards"></div>
         <p class="field-hint"><strong>Zostaje tylko na tym urządzeniu.</strong> Nie trafia na GitHub, do kopii danych ani do dietetyka. Na innym urządzeniu zaznacz to osobno.</p>
         <details id="health-rules" class="more-info">
-          <summary>Kiedy pojawia się ostrzeżenie?</summary>
+          <summary>Co dotyczy każdego i czego aplikacja nie wie?</summary>
           <ul>
-            <li>U każdego: waga zmienia się szybciej niż 1% na tydzień przez co najmniej 2 tygodnie albo jest zbyt niska do wzrostu (BMI poniżej 18,5), a cel to redukcja.</li>
-            <li data-rule="heart" hidden>Nadciśnienie lub serce: trening interwałowy albo o wysokiej intensywności, przyrost ponad 2 kg w 7 dni.</li>
-            <li data-rule="diabetes" hidden>Cukrzyca lub insulinooporność: ruch w dniu z posiłkiem oznaczonym ✕.</li>
-            <li data-rule="thyroid" hidden>Tarczyca: waga zmienia się o co najmniej 2% wbrew kaloriom z odhaczonych posiłków. Potrzeba 10 pełnych dni oraz wieku i wzrostu. Także zmiana o 2% wbrew celowi w 2–6 tygodni.</li>
-            <li data-rule="joints" hidden>Stawy lub kręgosłup: bieganie, trening od 60 minut albo 4 dni treningów z rzędu.</li>
-            <li data-rule="kidney" hidden>Nerki: w planie tygodnia średnio ponad 1,3 g białka na kg wagi dziennie.</li>
-            <li data-rule="antidepressants" hidden>Antydepresanty: waga zmienia się o co najmniej 2% wbrew celowi w 2–6 tygodni, w planie jest grejpfrut lub dziurawiec, zapisany jest alkohol, a latem trening jest intensywny lub trwa od 60 minut.</li>
-            <li data-rule="sleeping" hidden>Leki na sen: zapisany jest alkohol albo trening ze Stravy zaczął się przed 10:00.</li>
-            <li data-rule="other" hidden>Inne: waga zmienia się o ponad 2 kg w 7 dni albo o 2% wbrew celowi w 2–6 tygodni, trening jest intensywny lub trwa od 60 minut, 2 posiłki w dniu są oznaczone ✕.</li>
-            <li>Aplikacja nie zna ciśnienia, cukru, tętna ani nazw i dawek leków. Leków nie odstawiaj bez rozmowy z lekarzem. Brak ostrzeżenia nie znaczy, że wszystko jest w porządku. Granice dla siebie ustal z lekarzem.</li>
+            <li>Każdego aplikacja ostrzega, gdy waga zmienia się szybciej niż 1% na tydzień przez co najmniej 2 tygodnie albo jest zbyt niska do wzrostu (BMI poniżej 18,5), a cel to redukcja.</li>
+            <li>Aplikacja nie zna ciśnienia, cukru, tętna ani nazw i dawek leków. Leków nie odstawiaj bez rozmowy z lekarzem.</li>
+            <li>Opisy są ogólne. Brak ostrzeżenia nie znaczy, że wszystko jest w porządku. Granice dla siebie ustal z lekarzem.</li>
           </ul>
         </details>
-      </section>
+      </details>
 
-      <section class="section" data-saves-file>
+      <details class="section settings-section" data-saves-file>
+        <summary><h2>Kopia danych</h2></summary>
         <div class="settings-row">
           <div>
-            <h2>Kopia danych</h2>
             <p>Wszystkie dane w jednym pliku. Trzymaj go też np. na pendrivie.</p>
             <p id="backup-status"></p>
           </div>
@@ -110,12 +113,12 @@
           </div>
         </div>
         <p id="backup-message" aria-live="polite"></p>
-      </section>
+      </details>
 
-      <section class="section" data-saves-file>
+      <details class="section settings-section" data-saves-file>
+        <summary><h2>Folder na pliki</h2></summary>
         <div class="settings-row">
           <div>
-            <h2>Folder na pliki</h2>
             <p id="folder-info"></p>
           </div>
           <div class="settings-actions">
@@ -124,12 +127,12 @@
           </div>
         </div>
         <p id="folder-message" aria-live="polite"></p>
-      </section>
+      </details>
 
-      <section class="section">
+      <details id="synchronizacja" class="section settings-section">
+        <summary><h2>Synchronizacja</h2></summary>
         <div class="settings-row">
           <div>
-            <h2 id="synchronizacja">Synchronizacja</h2>
             <p id="sync-info"></p>
           </div>
           <div id="sync-connected" class="settings-actions" hidden>
@@ -142,7 +145,7 @@
           <button type="submit" class="primary">Połącz</button>
         </form>
         <p id="sync-message" aria-live="polite"></p>
-      </section>
+      </details>
 
       <p id="privacy-note" class="field-hint">Dane zostają w tej przeglądarce i nigdzie nie są wysyłane.</p>
     </div>
@@ -150,6 +153,8 @@
     <script src="static/js/files.js"></script>
     <script src="static/js/backup.js"></script>
     <script src="static/js/sync.js"></script>
+    <script src="static/js/core.js"></script>
+    <script src="static/js/substitutes.js"></script>
     <script src="static/js/activity.js"></script>
     <script src="static/js/measurements-data.js"></script>
     <script src="static/js/send-reminder.js"></script>

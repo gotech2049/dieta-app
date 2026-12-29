@@ -742,7 +742,7 @@ function renderArchivedWeek(archive) {
   const lossSummary = summarizeWeightLoss(readWeightEntries());
   const weekLoss = lossSummary?.weeks.find(week => week.startDate === archive.startDate);
   if (weekLoss) {
-    weightLines.push(`Ubytek w tygodniu: ${formatWeightLoss(weekLoss.loss)} | od wpisu początkowego: ${formatWeightLoss(roundChange(lossSummary.start.value - weekLoss.value))}`);
+    weightLines.push(`Od poprzedniego tygodnia z pomiarem: ${formatWeightLoss(weekLoss.loss)} | od wpisu początkowego: ${formatWeightLoss(roundChange(lossSummary.start.value - weekLoss.value))}`);
   }
   appendMeasurements('Pomiary wagi', weightLines);
   appendMeasurements('Pomiary obwodów', (archive.circumferenceEntries || []).map(entry => {
@@ -859,9 +859,11 @@ function renderWeekLabels() {
   const week = getPlannerWeekMetadata();
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
   const past = shownPastWeek();
-  ['weekly-plan-period', 'week-summary-name'].forEach(id => setText(id, dietWeekName((past || week).startDate)));
+  const shown = (past || week).startDate;
+  setText('weekly-plan-period', dietWeekName(shown));
   setText('shopping-list-title', `Lista zakupów · ${weekDates(week.startDate)}`);
-  setText('week-summary-title', next ? 'Podsumowanie następnego tygodnia' : 'Podsumowanie tygodnia');
+  // Ten sam zapis co „Podsumowanie dnia: poniedziałek, 28.12”. \u2060: daty nie łamią się na telefonie.
+  setText('week-summary-title', `Podsumowanie ${next ? 'następnego tygodnia' : 'tygodnia'}: ${dietWeekName(shown, 'tydzień').replace('–', '\u2060–\u2060')}`);
   setText('week-meals-label', next ? 'Posiłki w planie' : 'Posiłki ✓');
   setText('week-calories-label', next ? 'Kalorie w planie' : 'Kalorie ✓');
   setText('recipe-plan-label', next ? 'Dodaj do planu następnego tygodnia' : 'Dodaj do planu');

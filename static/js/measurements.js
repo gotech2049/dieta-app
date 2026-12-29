@@ -28,7 +28,11 @@ const NOTE_WEEKS = 26; // tyle tygodni do wyboru w „Samopoczuciu”
 
 // Ile tygodni dzieli dwa pomiary, licząc tygodnie od poniedziałku. 2 i więcej = był tydzień bez pomiaru.
 const weeksBetween = (from, to) => daysBetween(weekOf(from).start, weekOf(to).start) / 7;
-const gapText = (from, to) => weeksBetween(from, to) > 1 ? ` w ${weeksBetween(from, to)} tyg.` : '';
+// Do czego porównana jest zmiana, np. „od tygodnia 5”. W tym samym tygodniu albo bez numeru tygodnia jest data.
+const sinceText = (from, to) => dietWeekNumber(from) === null || weekOf(from).start === weekOf(to).start
+  ? `od ${parseDay(from).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', ...(from.slice(0, 4) === to.slice(0, 4) ? {} : { year: 'numeric' }) })}`
+  : `od tygodnia ${dietWeekNumber(from)}`;
+const weekTitle = (date, word) => dietWeekName(date, word).replace('–', '\u2060–\u2060'); // daty nie łamią się na telefonie
 // Linia wykresu: ciągła, a przez tygodnie bez pomiaru przerywana. points: [{ x, y, date }].
 const chartLines = points => points.slice(1).map((point, i) =>
   `<line x1="${points[i].x}" y1="${points[i].y}" x2="${point.x}" y2="${point.y}" stroke="#52e5d1" stroke-width="2" stroke-linecap="round" ${weeksBetween(points[i].date, point.date) > 1 ? 'stroke-dasharray="3 6" opacity="0.7"' : ''} />`).join('');
@@ -56,7 +60,8 @@ let app = {
   ...sharedActions,
   currentTab: 'weight',
   editedNoteId: null,
-  currentChartRange: 'quarter',
+  currentChartRange: 'quarter', // okres wykresu i list w zakładkach Waga i Obwody
+  listWeek: null, // przy okresie „Tydzień”: poniedziałek pokazywanego tygodnia
   chartSeries: 'weight', // w zakładce Obwody: pole obwodu, np. 'waist', albo 'all'
   circumferenceSeries: 'all', // ostatni wybór w zakładce Obwody
 
@@ -183,7 +188,7 @@ let app = {
   // Przyciski wyboru w zakładce Obwody: tylko te, które mają pomiary. Waga ma jeden wykres, więc bez przycisków.
   renderSeriesButtons() {
     const shown = this.chartSeries === 'weight' ? [] : Object.keys(CIRCUMFERENCE_LABELS).filter(series => series === this.chartSeries || this.seriesEntries(series).length);
-    ['chart-series', 'chart-series-label'].forEach(id => { document.getElementById(id).hidden = !shown.length; });
+    ['chart-series', 'chart-series-label'].forEach(id => { document.getElementById(id).hidden = !shown.length || this.currentChartRange === 'week'; });
     document.getElementById('chart-series').innerHTML = [...shown, ...(shown.length ? ['all'] : [])].map(series =>
       `<button type="button" class="chart-filter-btn series-btn ${series === this.chartSeries ? 'is-active' : ''}" aria-pressed="${series === this.chartSeries}" data-click="app.showSeries('${series}')">${series === 'all' ? 'Wszystkie' : CHART_SERIES[series]}</button>`).join('');
   },
@@ -202,7 +207,7 @@ let app = {
       .filter(series => this.seriesEntries(series).length)
       .map(series => ({ series, data: this.getFilteredEntries(this.seriesEntries(series)) }));
     document.getElementById('chart-preview').textContent = all.length
-      ? 'Zmiana w wybranym okresie. Kliknij obwód, aby go powiększyć.'
+      ? 'Zmiana od pierwszego pomiaru w wybranym okresie. Kliknij obwód, aby go powiększyć.'
       : 'Dodaj pierwszy pomiar, a pojawią się tu wykresy.';
     area.innerHTML = all.map(({ series, data }) => {
       const last = data[data.length - 1];
@@ -212,7 +217,7 @@ let app = {
           <span class="mini-name">${CHART_SERIES[series]}</span>
           <span class="mini-value">${last ? `${formatKg(last.value)} ${unit}` : '–'}</span>
           <svg aria-hidden="true"></svg>
-          <span class="mini-change">${!last ? 'brak w tym okresie' : data.length > 1 ? this.toned(last.value - data[0].value, unit, formatChange(last.value - data[0].value, unit)) : 'jeden pomiar'}</span>
+          <span class="mini-change">${!last ? 'brak w tym okresie' : data.length > 1 ? `${this.toned(last.value - data[0].value, unit, formatChange(last.value - data[0].value, unit))} ${sinceText(data[0].date, last.date)}` : 'jeden pomiar'}</span>
         </button>`;
     }).join('');
 
@@ -241,6 +246,7 @@ let app = {
 
   getFilteredEntries(entries) {
     const sorted = byDate(entries);
+    if (this.currentChartRange === 'week') return sorted.filter(entry => weekOf(entry.date).start === this.listWeek);
     const months = CHART_RANGE_MONTHS[this.currentChartRange];
     if (!months) return sorted;
     const start = new Date();
@@ -253,6 +259,8 @@ let app = {
     const chart = document.getElementById('weight-chart');
     const preview = document.getElementById('chart-preview');
     const showAll = this.chartSeries === 'all';
+    const isWeek = this.renderListWeek();
+    document.getElementById('chart-wrap').hidden = preview.hidden = isWeek; // z jednego pomiaru nie ma wykresu, wystarczy lista
     chart.hidden = showAll;
     document.getElementById('all-charts').hidden = !showAll;
     if (showAll) {
@@ -271,8 +279,8 @@ let app = {
 
     if (data.length) {
       const last = data[data.length - 1];
-      const change = data.length > 1 ? ` | Zmiana w tym okresie: ${this.toned(last.value - data[0].value, unit, formatChange(last.value - data[0].value, unit))}` : '';
-      preview.innerHTML = `${isWeight ? 'Ostatnia' : `${seriesName}, ostatni pomiar`}: ${formatKg(last.value)} ${unit}${change}${data.some((d, i) => i && weeksBetween(data[i - 1].date, d.date) > 1) ? ' | Linia przerywana: tygodnie bez pomiaru' : ''}`;
+      const change = data.length > 1 ? ` | Zmiana ${sinceText(data[0].date, last.date)}: ${this.toned(last.value - data[0].value, unit, formatChange(last.value - data[0].value, unit))}` : '';
+      preview.innerHTML = `${isWeight ? 'Aktualna waga' : `${seriesName}, ostatni pomiar`}: ${formatKg(last.value)} ${unit}${change}${data.some((d, i) => i && weeksBetween(data[i - 1].date, d.date) > 1) ? ' | Linia przerywana: tygodnie bez pomiaru' : ''}`;
     } else {
       preview.textContent = '';
     }
@@ -369,11 +377,43 @@ let app = {
 
   updateChartRange(range) {
     this.currentChartRange = range;
-    document.querySelectorAll('.chart-filter-btn').forEach(btn => {
-      btn.classList.remove('is-active');
-    });
-    document.querySelector(`.chart-filter-btn[data-weight-range="${range}"]`).classList.add('is-active');
+    if (range === 'week') this.listWeek = weekOf(byDate(this.rangeEntries()).pop()?.date || dayKey(new Date())).start; // na początek tydzień ostatniego pomiaru
+    document.querySelectorAll('[data-weight-range]').forEach(btn => btn.classList.toggle('is-active', btn.dataset.weightRange === range));
+    this.render();
     this.drawChart();
+  },
+
+  rangeEntries() {
+    return this.currentTab === 'circumference' ? this.circumferences : this.weights;
+  },
+
+  // Strzałki przy okresie „Tydzień”: od tygodnia najstarszego pomiaru do bieżącego. Zwraca, czy ten okres jest wybrany.
+  renderListWeek() {
+    const isWeek = this.currentChartRange === 'week';
+    document.getElementById('list-week-nav').hidden = !isWeek;
+    if (!isWeek) return false;
+    const today = weekOf(dayKey(new Date())).start;
+    const oldest = weekOf(byDate(this.rangeEntries())[0]?.date || today).start;
+    document.getElementById('list-week-name').textContent = weekTitle(this.listWeek);
+    document.getElementById('list-week-prev').disabled = this.listWeek <= oldest;
+    ['today', 'next'].forEach(step => { document.getElementById(`list-week-${step}`).disabled = this.listWeek >= today; });
+    return true;
+  },
+
+  moveListWeek(step) {
+    const today = weekOf(dayKey(new Date())).start;
+    const monday = parseDay(this.listWeek);
+    monday.setDate(monday.getDate() + (step === 'prev' ? -7 : 7));
+    this.listWeek = step === 'today' || dayKey(monday) > today ? today : dayKey(monday);
+    this.render();
+    this.drawChart();
+  },
+
+  // Lista z wybranego okresu, od najnowszego. rows: gotowe wpisy, bo zmiana liczy się także od pomiaru sprzed okresu.
+  renderEntryList(id, sorted, rows) {
+    const shown = new Set(this.getFilteredEntries(sorted));
+    document.getElementById(id).innerHTML = rows.filter((_, i) => shown.has(sorted[i])).reverse().join('')
+      || (sorted.length ? `<p class="field-hint">Brak pomiarów w tym ${this.currentChartRange === 'week' ? 'tygodniu' : 'okresie'}.</p>` : '');
   },
 
   render() {
@@ -433,11 +473,7 @@ let app = {
     const first = sorted[0];
     const last = sorted[sorted.length - 1];
     const previous = sorted.filter(item => item.date < weekOf(last.date).start).pop();
-    const name = (date, word) => dietWeekName(date, word).replace('–', '\u2060–\u2060'); // daty nie łamią się w kafelku
-    return [
-      { entry: first, name: name(first.date) },
-      ...(previous && previous !== first ? [{ entry: previous, name: `Poprzedni: ${name(previous.date, 'tydzień')}` }] : [])
-    ];
+    return [first, ...(previous && previous !== first ? [previous] : [])].map(entry => ({ entry, name: weekTitle(entry.date, 'od tygodnia') }));
   },
 
   toggleStart(date) {
@@ -458,29 +494,33 @@ let app = {
   renderWeights() {
     this.renderWeekStatus('weight-week-status', this.weights);
     const sorted = byDate(this.weights);
-    document.getElementById('weight-list').innerHTML = sorted.map((w, i) => this.renderEntry(w.id, 'Weight', `
+    this.renderEntryList('weight-list', sorted, sorted.map((w, i) => this.renderEntry(w.id, 'Weight', `
       <div class="measurement-date">${this.formatWeekAndDate(w.date)}</div>
-      <div class="measurement-value">${formatKg(w.value)} kg${i ? ` ${this.toned(w.value - sorted[i - 1].value, 'kg', `(${formatChange(w.value - sorted[i - 1].value)}${gapText(sorted[i - 1].date, w.date)})`)}` : ''}</div>
+      <div class="measurement-value">${formatKg(w.value)} kg${i ? ` ${this.toned(w.value - sorted[i - 1].value, 'kg', `(${formatChange(w.value - sorted[i - 1].value)} ${sinceText(sorted[i - 1].date, w.date)})`)}` : ''}</div>
       ${w.note ? `<div class="measurement-meta">${this.escapeHtml(w.note)}</div>` : ''}
-    `, w.date)).reverse().join('');
+    `, w.date)));
   },
 
   renderCircumferences() {
     this.renderWeekStatus('circumference-week-status', this.circumferences);
     const sorted = byDate(this.circumferences);
     const previous = {}; // ostatnia znana wartość każdego obwodu, bo nie każdy pomiar ma wszystkie
-    document.getElementById('circumference-list').innerHTML = sorted.map(c => {
+    this.renderEntryList('circumference-list', sorted, sorted.map(c => {
       const values = Object.entries(CIRCUMFERENCE_LABELS).filter(([field]) => c[field]).map(([field, label]) => {
-        const change = previous[field] ? c[field] - previous[field] : 0;
+        const before = previous[field];
+        const change = before ? c[field] - before[field] : 0;
         const difference = formatDifference(change);
-        previous[field] = c[field];
-        return `${label}: ${formatKg(c[field])} cm${difference ? ` ${this.toned(change, 'cm', `(${difference})`)}` : ''}`;
+        previous[field] = c;
+        return { text: `${label}: ${formatKg(c[field])} cm`, since: before && sinceText(before.date, c.date), change: difference && (since => this.toned(change, 'cm', `(${difference}${since})`)) };
       });
+      // Zwykle wszystkie obwody porównuje się z tym samym pomiarem, więc wystarczy napisać to raz.
+      const bases = [...new Set(values.filter(value => value.change).map(value => value.since))];
+      const texts = values.map(({ text, since, change }) => `${text}${change ? ` ${change(bases.length > 1 ? ` ${since}` : '')}` : ''}`);
       return this.renderEntry(c.id, 'Circumference', `
         <div class="measurement-date">${this.formatWeekAndDate(c.date)}</div>
-        <div class="measurement-value measurement-text">${values.join(' • ')}</div>
+        <div class="measurement-value measurement-text">${texts.join(' • ')}${bases.length === 1 ? `<span class="measurement-meta"> (w nawiasach zmiana ${bases[0]})</span>` : ''}</div>
       `, c.date);
-    }).reverse().join('');
+    }));
     this.renderCircumferenceMetrics(this.sinceStart(this.circumferences));
   },
 
@@ -501,33 +541,40 @@ let app = {
     return `<span class="change-badge is-${direction} ${tone && `is-${tone}`}">${describeCm(value, TONE_LIMITS[kind])}</span>`;
   },
 
-  // Najpierw wszystkie obwody razem, potem kafelek dla każdego mierzonego. W każdym te same dwa porównania.
+  // Dwie linie kafelków: zmiana od tygodnia 0 i od poprzedniego tygodnia z pomiarem. W każdej najpierw wszystkie obwody razem.
+  // Obwód, którego nie mierzono w tygodniu z nagłówka, ma przy porównaniu własny numer tygodnia.
   renderCircumferenceMetrics(sorted) {
     const latest = sorted[sorted.length - 1];
-    const rows = (list, difference, kind) => this.comparisons(list)
-      .map(({ entry, name }) => ({ name, change: difference(entry) }))
-      .filter(({ change }) => change !== null)
-      .map(({ name, change }) => `<div class="metric-compare"><span class="metric-sub">${name}</span>${this.changeBadge(change, kind)}</div>`).join('');
-    const total = rows(sorted, entry => circumferenceDifference(latest, entry), 'cmTotal');
-    const summary = !total ? '' : `
-        <div class="metric-tile">
-          <span class="metric-label">Wszystkie obwody razem</span>
-          ${total}
-        </div>
-      `;
-    document.getElementById('circumference-metrics').innerHTML = summary + Object.entries(CIRCUMFERENCE_LABELS).map(([field, label]) => {
-      const entries = sorted.filter(c => c[field]);
-      if (!entries.length) return '';
-      const last = entries[entries.length - 1];
-      return `
-        <div class="metric-tile">
-          <span class="metric-label">${label}</span>
-          <span class="metric-value">${formatKg(last[field])} cm</span>
-          ${rows(entries, entry => last[field] - entry[field], 'cm') || '<span class="metric-sub">jeden pomiar</span>'}
-        </div>
-      `;
-    }).join('');
+    const compared = this.comparisons(sorted);
+    const tile = (label, value, content) => `
+          <div class="metric-tile">
+            <span class="metric-label">${label}</span>
+            ${value ? `<span class="metric-value">${value}</span>` : ''}
+            ${content}
+          </div>`;
+    const line = (title, name, tiles) => !tiles ? '' : `
+        <h3 class="compare-title">${title} <span class="week-name">${name}</span></h3>
+        <div class="metrics-row compare-row" role="group" aria-label="${title}" tabindex="0">${tiles}
+        </div>`;
+    const fields = Object.entries(CIRCUMFERENCE_LABELS).map(([field, label]) => ({ field, label, entries: sorted.filter(c => c[field]) })).filter(({ entries }) => entries.length);
+    const row = ({ entry: base }, index) => {
+      const total = circumferenceDifference(latest, base);
+      return (total === null ? '' : tile('Razem', '', `${this.changeBadge(total, 'cmTotal')}<span class="metric-sub">suma obwodów</span>`))
+        + fields.map(({ field, label, entries }) => {
+          const last = entries[entries.length - 1];
+          const known = this.comparisons(entries);
+          const own = (known[index] || known[0])?.entry;
+          if (!own) return index ? '' : tile(label, `${formatKg(last[field])} cm`, '<span class="metric-sub">jeden pomiar</span>');
+          const same = weekOf(own.date).start === weekOf(base.date).start && last === latest;
+          return tile(label, `${formatKg(last[field])} cm`, `${this.changeBadge(last[field] - own[field], 'cm')}<span class="metric-sub">było ${formatKg(own[field])} cm${same ? '' : ` (${this.weekShort(own.date)}, teraz ${this.weekShort(last.date)})`}</span>`);
+        }).join('');
+    };
+    document.getElementById('circumference-metrics').innerHTML = compared.length
+      ? compared.map((comparison, index) => line(index ? 'Zmiana od poprzedniego pomiaru' : 'Zmiana od początku', weekTitle(comparison.entry.date), row(comparison, index))).join('')
+      : latest ? line('Aktualne obwody', weekTitle(latest.date), fields.map(({ field, label }) => tile(label, `${formatKg(latest[field])} cm`, '<span class="metric-sub">jeden pomiar</span>')).join('')) : '';
   },
+
+  weekShort: date => dietWeekNumber(date) === null ? parseDay(date).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' }) : `tydz. ${dietWeekNumber(date)}`,
 
   // Wpis dotyczy całego tygodnia. Lista: ten tydzień i wcześniejsze, najdalej do tygodnia 0, a także tydzień poprawianego wpisu, jeśli jest spoza niej.
   fillNoteWeeks(date = dayKey(new Date())) {
@@ -868,9 +915,8 @@ let app = {
   updateMetrics() {
     if (this.weights.length === 0) {
       document.getElementById('last-weight').textContent = '--';
-      document.getElementById('last-weight-date').textContent = '--';
       document.getElementById('min-weight').textContent = '--';
-      document.getElementById('min-weight-date').textContent = '--';
+      document.getElementById('min-weight-since').textContent = '--';
       this.renderWeightChange('total', null);
       this.renderWeightChange('recent', null);
       document.getElementById('measurement-count').textContent = '0';
@@ -882,13 +928,12 @@ let app = {
     const last = sorted[sorted.length - 1];
     const first = sorted[0];
     const [total, recent] = this.comparisons(this.sinceStart(this.weights));
-    const min = sorted.reduce((a, b) => a.value < b.value ? a : b);
+    const counted = this.sinceStart(this.weights);
+    const min = (counted.length ? counted : sorted).reduce((a, b) => a.value < b.value ? a : b);
 
     document.getElementById('last-weight').textContent = `${formatKg(last.value)} kg`;
-    document.getElementById('last-weight-date').textContent = this.formatDate(last.date);
-
     document.getElementById('min-weight').textContent = `${formatKg(min.value)} kg`;
-    document.getElementById('min-weight-date').textContent = this.formatDate(min.date);
+    document.getElementById('min-weight-since').textContent = weekTitle((counted[0] || first).date, 'od tygodnia');
 
     this.renderWeightChange('total', total, last);
     this.renderWeightChange('recent', recent, last);

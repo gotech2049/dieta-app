@@ -167,6 +167,7 @@ function renderBackupStatus() {
   reminder.hidden = !due || !Object.keys(readAllData(localStorage)).length;
   document.getElementById('backup-reminder-text').textContent = due ? `Zrób kopię danych na tym komputerze. ${text.replace(' Czas na nową.', '')}` : '';
   if (status) status.hidden = !reminder.hidden; // pasek mówi to samo
+  if (status && !reminder.hidden) status.closest('details').open = true; // przycisk kopii od razu widoczny
 }
 
 function downloadAllData(name) {

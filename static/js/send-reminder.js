@@ -111,7 +111,8 @@ const REMINDERS = {
   'measure-reminder-tile': measureReminder,
   'measure-reminder': measureReminder,
   'training-reminder-tile': trainingReminder,
-  'send-reminder-tile': sendReminder
+  'send-reminder-tile': sendReminder,
+  'send-reminder': sendReminder
 };
 
 function renderReminders() {
@@ -121,6 +122,7 @@ function renderReminders() {
     element.textContent = reminder();
     element.hidden = !element.textContent;
   });
+  if (document.querySelector('.nav-warnings')) renderNavWarnings(); // health.js, na stronach modułów
 }
 
 // pageshow działa też po powrocie strzałką „wstecz”.
