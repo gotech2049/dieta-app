@@ -595,6 +595,17 @@ let app = {
     const date = document.getElementById('note-date').value;
     const other = isDay(date) && this.notes.some(note => note.id !== this.editedNoteId && isInWeek(note, weekOf(date).start));
     document.getElementById('note-existing').hidden = !other;
+    // Dwa najczęstsze tygodnie są pod ręką, wcześniejsze zostają na liście. Tygodnia sprzed startu pomiarów nie ma.
+    const monday = weekOf(dayKey(new Date())).start;
+    const options = [...document.getElementById('note-date').options].map(option => option.value);
+    document.getElementById('note-weeks').innerHTML = [['Ten tydzień', monday], ['Poprzedni tydzień', daysAgo(parseDay(monday), 7)]]
+      .filter(([, week]) => options.includes(week))
+      .map(([label, week]) => `<button type="button" class="chart-filter-btn ${week === date ? 'is-active' : ''}" aria-pressed="${week === date}" data-click="app.chooseNoteWeek('${week}')">${label}</button>`).join('');
+  },
+
+  chooseNoteWeek(week) {
+    document.getElementById('note-date').value = week;
+    this.showNoteWeek();
   },
 
   showNoteOther() {

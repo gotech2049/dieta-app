@@ -128,7 +128,7 @@ const MEASUREMENT_CLEANERS = (() => {
       return Object.keys(fields).length ? fields : null;
     },
     trainings: item => text(item.description)
-      ? { type: trainingType(text(item.type)), description: item.description, intensity: text(item.intensity), ...(Number.isInteger(item.minutes) && item.minutes > 0 && item.minutes <= 1440 ? { minutes: item.minutes } : {}) }
+      ? { type: trainingType(text(item.type)), description: item.description, intensity: text(item.intensity), ...(Number.isInteger(item.minutes) && item.minutes > 0 && item.minutes <= 1440 ? { minutes: item.minutes } : {}), ...(Number.isInteger(item.calories) && item.calories > 0 && item.calories <= 3000 ? { calories: item.calories } : {}) }
       : null,
     notes: item => {
       const tags = Object.keys(NOTE_TAGS).filter(tag => Array.isArray(item.tags) && item.tags.includes(tag));

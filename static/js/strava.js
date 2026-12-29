@@ -44,7 +44,7 @@ function trendLine(values) {
 const STRAVA_METRICS = {
   count: { label: 'Liczba', title: 'Liczba treningów w tygodniu', value: list => list.length, show: list => `${list.length} × trening`, short: String },
   time: {
-    goal: DAILY_MINUTES * 7 * 60, // activity.js: 30 minut dziennie
+    goal: WEEK_MINUTES * 60, // activity.js
     label: 'Czas', title: 'Czas treningów w tygodniu (godziny:minuty)', value: list => sumOf(list, 'seconds'), show: formatTime,
     short: seconds => { const minutes = Math.round(seconds / 60); return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`; }
   },
@@ -182,7 +182,7 @@ const strava = {
         <span class="strava-day">${numbers[index] === null || (first + index) % every ? '' : `<span class="strava-word">tydz. </span>${numbers[index]}`}</span>
       </button>`).reverse().join('') + this.chartLines(values.map((value, index) => ({ value, running: !(first + index) })).reverse(), goal, max);
     document.getElementById('strava-legend').innerHTML = [
-      goal && `<span class="is-goal">cel: ${goal / 60 / 7} min dziennie, czyli ${formatMinutes(goal / 60)} w tygodniu</span>`,
+      goal && `<span class="is-goal">zalecane minimum: ${formatMinutes(goal / 60)} ruchu w tygodniu</span>`,
       chart.querySelector('.strava-trend') && '<span class="is-trend">trend z pełnych tygodni</span>',
       !first && '<span class="is-current">ten tydzień jeszcze trwa</span>'
     ].filter(Boolean).join('');

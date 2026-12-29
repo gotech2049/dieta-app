@@ -1,5 +1,6 @@
 // Zakładka „Kalorie” w Pomiarach: raport z odhaczonych posiłków (planer) i spalonych kalorii. Niczego nie zapisuje.
-// Kalorie treningów są ze Stravy, więc widać je tylko tutaj: nie trafiają do kopii, synchronizacji ani do dietetyka.
+// Kalorie treningów ze Stravy widać tylko tutaj: nie trafiają do kopii, synchronizacji ani do dietetyka.
+// Kalorie treningów dodanych ręcznie to część wpisu, ale do raportu dietetyka też nie idą.
 
 const CALORIE_WEEK_KEYS = { draft: 'planner_premium_weekly_draft_v1', archive: 'planner_premium_weekly_archive_v1' }; // te same co w app.js
 const CALORIE_MIN_MEALS = 3; // dzień z krótszym planem to raczej niepełny zapis
@@ -8,7 +9,7 @@ const CALORIE_DAYS = 7;
 const CALORIE_MAX_WEEKS = 26;
 const CALORIE_OLD_WEIGHT = 21; // dni
 const CALORIE_EVEN = 50;
-const BURNED_HINT = 'Zwykły dzień (z wieku, wzrostu i wagi) plus treningi ze Stravy.';
+const BURNED_HINT = 'Zwykły dzień (z wieku, wzrostu i wagi) plus treningi: ze Stravy i ręczne.';
 
 const ADVISED_HINT = 'Kalorie od dietetyka minus szacunkowe zużycie. W dni z treningiem deficyt jest większy.';
 
@@ -24,7 +25,7 @@ const describeBalance = value => Math.abs(value) < CALORIE_EVEN ? 'równowaga' :
 const describeAdvised = value => Math.abs(value) < CALORIE_EVEN ? 'zalecany bilans' : value < 0 ? 'zalecany deficyt' : 'zalecana nadwyżka';
 const average = (list, field) => list.reduce((sum, item) => sum + item[field], 0) / list.length;
 
-// Kolejne dni od dzisiaj wstecz. weeks: szkic i historia planera, trainings: scalone treningi ze Stravy.
+// Kolejne dni od dzisiaj wstecz. weeks: szkic i historia planera, trainings: scalone treningi ze Stravy i dodane ręcznie.
 // full = dzień się skończył, każdy zaplanowany posiłek jest odhaczony albo pominięty, a wszystko, co zjedzone (także spoza planu), ma kalorie.
 function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Date()), count }) {
   const byStart = new Map(weeks.filter(week => isDay(week?.startDate)).map(week => [week.startDate, week]));
@@ -146,7 +147,7 @@ Object.assign(app, {
       lastWeek: oldest ? Math.min(CALORIE_MAX_WEEKS, Math.max(0, weeksBetween(oldest, dayKey(new Date())))) : 0,
       days: calorieDays({
         weeks,
-        trainings: copy ? mergeStravaDuplicates(copy.activities) : [],
+        trainings: [...(copy ? mergeStravaDuplicates(copy.activities) : []), ...this.trainings.map(({ date, calories }) => ({ date, calories: calories > 0 ? Number(calories) : 0 }))],
         weights: this.weights, profile: readProfile(), count
       })
     };
@@ -206,7 +207,7 @@ Object.assign(app, {
       // Tak samo ostrożnie jak porada: ponad ćwierć zużycia albo mniej niż w spoczynku to nie jest deficyt do trzymania bez rozmowy.
       advised !== null && (advised / average(counted, 'burned') < -0.25 || profile.calories < average(counted, 'resting')) ? 'Zalecany deficyt wychodzi duży. Zapytaj dietetyka, czy nie jeść więcej, zwłaszcza w dni z treningiem.' : '',
       weightAge > CALORIE_OLD_WEIGHT ? `Ostatnia waga jest sprzed ${weightAge} dni. Nowy pomiar poprawi dokładność.` : '',
-      hasStrava ? '' : 'Bez treningów: nie ma danych ze Stravy.',
+      hasStrava ? '' : 'Treningi: nie ma danych ze Stravy, liczą się tylko dodane ręcznie.',
       unknown ? `Treningi z tego tygodnia bez podanych kalorii: ${unknown}.` : ''
     ].filter(Boolean).join(' ');
 

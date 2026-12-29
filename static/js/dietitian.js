@@ -105,6 +105,50 @@ const KIND_EXAMPLES = { strength: 'np. całe ciało', cardio: 'np. bieganie', in
 const CHECK_MARKS = { ok: ['✓', 'jest'], required: ['!', 'brakuje, obowiązkowe'], missing: ['!', 'brakuje'], info: ['–', 'do sprawdzenia'] };
 const CHECK_PAGES = ['weight', 'circumference', 'notes']; // te rzeczy uzupełnia się w Pomiarach
 
+// ---------- Propozycje pytań do dietetyka ----------
+
+const ASKED_KEY = 'dieta_asked_v1'; // { pytanie: data wysłania }, bez treści; tylko w tej przeglądarce
+const ASK_AGAIN_DAYS = 28; // o wagę można zapytać ponownie, reszta pytań jest jednorazowa
+
+function readAsked() {
+  const asked = reminderData(ASKED_KEY);
+  return asked && typeof asked === 'object' && !Array.isArray(asked) ? asked : {};
+}
+
+// Pytanie o wagę: { id, text } albo null. Liczby są te same, które dietetyk widzi w tabeli.
+function weightQuestion(now) {
+  const weights = healthWeights();
+  const { goal, height } = readProfile() || {};
+  const last = weights[weights.length - 1];
+  if (goal === 'loss' && height && last && last.value / (height / 100) ** 2 < LOW_BMI) {
+    return { id: 'low', text: 'Czy przy mojej obecnej wadze nadal mam ją obniżać?' };
+  }
+  const span = weightSpan(weights, now);
+  if (!span || (span.change > 0 && isPeriodWeek(span.last.date))) return null;
+  const weekly = span.change / span.days * 7;
+  if (Math.abs(weekly) / span.earlier.value > FAST_WEEKLY + 1e-6) {
+    return { id: 'pace', text: `Waga ${weekly < 0 ? 'spada' : 'rośnie'} średnio o ${oneDecimal(Math.abs(weekly))} kg na tydzień. Czy to dobre tempo?` };
+  }
+  const share = span.change / span.earlier.value;
+  if (goal === 'loss' && share > -SLOW_CHANGE / 2 || goal === 'gain' && share < SLOW_CHANGE / 2) {
+    return { id: 'stall', text: `Od ${span.days} dni waga ${goal === 'loss' ? 'nie spada' : 'nie rośnie'}. Czy zmienić coś w planie?` };
+  }
+  return null;
+}
+
+// Bez danych ze Stravy i bez nazw chorób, leków i urazów.
+function reportQuestions(now = new Date()) {
+  const calories = readProfile()?.calories;
+  const asked = readAsked();
+  return [
+    weightQuestion(now),
+    calories
+      ? { id: 'training-day', once: true, text: `Mam jeść ${calories} kcal dziennie. Czy w dni z treningiem tyle samo?` }
+      : { id: 'calories', once: true, text: 'Ile kalorii dziennie mam jeść?' },
+    readHealth() && { id: 'health', once: true, text: 'Czy przesłać informacje o moim zdrowiu, lekach i urazach, które mogą być ważne przy diecie?' }
+  ].filter(item => item && !(isReminderDate(asked[item.id]) && (item.once || reminderAge(asked[item.id], now) < ASK_AGAIN_DAYS)));
+}
+
 let app = {
   ...sharedActions,
   reportPage: 0, // tydzień w formularzu treningów: 0 = najnowszy, 1 = poprzedni itd.
@@ -118,7 +162,9 @@ let app = {
       const message = document.getElementById('dietitian-message');
       message.classList.toggle('hidden', !addMessage.checked);
       if (addMessage.checked) message.focus();
+      this.renderQuestions();
     });
+    document.getElementById('dietitian-message').addEventListener('input', () => this.renderQuestions());
     document.getElementById('dietitian-weeks').addEventListener('change', event => this.saveReportWeek(event.target.closest('[data-week]'), event.target));
     document.getElementById('report-check').addEventListener('click', event => { if (event.target.closest('a')) this.keepForm(); });
     document.getElementById('send-no-address').addEventListener('click', event => { if (event.target.closest('a')) this.keepForm(); });
@@ -199,7 +245,33 @@ let app = {
     document.getElementById('report-check').innerHTML = items.map(({ state, text, target }) => `
       <li class="is-${state}"><span class="report-mark" role="img" aria-label="${CHECK_MARKS[state][1]}">${CHECK_MARKS[state][0]}</span><span>${text}</span>${action(target)}</li>`).join('');
     document.getElementById('report-table').innerHTML = dietitianTableHtml(this.dietitianSheet());
+    this.renderQuestions();
     return blocked;
+  },
+
+  // Treść wiadomości, która pójdzie w e-mailu.
+  reportMessage() {
+    return document.getElementById('dietitian-add-message').checked ? document.getElementById('dietitian-message').value.trim() : '';
+  },
+
+  // Tylko pytania, których jeszcze nie ma w wiadomości i które się w niej zmieszczą.
+  renderQuestions() {
+    const message = this.reportMessage();
+    const room = document.getElementById('dietitian-message').maxLength - message.length - 1;
+    const questions = reportQuestions().filter(({ text }) => !message.includes(text) && text.length <= room);
+    document.getElementById('report-questions').innerHTML = questions.length
+      ? `<p>Możesz też zapytać (kliknij, żeby dodać do wiadomości):</p>${questions.map(({ id, text }) => `<button type="button" data-click="app.addQuestion('${id}')">+ ${escapeHtml(text)}</button>`).join('')}` : '';
+  },
+
+  addQuestion(id) {
+    const question = reportQuestions().find(item => item.id === id);
+    if (!question) return;
+    const message = document.getElementById('dietitian-message');
+    message.value = [this.reportMessage(), question.text].filter(Boolean).join('\n');
+    document.getElementById('dietitian-add-message').checked = true;
+    message.classList.remove('hidden');
+    this.renderQuestions();
+    message.focus();
   },
 
   // Najnowszy tydzień do uzupełnienia, także ten, którego akurat nie widać.
@@ -409,6 +481,8 @@ let app = {
   confirmSent(answer) {
     this.closeDialog('send-dialog');
     if (answer === 'yes') {
+      const sent = reportQuestions().filter(({ text }) => this.reportMessage().includes(text)).map(({ id }) => [id, dayKey(new Date())]);
+      if (sent.length) localStorage.setItem(ASKED_KEY, JSON.stringify({ ...readAsked(), ...Object.fromEntries(sent) }));
       this.markSent();
       this.closePreview();
       this.showMessage(`✓ Raport wysłany ${this.formatDate(dayKey(new Date()))}. Następne przypomnienie za 2 tygodnie.`, 'success');
@@ -428,7 +502,7 @@ let app = {
     this.closeDialog('send-dialog');
     const email = readDietitianEmail();
     const name = Object.values(readReportName()).filter(Boolean).join(' ');
-    const message = document.getElementById('dietitian-add-message').checked ? document.getElementById('dietitian-message').value.trim() : '';
+    const message = this.reportMessage();
     const title = `Pomiary${name ? ` – ${name}` : ''}`;
     const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`;
     if (isPhoneOrTablet(navigator)) {

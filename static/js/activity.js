@@ -103,28 +103,40 @@ async function fetchStrava(config) {
   }
 }
 
-const DAILY_MINUTES = 30;
+const TRAINING_EVERY = 2; // trening co drugi dzień
+const WEEK_MINUTES = 150; // zalecane minimum umiarkowanego ruchu w tygodniu (WHO, NIDDK)
 
-// Dzisiejsze minuty ruchu, łącznie ze spacerami: { minutes, noTime }. null = nie ma skąd wiedzieć. noTime: wpis ręczny bez czasu.
-function activityToday({ trainings, copy, today = dayKey(new Date()) }) {
+// Spacer i rozciąganie to nie trening. „Inne” bez takiej nazwy się liczy, bo zwykły „Workout” ze Stravy też jest „Inne”.
+const isWorkout = ({ kind, type, text }) => ['strength', 'cardio', 'interval', 'sport'].includes(kind)
+  || (kind === 'other' && type !== 'Walk' && !/spacer|jog[aię]|rozciąg|stretch/i.test(text));
+
+// Ile dni temu był ostatni trening, 0 = dzisiaj, Infinity = żadnego nie widać. null = nie ma skąd wiedzieć.
+function daysSinceWorkout({ trainings, copy, today = dayKey(new Date()) }) {
   if (!copy && !trainings.length) return null;
-  const manual = trainings.filter(item => item?.date === today).map(trainingMinutes);
-  const synced = copy ? mergeStravaDuplicates(copy.activities).filter(item => item.date === today) : [];
-  return { minutes: Math.round(sumOf(synced, 'seconds') / 60) + manual.reduce((sum, value) => sum + value, 0), noTime: manual.includes(0) };
+  const manual = trainings.filter(item => isDay(item?.date))
+    .map(item => ({ date: item.date, type: item.type === 'walk' ? 'Walk' : '', kind: ['strength', 'cardio', 'interval', 'sport', 'flexibility'].includes(item.type) ? item.type : 'other', text: String(item.description || '') }));
+  const synced = copy ? mergeStravaDuplicates(copy.activities).map(item => ({ ...item, text: item.name })) : [];
+  const last = [...manual, ...synced].filter(item => item.date <= today && isWorkout(item)).map(item => item.date).sort().pop();
+  return last ? Math.round((parseDay(today) - parseDay(last)) / 86400000) : Infinity;
+}
+
+// Krótki tekst, gdy wypada dzień treningu. Pusty = był dziś albo wczoraj, albo nie ma skąd wiedzieć.
+function workoutDue(data) {
+  const days = daysSinceWorkout(data);
+  if (days === null || days < TRAINING_EVERY) return '';
+  return `Dziś pora na trening.${days === Infinity ? '' : ` Ostatni był ${days} dni temu.`}`;
 }
 
 const stravaHour = copy => new Date(copy.fetchedAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 
-// Alert w „Treningach”, gdy dzisiaj jest mniej niż 30 minut ruchu. Pusty tekst = wystarczy albo nie ma skąd wiedzieć.
-// copy: kopia ze Stravy albo null. Automat pobiera ją dwa razy dziennie, więc alert mówi, z kiedy są dane.
+// Przypomnienie w „Treningach”. copy: kopia ze Stravy albo null. Automat pobiera ją dwa razy dziennie, więc tekst mówi, z kiedy są dane.
 function activityAlert({ trainings, copy, today = dayKey(new Date()) }) {
-  const { minutes, noTime } = activityToday({ trainings, copy, today }) || { minutes: DAILY_MINUTES };
-  if (minutes >= DAILY_MINUTES) return '';
+  const due = workoutDue({ trainings, copy, today });
+  if (!due) return '';
   return [
-    `Dziś masz ${minutes} z ${DAILY_MINUTES} minut ruchu. Brakuje ${DAILY_MINUTES - minutes} min, wystarczy na przykład spacer.`,
-    noTime ? 'Dzisiejszy wpis ręczny nie ma podanego czasu. Kliknij przy nim „popraw” i wpisz minuty.' : '',
+    due, 'Plan to trening co drugi dzień, a między treningami odpoczynek albo spacer.',
     !copy ? '' : dayKey(new Date(copy.fetchedAt)) === today
-      ? `Dane ze Stravy są z godz. ${stravaHour(copy)}, późniejszy ruch doliczy się po następnym pobraniu.`
+      ? `Dane ze Stravy są z godz. ${stravaHour(copy)}, późniejszy trening doliczy się po następnym pobraniu.`
       : 'Dzisiejszych danych ze Stravy jeszcze nie ma, pobierają się po południu i przed północą.'
   ].filter(Boolean).join(' ');
 }

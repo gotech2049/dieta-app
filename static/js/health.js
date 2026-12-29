@@ -156,6 +156,11 @@ const FRACTURES = {
 };
 const isHealing = ([place, date], now) => !date || reminderAge(date, now) < FRACTURES[place].weeks * 7;
 
+// Przy urazie i gojącym się złamaniu aplikacja nie zachęca do treningu.
+function isRecovering(now = new Date(), health = readHealth()) {
+  return isWatched(health, 'injury') || (isWatched(health, 'fracture') && Object.entries(health.fractures || {}).some(item => isHealing(item, now)));
+}
+
 // Opis na kartę: ile minęło i czy to jeszcze zwykły czas gojenia.
 function fractureText([place, date], now = new Date()) {
   const usual = `Zwykle goi się ${FRACTURES[place].time}, czasem dłużej.`;
@@ -171,6 +176,7 @@ const FAST_WEEKLY = 0.01; // zmiana wagi na tydzień
 const SUDDEN_KG = 2; // przyrost w kilka dni, od którego radzi się zgłosić do lekarza (Heart Failure Matters)
 const MAX_PROTEIN = 1.3; // g na kg wagi dziennie (KDIGO 2024)
 const LONG_TRAINING = 60; // minuty; ten próg i następny to założenia aplikacji
+const LONG_WALK = 30; // minuty; od tylu spacer też może obniżyć cukier
 const TRAINING_STREAK = 4; // dni z rzędu
 const MORNING_HOUR = 10; // trening przed tą godziną wypada jeszcze w czasie możliwej porannej senności
 const SLOW_CHANGE = 0.02; // zmiana wagi wbrew celowi w ciągu 2–6 tygodni
@@ -405,7 +411,7 @@ function trainingWarnings(now = new Date(), health = readHealth()) {
   }
   if (isWatched(health, 'diabetes')) {
     const weeks = plannerWeeks();
-    const hungry = recent.find(day => day.items.some(item => isExercise(item) || item.minutes >= DAILY_MINUTES) && healthFood(weeks, day.date).skipped);
+    const hungry = recent.find(day => day.items.some(item => isExercise(item) || item.minutes >= LONG_WALK) && healthFood(weeks, day.date).skipped);
     if (hungry) list.push(warning(`${hungry.word} był ruch, a posiłek jest oznaczony ✕. Uważaj na drżenie, poty i osłabienie, także kilka godzin po wysiłku. Postępuj wtedy tak, jak zalecił lekarz.`));
   }
   const run = find(item => item.run);

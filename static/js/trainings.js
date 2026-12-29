@@ -25,7 +25,7 @@ let app = {
 
   renderActivityAlert() {
     const alert = document.getElementById('activity-alert');
-    alert.textContent = activityAlert({ trainings: this.trainings, copy: strava.read() });
+    alert.textContent = isRecovering() ? '' : activityAlert({ trainings: this.trainings, copy: strava.read() }); // health.js
     alert.hidden = !alert.textContent;
     renderReminders(); // send-reminder.js
   },
@@ -64,7 +64,7 @@ let app = {
 
     list.innerHTML = sorted.map(t => this.renderEntry(t.id, 'Training', `
       <div class="measurement-date">${dayNameHtml(t.date)}</div>
-      <div class="measurement-value">${typeIcons[t.type] || '•'} ${this.escapeHtml(t.description)}${t.minutes ? ` · ${t.minutes} min` : ''}</div>
+      <div class="measurement-value">${typeIcons[t.type] || '•'} ${this.escapeHtml(t.description)}${t.minutes ? ` · ${t.minutes} min` : ''}${t.calories > 0 ? ` · ${Number(t.calories)} kcal` : ''}</div>
       ${INTENSITY_LABELS[t.intensity] ? `<div class="measurement-meta">intensywność ${INTENSITY_LABELS[t.intensity]}</div>` : ''}
     `)).join('');
   },
@@ -83,6 +83,7 @@ let app = {
       date: document.getElementById('training-date').value,
       type: document.getElementById('training-type').value,
       minutes: Number(document.getElementById('training-minutes').value),
+      calories: Number(document.getElementById('training-calories').value) || undefined, // puste pole nie trafia do zapisu
       description: document.getElementById('training-description').value.trim(),
       intensity: document.getElementById('training-intensity').value
     };

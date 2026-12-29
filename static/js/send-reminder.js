@@ -4,7 +4,7 @@
 
 const SEND_EVERY_DAYS = 14; // jak w formularzu dietetyka
 const MEASURE_EVERY_DAYS = 7;
-const ACTIVITY_FROM_HOUR = 14; // rano „0 z 30 minut” nic nie wnosi
+const ACTIVITY_FROM_HOUR = 14; // porannego treningu ze Stravy wcześniej jeszcze nie widać
 
 const isReminderDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value);
 const reminderDate = date => new Date(`${date}T00:00:00`).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -91,16 +91,16 @@ function planReminder(now = new Date()) {
   return isWeekend ? `Zaplanuj następny tydzień (${weekDates(start)}).` : `Plan na ten tydzień (${weekDates(start)}) jest pusty.`;
 }
 
-// Krótki tekst o dzisiejszym ruchu na stronę główną, od popołudnia. W „Treningach” jest pełny: activityAlert.
+// Krótki tekst o dniu treningu na stronę główną, od popołudnia. W „Treningach” jest pełny: activityAlert.
 function activityReminder(now = new Date()) {
-  if (now.getHours() < ACTIVITY_FROM_HOUR) return '';
+  if (now.getHours() < ACTIVITY_FROM_HOUR || isRecovering(now)) return ''; // health.js
   const stored = reminderData('measurements_training_v1');
   const copy = readStrava();
   const today = dayKey(now);
-  const activity = activityToday({ trainings: Array.isArray(stored) ? stored : [], copy, today });
-  if (!activity || activity.minutes >= DAILY_MINUTES) return '';
+  const due = workoutDue({ trainings: Array.isArray(stored) ? stored : [], copy, today });
+  if (!due) return '';
   const source = !copy ? '' : dayKey(new Date(copy.fetchedAt)) === today ? ` Strava z godz. ${stravaHour(copy)}.` : ' Dzisiejszych danych ze Stravy jeszcze nie ma.';
-  return `Dziś masz ${activity.minutes} z ${DAILY_MINUTES} minut ruchu.${source}`;
+  return `${due}${source}`;
 }
 
 // Kafelki strony głównej i paski na górze modułów. Każda strona ma tylko swoje. Ostrzeżenia dopisuje health.js.
