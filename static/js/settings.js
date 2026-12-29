@@ -48,6 +48,7 @@ let app = {
     show('birth', profile?.birthDate);
     show('height', profile?.height);
     show('goal', profile?.goal);
+    show('calories', profile?.calories);
     show('start', profile?.startDate);
     document.getElementById('profile-start').max = dayKey(new Date());
     const { first, last } = readReportName();
@@ -137,7 +138,7 @@ let app = {
   saveProfile(event) {
     event.preventDefault();
     const field = name => document.getElementById(`profile-${name}`).value;
-    saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), goal: field('goal'), startDate: field('start') }));
+    saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), goal: field('goal'), calories: field('calories'), startDate: field('start') }));
     saveReportName({ first: field('first').trim(), last: field('last').trim() });
     saveDietitianEmail(field('email'));
     this.profileEdited = false;

@@ -65,6 +65,11 @@
               <p id="tone-hint" class="field-hint">Kolory zmian: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>.</p>
             </div>
             <div class="input-group">
+              <label for="profile-calories">Kalorie od dietetyka (dziennie)</label>
+              <input id="profile-calories" type="number" step="1" min="800" max="6000" inputmode="numeric" aria-describedby="calories-hint" />
+              <p id="calories-hint" class="field-hint">Z planu żywieniowego. Z tego liczy się zalecany deficyt w Pomiarach.</p>
+            </div>
+            <div class="input-group">
               <label for="profile-start">Start pomiarów (tydzień 0)</label>
               <input id="profile-start" type="date" aria-describedby="start-hint" />
               <p id="start-hint" class="field-hint">Puste: liczy się od najstarszego pomiaru.</p>

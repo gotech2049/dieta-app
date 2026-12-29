@@ -1811,6 +1811,28 @@ input[type="date"] {
   border-top: 3px dashed #ffb454;
 }
 
+.calorie-legend .is-plan::before {
+  border-top: 2px dashed #ff6edb;
+}
+
+.calorie-legend .is-advised::before {
+  width: 13px;
+  height: 11px;
+  border: 0;
+  border-radius: 3px;
+  background: rgba(255, 110, 219, 0.32);
+}
+
+.calorie-advised {
+  fill: rgba(255, 110, 219, 0.2);
+}
+
+.calorie-plan {
+  stroke: #ff6edb;
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+
 .calorie-legend .is-partial::before {
   width: 9px;
   height: 9px;

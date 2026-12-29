@@ -6,7 +6,7 @@ const CIRCUMFERENCE_KEY = 'measurements_circumference_v1';
 const TRAINING_KEY = 'measurements_training_v1';
 const NOTES_KEY = 'measurements_notes_v1';
 const TRAINING_WEEKS_KEY = 'measurements_training_weeks_v1'; // sumy tygodnia dla dietetyka: { id, date: poniedziałek, strength: { count, minutes, kind }, … }
-const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, goal, startDate, sentDate }
+const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, goal, calories: dziennie według dietetyka, startDate, sentDate }
 
 // Pomiary z dawnego planera. Tylko do odczytu, oryginał zostaje bez zmian.
 const LEGACY_WEIGHT_KEY = 'planner-weight-entries';
@@ -156,10 +156,12 @@ const MEASUREMENT_ID = /^[a-z]_\w+$/;
 function cleanProfile(profile) {
   const { birthDate, goal, startDate, sentDate } = profile || {};
   const height = Number(profile?.height);
+  const calories = Math.round(Number(profile?.calories));
   const clean = {
     ...(isDay(birthDate) && birthDate >= '1900-01-01' && birthDate <= dayKey(new Date()) ? { birthDate } : {}),
     ...(height >= 50 && height <= 250 ? { height } : {}),
     ...(Object.hasOwn(GOALS, goal) ? { goal } : {}),
+    ...(calories >= 800 && calories <= 6000 ? { calories } : {}),
     ...(isDay(startDate) && startDate <= dayKey(new Date()) ? { startDate } : {}),
     ...(isDay(sentDate) && sentDate <= dayKey(new Date()) ? { sentDate } : {})
   };

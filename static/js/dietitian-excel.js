@@ -111,10 +111,13 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
 
   // Daty i obwody
   const weekStart = k => dietAddDays(baseStart, 7 * k);
-  // Zaznaczony „Brak pomiarów”: w tabeli widać to wprost, zamiast pustych pól. Wzory pomijają tekst.
+  // Czego nie zmierzono, przy tym jest „brak”. Puste zostają tylko tygodnie, które jeszcze trwają albo dopiero będą. Wzory pomijają tekst.
+  const noValue = (k, list) => dietAddDays(weekStart(k), 6) < today || list.some(item => dietInWeek(item.date, weekStart(k))) ? 'brak' : '';
+  const noInitial = list => list.length ? 'brak' : noValue(0, list);
+  // Zaznaczony „Brak pomiarów” to świadoma przerwa, więc jest napisany w całości.
   const isAway = k => isUnmeasuredWeek(weekStart(k), events, [...circ, ...wts]);
   set('A5', { v: 'DATA POMIARU', s: DIET_STYLE.yellow });
-  set('B5', { v: circ[0] ? dietSerial(circ[0].date) : '', s: DIET_STYLE.date });
+  set('B5', { v: circ[0] ? dietSerial(circ[0].date) : noInitial(circ), s: DIET_STYLE.date });
   const numbers = {}; // numbers[col][row] = wartość liczbowa, do wyliczenia wzorów
   const setNumber = (col, row, value) => {
     (numbers[col] ||= {})[row] = value;
@@ -126,18 +129,18 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
     const row = 6 + i;
     set(`A${row}`, { v: CIRCUMFERENCE_LABELS[field], s: DIET_STYLE.text });
     const initial = circ.find(c => c[field] && dietInWeek(c.date, weekOf(circ[0].date).start));
-    set(`B${row}`, { v: initial ? initial[field] : '', s: DIET_STYLE.blue });
+    set(`B${row}`, { v: initial ? initial[field] : noInitial(circ), s: DIET_STYLE.blue });
     if (initial) setNumber(2, row, initial[field]);
     for (let k = 1; k <= weekCount; k++) {
       const start = weekStart(k);
       const entry = circ.filter(c => c[field] && dietInWeek(c.date, start)).at(-1);
       if (entry) setNumber(2 + k, row, entry[field]);
-      else set(`${L(2 + k)}${row}`, { ...(isAway(k) ? { v: '–' } : {}), s: DIET_STYLE.blue });
+      else set(`${L(2 + k)}${row}`, { v: isAway(k) ? 'brak' : noValue(k, circ), s: DIET_STYLE.blue });
     }
   });
   for (let k = 1; k <= weekCount; k++) {
     const entry = lastInWeek(circ, weekStart(k));
-    set(`${L(2 + k)}5`, { v: entry ? dietSerial(entry.date) : isAway(k) ? NOTE_TAGS.nomeasure : '', s: DIET_STYLE.date });
+    set(`${L(2 + k)}5`, { v: entry ? dietSerial(entry.date) : isAway(k) ? NOTE_TAGS.nomeasure : noValue(k, circ), s: DIET_STYLE.date });
   }
 
   // Wyliczenia jak w oryginalnym arkuszu (tydzień minus poprzedni, tydzień minus początek), ale liczą się tylko obwody
@@ -165,14 +168,14 @@ function buildDietitianSheet({ circumferences = [], weights = [], trainings = []
   // Waga
   set('A16', { v: 'POMIAR WAGI [KG]', s: DIET_STYLE.text });
   set('A17', { s: DIET_STYLE.text });
-  set('B16', { v: wts[0] ? wts[0].value : '', s: DIET_STYLE.blue });
+  set('B16', { v: wts[0] ? wts[0].value : noInitial(wts), s: DIET_STYLE.blue });
   set('B17', { s: DIET_STYLE.blue });
   if (wts[0]) numbers[2] = { ...numbers[2], 16: wts[0].value };
   for (let k = 1; k <= weekCount; k++) {
     const col = 2 + k;
     const entry = lastInWeek(wts, weekStart(k));
     if (entry) numbers[col] = { ...numbers[col], 16: entry.value };
-    set(`${L(col)}16`, { v: entry ? entry.value : isAway(k) ? NOTE_TAGS.nomeasure : '', s: DIET_STYLE.blue });
+    set(`${L(col)}16`, { v: entry ? entry.value : isAway(k) ? NOTE_TAGS.nomeasure : noValue(k, wts), s: DIET_STYLE.blue });
     set(`${L(col)}17`, { s: DIET_STYLE.blue });
   }
   set('A18', { v: 'TYGODNIOWY UBYTEK WAGI [KG]', s: DIET_STYLE.yellow });

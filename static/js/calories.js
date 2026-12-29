@@ -10,6 +10,8 @@ const CALORIE_OLD_WEIGHT = 21; // dni
 const CALORIE_EVEN = 50;
 const BURNED_HINT = 'Zwykły dzień (z wieku, wzrostu i wagi) plus treningi ze Stravy.';
 
+const ADVISED_HINT = 'Kalorie od dietetyka minus szacunkowe zużycie. W dni z treningiem deficyt jest większy.';
+
 const addDays = (day, count) => {
   const date = parseDay(day);
   date.setDate(date.getDate() + count);
@@ -19,6 +21,7 @@ const formatKcal = value => `${Math.round(value)} kcal`;
 const formatBalance = value => `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(Math.round(value))} kcal`;
 // Mała różnica mieści się w błędzie szacunku.
 const describeBalance = value => Math.abs(value) < CALORIE_EVEN ? 'równowaga' : value < 0 ? 'deficyt' : 'nadwyżka';
+const describeAdvised = value => Math.abs(value) < CALORIE_EVEN ? 'zalecany bilans' : value < 0 ? 'zalecany deficyt' : 'zalecana nadwyżka';
 const average = (list, field) => list.reduce((sum, item) => sum + item[field], 0) / list.length;
 
 // Kolejne dni od dzisiaj wstecz. weeks: szkic i historia planera, trainings: scalone treningi ze Stravy.
@@ -51,6 +54,7 @@ function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Da
       date, planCalories, planned: entries, ticked: ticked.length + extras.eaten, skipped, extras, entries, unknown, eaten, resting, base, training, burned,
       trainingUnknown: done.filter(item => !item.calories).length,
       balance: burned === null ? null : eaten - burned,
+      advised: burned === null || !profile.calories ? null : profile.calories - burned, // bilans, gdy zjesz tyle, ile zaleca dietetyk
       full: back > 0 && entries >= CALORIE_MIN_MEALS && ticked.length + extras.eaten + skipped === entries && eaten > 0 && !unknown
     };
   });
@@ -115,7 +119,7 @@ function calorieAdvice({ days, profile, weight, today = dayKey(new Date()) }) {
 
 // Punkty wykresu od najstarszego: każdy dzień, w którym coś już odhaczono, także dzisiejszy.
 const caloriePoints = days => days.filter(day => day.eaten > 0).reverse()
-  .map(({ date, eaten, burned, balance, full }) => ({ date, eaten, burned, balance, full, label: app.formatDate(date) }));
+  .map(({ date, eaten, burned, balance, advised, full }) => ({ date, eaten, burned, balance, advised, full, label: app.formatDate(date) }));
 
 // Dlaczego dzień nie jest pełny albo pusty tekst.
 const calorieReason = day => !day.entries ? 'brak posiłków w planie'
@@ -163,25 +167,28 @@ Object.assign(app, {
     const enough = full.length >= CALORIE_MIN_DAYS;
     const hasBurned = days[0].burned !== null;
     // hint: krótkie wyjaśnienie po najechaniu, dotknięciu albo przejściu klawiszem Tab.
-    const tile = (label, value, text, hint) => `
-      <div class="metric-tile ${hint ? 'has-hint' : ''}" ${hint ? 'tabindex="0" role="group" aria-describedby="burned-hint"' : ''}>
+    const tile = (label, value, text, hint, id) => `
+      <div class="metric-tile ${hint ? 'has-hint' : ''}" ${hint ? `tabindex="0" role="group" aria-describedby="${id}"` : ''}>
         <span class="metric-label">${label}</span>
         <span class="metric-value">${value}</span>
         <span class="metric-sub">${text}</span>
-        ${hint ? `<span id="burned-hint" class="metric-hint" role="tooltip">${hint}</span>` : ''}
+        ${hint ? `<span id="${id}" class="metric-hint" role="tooltip">${hint}</span>` : ''}
       </div>`;
     const running = !full.length && !this.calorieWeek && recent[0].eaten > 0; // na początku tygodnia: na razie sam dzisiejszy dzień
     const counted = running ? [recent[0]] : full;
     const when = running ? 'dziś, na razie' : 'średnio dziennie';
     const known = counted.length > 0 && hasBurned;
     const balance = known ? average(counted, 'balance') : null;
+    const profile = readProfile();
+    const advised = known && profile?.calories ? average(counted, 'advised') : null;
+    const advisedLabel = advised === null ? 'zalecany deficyt' : describeAdvised(advised);
     document.getElementById('calorie-metrics').innerHTML = tile('Kalorie z posiłków', counted.length ? formatKcal(average(counted, 'eaten')) : '--', when)
-      + tile('Szacunkowe zużycie', known ? formatKcal(average(counted, 'burned')) : '--', known ? `na co dzień ${formatKcal(average(counted, 'base'))} + treningi ${formatKcal(average(counted, 'training'))}` : when, BURNED_HINT)
+      + tile('Szacunkowe zużycie', known ? formatKcal(average(counted, 'burned')) : '--', known ? `na co dzień ${formatKcal(average(counted, 'base'))} + treningi ${formatKcal(average(counted, 'training'))}` : when, BURNED_HINT, 'burned-hint')
       + tile('Bilans', balance === null ? '--' : enough ? this.balanceText(full, formatBalance(balance)) : formatBalance(balance), balance === null || running ? when : `${describeBalance(balance)}, ${when}`)
+      + tile(capital(advisedLabel), advised === null ? '--' : formatBalance(advised), profile?.calories ? `przy ${formatKcal(profile.calories)} od dietetyka` : '<a href="app-settings.html#profile">wpisz kalorie od dietetyka</a>', ...(advised === null ? [] : [ADVISED_HINT, 'advised-hint']))
       + tile('Pełne dni', `${full.length} z ${CALORIE_DAYS}`, 'z nich liczone są średnie');
     this.renderCalorieNav(lastWeek);
 
-    const profile = readProfile();
     const missing = [!profile?.birthDate && 'data urodzenia', !profile?.height && 'wzrost', !this.weights.length && 'pomiar wagi'].filter(Boolean);
     document.getElementById('calorie-profile').hidden = hasBurned;
     document.getElementById('calorie-profile-text').textContent = `Do oszacowania zużycia brakuje: ${missing.join(', ')}.`;
@@ -196,12 +203,17 @@ Object.assign(app, {
     const weightAge = this.weights.length ? daysBetween(byDate(this.weights).pop().date, dayKey(new Date())) : 0;
     const unknown = recent.reduce((sum, day) => sum + day.trainingUnknown, 0);
     document.getElementById('calorie-note').textContent = [
+      // Tak samo ostrożnie jak porada: ponad ćwierć zużycia albo mniej niż w spoczynku to nie jest deficyt do trzymania bez rozmowy.
+      advised !== null && (advised / average(counted, 'burned') < -0.25 || profile.calories < average(counted, 'resting')) ? 'Zalecany deficyt wychodzi duży. Zapytaj dietetyka, czy nie jeść więcej, zwłaszcza w dni z treningiem.' : '',
       weightAge > CALORIE_OLD_WEIGHT ? `Ostatnia waga jest sprzed ${weightAge} dni. Nowy pomiar poprawi dokładność.` : '',
       hasStrava ? '' : 'Bez treningów: nie ma danych ze Stravy.',
       unknown ? `Treningi z tego tygodnia bez podanych kalorii: ${unknown}.` : ''
     ].filter(Boolean).join(' ');
 
-    this.drawCalorieChart(caloriePoints(recent), hasBurned, weekOf(recent[0].date).start);
+    document.getElementById('calorie-legend-plan').hidden = !profile?.calories;
+    document.getElementById('calorie-legend-advised').hidden = advised === null;
+    document.getElementById('calorie-legend-advised').textContent = advisedLabel;
+    this.drawCalorieChart(caloriePoints(recent), hasBurned, weekOf(recent[0].date).start, profile?.calories);
     document.getElementById('calorie-list').innerHTML = recent.map(day => this.renderCalorieDay(day)).join('');
   },
 
@@ -240,12 +252,13 @@ Object.assign(app, {
       <div class="measurement-item ${day.full || isToday ? '' : 'is-partial'}" data-date="${day.date}"><div class="measurement-info">
         <div class="measurement-date">${dayNameHtml(day.date)}</div>
         <div class="measurement-value">${value}</div>
-        <div class="measurement-meta">${[day.entries ? `posiłki ${formatKcal(day.eaten)} (${[day.planCalories ? `w planie ${formatKcal(day.planCalories)}` : 'bez planu', day.extras.calories && `spoza planu ${formatKcal(day.extras.calories)}`].filter(Boolean).join(', ')})` : '', day.skipped ? `✕: ${day.skipped}` : '', burned, reason].filter(Boolean).join(' · ')}</div>
+        <div class="measurement-meta">${[day.entries ? `posiłki ${formatKcal(day.eaten)} (${[day.planCalories ? `w planie ${formatKcal(day.planCalories)}` : 'bez planu', day.extras.calories && `spoza planu ${formatKcal(day.extras.calories)}`].filter(Boolean).join(', ')})` : '', day.skipped ? `✕: ${day.skipped}` : '', burned, day.advised === null ? '' : `${describeAdvised(day.advised)} ${formatBalance(day.advised)}`, reason].filter(Boolean).join(' · ')}</div>
       </div></div>`;
   },
 
   // Oś to zawsze cały tydzień od poniedziałku, a dni przybywają. Pusta kropka = dzień niepełny albo jeszcze trwa.
-  drawCalorieChart(points, hasBurned, monday) {
+  // Blok między zużyciem a zaleceniem dietetyka to zalecany deficyt (albo nadwyżka) danego dnia.
+  drawCalorieChart(points, hasBurned, monday, plan) {
     const chart = document.getElementById('calorie-chart');
     this.hideCaloriePoint();
     this.caloriePoints = [];
@@ -260,7 +273,7 @@ Object.assign(app, {
       return;
     }
     const [left, right, top, bottom] = [44, 16, 14, 24];
-    const values = points.flatMap(point => hasBurned ? [point.eaten, point.burned] : [point.eaten]);
+    const values = [...points.flatMap(point => hasBurned ? [point.eaten, point.burned] : [point.eaten]), ...(plan ? [plan] : [])];
     const low = Math.min(...values);
     const high = Math.max(...values);
     const step = [100, 200, 500, 1000, 2000].find(s => Math.ceil(high / s) - Math.floor(low / s) <= 5) || 5000;
@@ -283,9 +296,13 @@ Object.assign(app, {
     const line = (field, color, dash) => `
       <path d="${this.caloriePoints.map((point, i, all) => `${i && daysBetween(all[i - 1].date, point.date) === 1 ? 'L' : 'M'}${point.x} ${y(point[field])}`).join('')}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" ${dash} />
       ${this.caloriePoints.map(point => `<circle cx="${point.x}" cy="${y(point[field])}" r="4" ${point.full ? `fill="${color}" stroke="#070c16"` : `fill="#070c16" stroke="${color}"`} stroke-width="2" />`).join('')}`;
+    const block = Math.min(26, (width - left - right) / CALORIE_DAYS * 0.5);
+    const advised = plan ? `
+      ${this.caloriePoints.filter(point => point.advised !== null).map(point => `<rect class="calorie-advised" x="${point.x - block / 2}" width="${block}" y="${y(Math.max(point.burned, plan))}" height="${Math.abs(y(point.burned) - y(plan))}" rx="3" />`).join('')}
+      <line class="calorie-plan" x1="${left}" x2="${width - right}" y1="${y(plan)}" y2="${y(plan)}" />` : '';
     chart.innerHTML = `
       <svg width="${width}" height="${height}" role="img" aria-label="Wykres kalorii z posiłków i zużycia. Te same dni są na liście poniżej.">
-        ${grid}${labels}
+        ${grid}${labels}${advised}
         ${hasBurned ? line('burned', '#ffb454', 'stroke-dasharray="6 4"') : ''}
         ${line('eaten', '#52e5d1', '')}
         <line id="calorie-marker" y1="${top}" y2="${height - bottom}" stroke="rgba(244,251,255,0.5)" visibility="hidden" />
@@ -303,7 +320,7 @@ Object.assign(app, {
     marker.setAttribute('visibility', 'visible');
     this.markCalorieDay(point.date);
     const tooltip = document.getElementById('calorie-tooltip');
-    tooltip.textContent = [`${point.label}${point.full ? '' : point.date === dayKey(new Date()) ? ', dzień trwa' : ', niepełny dzień'}`, `posiłki ${formatKcal(point.eaten)}`, ...(point.burned === null ? [] : [`zużycie ${formatKcal(point.burned)}`, `bilans ${formatBalance(point.balance)}`])].join('\n');
+    tooltip.textContent = [`${point.label}${point.full ? '' : point.date === dayKey(new Date()) ? ', dzień trwa' : ', niepełny dzień'}`, `posiłki ${formatKcal(point.eaten)}`, ...(point.burned === null ? [] : [`zużycie ${formatKcal(point.burned)}`, `bilans ${formatBalance(point.balance)}`]), ...(point.advised === null ? [] : [`${describeAdvised(point.advised)} ${formatBalance(point.advised)}`])].join('\n');
     tooltip.hidden = false;
     const half = tooltip.offsetWidth / 2;
     tooltip.style.left = `${chart.offsetLeft + Math.min(Math.max(point.x, half), chart.clientWidth - half)}px`;
