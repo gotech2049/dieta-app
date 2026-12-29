@@ -125,6 +125,12 @@ let app = {
   saveProfile(event) {
     event.preventDefault();
     const field = name => document.getElementById(`profile-${name}`).value;
+    // Od startu pomiarów liczą się tygodnie w raporcie, także w tym już przekazanym.
+    const before = readProfile()?.startDate || '';
+    if (field('start') !== before && !confirmSentChange(before, field('start'))) {
+      document.getElementById('profile-start').value = before;
+      return;
+    }
     saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), goal: field('goal'), calories: field('calories'), startDate: field('start'), dietitianEmail: field('email') }));
     saveReportName({ first: field('first').trim(), last: field('last').trim() });
     this.profileEdited = false;

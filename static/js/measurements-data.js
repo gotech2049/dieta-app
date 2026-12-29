@@ -173,6 +173,20 @@ function readProfile() {
   return cleanProfile(JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null'));
 }
 
+// Tygodnie, które skończyły się przed przekazaniem raportu, dietetyk już ma. Raport ich drugi raz nie sprawdza, a zmiana wymaga potwierdzenia.
+// Tydzień, w którym poszedł raport, jeszcze trwał, więc liczy się jako nowy. Pusty tekst = nic nie było przekazane.
+const firstUnsentDay = () => { const sent = readProfile()?.sentDate; return sent ? weekOf(sent).start : ''; };
+// Dni sprzed tygodnia 0 nie ma w raporcie wcale.
+function isSentWeek(date) {
+  const start = readProfile()?.startDate;
+  return isDay(date) && date < firstUnsentDay() && (!start || date >= weekOf(start).start);
+}
+const sentText = () => `Raport z tymi danymi jest już przekazany (${parseDay(readProfile().sentDate).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' })}). Dietetyk zobaczy zmianę dopiero w następnym raporcie.`;
+// Pytanie przed zmianą. dates: dzień wpisu, a przy poprawianiu także jego dawny dzień.
+const confirmSentChange = (...dates) => !dates.some(isSentWeek) || confirm(`${sentText()}\n\nZmienić mimo to?`);
+// Przy usuwaniu to samo ostrzeżenie w jednym oknie z pytaniem.
+const confirmDelete = (question, date) => confirm(isSentWeek(date) ? `${sentText()}\n\n${question}` : question);
+
 function saveProfile(profile) {
   if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
   else localStorage.removeItem(PROFILE_KEY);

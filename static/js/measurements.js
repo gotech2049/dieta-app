@@ -480,6 +480,7 @@ let app = {
     if (this.startLocked(date)) return;
     const { startDate, ...profile } = readProfile() || {};
     const chosen = startDate !== date;
+    if (!confirmSentChange(startDate || date, date)) return this.render(); // od startu liczą się tygodnie w raporcie
     saveProfile(cleanProfile(chosen ? { ...profile, startDate: date } : profile));
     this.refresh();
     this.showMessage(chosen
@@ -712,6 +713,7 @@ let app = {
       document.getElementById(`${kind}-dialog-feedback`).textContent = problem;
       return;
     }
+    if (!confirmSentChange(week)) return;
     let note = this.skipNote(date);
     if (!note) this.notes.push(note = { id: this.newId('n'), date: week, text: '', tags: [], other: '' });
     const reasons = this.skipReasons(kind).filter(input => input.checked).map(input => input.value);
@@ -748,6 +750,7 @@ let app = {
       note: document.getElementById('weight-note').value
     };
 
+    if (!confirmSentChange(weight.date, this.weights.find(w => w.id === this.editedId)?.date)) return;
     if (!this.confirmPlausible(weight.date, [{ label: 'Waga', value: weight.value, unit: 'kg', entries: this.weights }])) return;
     if (!this.confirmSameWeek(this.weights, weight.date, w => `, ${formatKg(w.value)} kg`)) return;
     this.storeEntry(this.weights, weight);
@@ -759,7 +762,7 @@ let app = {
   },
 
   deleteWeight(id) {
-    if (confirm('Usunąć pomiar?')) {
+    if (confirmDelete('Usunąć pomiar?', this.weights.find(w => w.id === id)?.date)) {
       this.weights = this.weights.filter(w => w.id !== id);
       this.saveData();
       this.refresh();
@@ -843,6 +846,7 @@ let app = {
       this.showMessage('Nie zapisano: wszystkie pola były puste', 'error');
       return;
     }
+    if (!confirmSentChange(circ.date, edited?.date)) return;
     if (!this.confirmPlausible(circ.date, Object.entries(CIRCUMFERENCE_LABELS).filter(([field]) => circ[field]).map(([field, label]) => ({ label, value: circ[field], unit: 'cm', entries: this.seriesEntries(field) })))) return;
     if (!this.confirmSameWeek(this.circumferences, circ.date, () => '')) return;
     this.storeEntry(this.circumferences, circ);
@@ -853,7 +857,7 @@ let app = {
   },
 
   deleteCircumference(id) {
-    if (confirm('Usunąć pomiar?')) {
+    if (confirmDelete('Usunąć pomiar?', this.circumferences.find(c => c.id === id)?.date)) {
       this.circumferences = this.circumferences.filter(c => c.id !== id);
       this.saveData();
       this.render();
@@ -908,6 +912,7 @@ let app = {
     }
 
     const edited = this.notes.find(n => n.id === this.editedNoteId);
+    if (!confirmSentChange(week, edited?.date)) return;
     const sameWeek = Boolean(edited) && weekOf(edited.date).start === week;
     const date = sameWeek ? edited.date : week;
     const existing = this.notes.find(n => n !== edited && isInWeek(n, week));
@@ -927,7 +932,7 @@ let app = {
   },
 
   deleteNote(id) {
-    if (confirm('Usunąć ten wpis?')) {
+    if (confirmDelete('Usunąć ten wpis?', this.notes.find(n => n.id === id)?.date)) {
       this.notes = this.notes.filter(n => n.id !== id);
       if (this.editedNoteId === id) this.resetNoteForm();
       this.saveData();

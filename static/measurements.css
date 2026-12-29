@@ -39,6 +39,11 @@ html, body {
   font-family: -apple-system, "Segoe UI", Arial, sans-serif;
 }
 
+/* Kolor widoczny na iPhonie przy przeciągnięciu za brzeg strony; bez niego jest biały */
+html {
+  background-color: var(--bg);
+}
+
 body {
   padding: 28px 20px 52px;
   background-image:
@@ -232,23 +237,21 @@ h1 {
   }
 }
 
-/* Dla dietetyka: główny przycisk w nagłówku, zawsze pod ręką */
-header .send-report {
-  position: relative;
-  z-index: 1;
-  flex: none;
+#strava-hint-info {
+  margin: 12px 0 0;
+}
+
+/* Dla dietetyka: główny przycisk pod formularzem */
+#dietitian-form .send-report {
+  display: block;
   width: auto;
+  margin: 18px 0 0 auto;
 }
 
 @media (max-width: 600px) {
-  header:has(.send-report) {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  header .send-report {
+  #dietitian-form .send-report {
     width: 100%;
-    min-height: 42px;
+    min-height: 46px;
   }
 }
 
@@ -877,10 +880,6 @@ textarea {
   font-size: 0.9rem;
 }
 
-.report-week .week-name {
-  grid-column: 1 / -1;
-}
-
 .report-week .report-type::first-letter,
 .report-week span:not(.report-type)::first-letter {
   text-transform: uppercase;
@@ -1142,7 +1141,7 @@ textarea {
   box-shadow: none;
 }
 
-header .send-report,
+#dietitian-form .send-report,
 .report-preview .dialog-actions button {
   padding: 10px 14px;
   font-size: 0.82rem;

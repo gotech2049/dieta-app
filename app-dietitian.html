@@ -30,7 +30,6 @@
           <h1><img class="title-icon" src="static/icon-dietitian.svg" alt="" width="34" height="34" />Dla dietetyka</h1>
           <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="app-settings.html#synchronizacja">Połącz</a></span>
         </div>
-        <button type="submit" form="dietitian-form" class="primary send-report">Sprawdź i przekaż</button>
       </header>
 
       <p id="send-reminder" class="module-reminder" role="status" hidden></p>
@@ -41,25 +40,17 @@
 
       <form id="dietitian-form" data-submit="app.showPreview(event)">
         <div class="section">
-          <h2>Treningi</h2>
-          <p class="field-hint">Obowiązkowe: co to było, ile razy i ile minut razem.</p>
-          <details class="more-info">
-            <summary>Jak wypełnić?</summary>
-            <ul>
-              <li>Treningi dodane ręcznie w <a href="app-trainings.html">Treningach</a> są już wpisane.</li>
-              <li>Spacery i rozciąganie to typ „Inne”.</li>
-              <li>Tydzień bez ruchu oznacz „Bez treningów”.</li>
-              <li>Waga, obwody i samopoczucie wezmą się same z <a href="app-measurements.html">Pomiarów</a>, a imię, nazwisko, cel i start pomiarów z <a href="app-settings.html#profile">Moich danych</a>.</li>
-              <li id="strava-hint-info" hidden>Podpowiedzi ze Stravy widzisz tylko Ty. Do raportu trafia to, co wpiszesz.</li>
-            </ul>
-          </details>
+          <h2>Treningi <span id="report-week-name" class="week-name" aria-live="polite"></span></h2>
           <div class="period-nav">
             <button type="button" id="report-weeks-prev" class="arrow-btn is-prev" data-click="app.moveReportWeeks('prev')" aria-label="Poprzedni tydzień">Poprzedni</button>
-            <button type="button" id="report-weeks-today" class="arrow-btn is-today" data-click="app.moveReportWeeks('today')" aria-label="Dziś: najnowszy tydzień">Dziś</button>
+            <button type="button" id="report-weeks-today" class="arrow-btn is-today" data-click="app.moveReportWeeks('today')" aria-label="Bieżący tydzień">Bieżący</button>
             <button type="button" id="report-weeks-next" class="arrow-btn is-next" data-click="app.moveReportWeeks('next')" aria-label="Następny tydzień">Następny</button>
           </div>
+          <p id="report-week-sent" class="week-status is-done" hidden>✓ Ten tydzień jest już przekazany dietetykowi.</p>
           <div id="dietitian-weeks"></div>
+          <p id="strava-hint-info" class="field-hint" hidden>Szary tekst to podpowiedź ze Stravy. Do raportu trafi tylko to, co wpiszesz.</p>
         </div>
+        <button type="submit" class="primary send-report">Sprawdź i przekaż</button>
       </form>
     </div>
 
@@ -67,6 +58,7 @@
       <div class="dialog">
         <h3 id="report-preview-title" tabindex="-1">Sprawdź przed przekazaniem</h3>
         <p id="report-check-summary" class="week-status"></p>
+        <p id="report-check-sent" class="field-hint" hidden></p>
         <ul id="report-check" class="report-check"></ul>
         <p>Tabela dla dietetyka, można ją przesuwać na boki:</p>
         <div id="report-table" class="report-table" tabindex="0" role="region" aria-label="Podgląd tabeli dla dietetyka"></div>

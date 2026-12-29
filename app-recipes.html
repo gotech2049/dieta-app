@@ -32,6 +32,11 @@ html, body {
   font-family: -apple-system, "Segoe UI", Arial, sans-serif;
 }
 
+/* Kolor widoczny na iPhonie przy przeciągnięciu za brzeg strony; bez niego jest biały */
+html {
+  background-color: var(--bg);
+}
+
 body {
   padding: 28px 20px 52px;
   background-image:
@@ -2709,7 +2714,7 @@ button:hover {
           </div>
           <div id="planner-week-nav" class="period-nav">
             <button type="button" id="planner-week-prev" class="arrow-btn is-prev" data-step="prev" aria-label="Poprzedni tydzień">Poprzedni</button>
-            <button type="button" id="planner-week-today" class="arrow-btn is-today" data-step="today" aria-label="Dziś: bieżący tydzień">Dziś</button>
+            <button type="button" id="planner-week-today" class="arrow-btn is-today" data-step="today" aria-label="Bieżący tydzień">Bieżący</button>
             <button type="button" id="planner-week-next" class="arrow-btn is-next" data-step="next" aria-label="Następny tydzień">Następny</button>
           </div>
           <p id="week-note" class="week-note" role="status" hidden></p>

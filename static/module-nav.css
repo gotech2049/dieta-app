@@ -363,7 +363,7 @@ h2 > .week-name {
   cursor: default;
 }
 
-/* „Dziś” wyróżnia się, gdy oglądasz starszy okres. W bieżącym zostaje sama obwódka. */
+/* „Bieżący” wyróżnia się, gdy oglądasz starszy okres. W bieżącym zostaje sama obwódka. */
 .period-nav .arrow-btn.is-today {
   border-color: #7ef9c6;
   background: #7ef9c6;
@@ -401,7 +401,9 @@ h2 > .week-name {
 
   .period-nav .arrow-btn {
     flex: 1 1 auto;
-    padding: 0 8px;
+    gap: 6px;
+    padding: 0 6px;
+    white-space: nowrap;
   }
 }
 

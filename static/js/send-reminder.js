@@ -31,14 +31,19 @@ function isMeasurementSkipped(now) {
   return Array.isArray(notes) && notes.some(note => Array.isArray(note?.tags) && note.tags.includes('nomeasure') && note.date >= day(0) && note.date <= day(6));
 }
 
-// Tekst przypomnienia o pomiarze albo pusty. Waga i obwody osobno; czego nigdy nie mierzono, o tym nie przypomina.
+// Tekst przypomnienia o pomiarach albo pusty. Waga i obwody mają być tego samego dnia, więc przypomnienie jest jedno, od dnia wcześniej.
+// Tydzień liczy się od tego z nich, który był dawniej. Czego nigdy nie mierzono, o tym nie przypomina.
 function measureReminder(now = new Date()) {
   if (isMeasurementSkipped(now)) return '';
-  const due = [['wagi', 'measurements_weight_v1'], ['obwodów', 'measurements_circumference_v1']]
-    .map(([name, key]) => ({ name, last: measuredDates(key).pop() }))
-    .filter(({ last }) => last && reminderAge(last, now) >= MEASURE_EVERY_DAYS);
-  if (!due.length) return '';
-  return `Czas na pomiar ${due.map(({ name }) => name).join(' i ')}. Ostatni: ${reminderDate(due.map(({ last }) => last).sort().pop())}.`;
+  const all = [['waga', 'wagi', 'measurements_weight_v1'], ['obwody', 'obwodów', 'measurements_circumference_v1']]
+    .map(([name, missing, key]) => ({ name, missing, last: measuredDates(key).pop() })).filter(({ last }) => last);
+  if (!all.length) return '';
+  const last = all.map(item => item.last).sort()[0];
+  const age = reminderAge(last, now);
+  if (age < MEASURE_EVERY_DAYS - 1) return '';
+  const left = all.filter(item => reminderAge(item.last, now) > 0);
+  if (left.length < all.length) return `Dokończ dzisiejsze pomiary: brakuje ${left[0].missing}.`;
+  return `${age < MEASURE_EVERY_DAYS ? 'Jutro czas' : 'Czas'} na pomiary: ${all.map(({ name }) => name).join(' i ')}. Ostatnie: ${reminderDate(last)}.`;
 }
 
 // Tekst przypomnienia o wysyłce albo pusty, gdy jeszcze nie czas lub od ostatniej wysyłki nie ma nowych pomiarów.
@@ -47,8 +52,8 @@ function sendReminder(now = new Date()) {
   const profile = reminderData('measurements_profile_v1');
   const sent = isReminderDate(profile?.sentDate) ? profile.sentDate : '';
   const since = sent || (isReminderDate(profile?.startDate) ? profile.startDate : dates[0]);
-  if (!since || !(dates[dates.length - 1] > since) || reminderAge(since, now) < SEND_EVERY_DAYS) return '';
-  return `Czas wysłać pomiary dietetykowi.${sent ? ` Ostatnio: ${reminderDate(sent)}.` : ''}`;
+  if (!since || !(dates[dates.length - 1] > since) || reminderAge(since, now) < SEND_EVERY_DAYS - 1) return ''; // od dnia wcześniej
+  return `${reminderAge(since, now) < SEND_EVERY_DAYS ? 'Jutro czas' : 'Czas'} wysłać pomiary dietetykowi.${sent ? ` Ostatnio: ${reminderDate(sent)}.` : ''}`;
 }
 
 // Zakończone tygodnie bez treningów dla dietetyka, albo pusty tekst. Zasady jak w dietitian.js: liczy się od poniedziałku
@@ -70,7 +75,8 @@ function trainingReminder(now = new Date()) {
     const summary = summaries.find(item => item?.date === from);
     const isDone = summary?.none || types.some(type => summary?.[type]?.count || summary?.[type]?.minutes)
       || trainings.some(item => item?.date >= from && item.date <= to);
-    if (!isDone) missing.push(week);
+    const isSent = isReminderDate(profile?.sentDate) && to < profile.sentDate; // te tygodnie dietetyk już ma
+    if (!isDone && !isSent) missing.push(week);
   }
   if (!missing.length) return '';
   const last = dietWeekName(day(missing[missing.length - 1]), 'tydzień');

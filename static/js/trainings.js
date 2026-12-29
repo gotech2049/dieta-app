@@ -87,6 +87,7 @@ let app = {
       intensity: document.getElementById('training-intensity').value
     };
 
+    if (!confirmSentChange(training.date, this.trainings.find(t => t.id === this.editedId)?.date)) return;
     this.storeEntry(this.trainings, training);
     this.saveData();
     this.render();
@@ -95,7 +96,7 @@ let app = {
   },
 
   deleteTraining(id) {
-    if (confirm('Usunąć trening?')) {
+    if (confirmDelete('Usunąć trening?', this.trainings.find(t => t.id === id)?.date)) {
       this.trainings = this.trainings.filter(t => t.id !== id);
       this.saveData();
       this.render();

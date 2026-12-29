@@ -18,14 +18,15 @@ function weekRanges(numbers, mondays) {
 }
 
 // Co jest w raporcie, a czego brakuje: [{ state, text, target }]. weeks: poniedziałki tygodni tabeli od tygodnia 1.
+// from: od tego dnia dane nie były jeszcze w raporcie, wcześniejszych tygodni nie sprawdzamy.
 // state: ok, required (bez tego raport nie wyjdzie), missing (warto uzupełnić) albo info (puste pole może być w porządku). target: gdzie to uzupełnić.
-function reportCheck({ start, weeks, weights, circumferences, trainings, summaries, notes, profile, person, today = dayKey(new Date()) }) {
+function reportCheck({ start, weeks, weights, circumferences, trainings, summaries, notes, profile, person, from = '', today = dayKey(new Date()) }) {
   const items = [];
   const add = (state, text, target) => items.push({ state, text, target });
   const all = [weekOf(start).start, ...weeks];
   const within = (list, week) => list.filter(item => item.date >= start && dietInWeek(item.date, week));
   const inWeeks = numbers => `${numbers.length === 1 ? 'w tygodniu' : 'w tygodniach'} ${weekRanges(numbers, all)}`;
-  const emptyWeeks = has => all.map((week, i) => has(week) ? -1 : i).filter(i => i >= 0);
+  const emptyWeeks = has => all.map((week, i) => week < from || has(week) ? -1 : i).filter(i => i >= 0);
 
   const personal = [['imienia', person.firstName], ['nazwiska', person.lastName], ['celu', person.goal]].filter(([, value]) => !value);
   if (personal.length) add('missing', `Moje dane: brak ${personal.map(([name]) => name).join(', ')}`, 'profile');
@@ -251,16 +252,22 @@ let app = {
   },
 
   renderPreview() {
-    const items = reportCheck({
+    const from = firstUnsentDay();
+    const isAllSent = Boolean(from) && !this.reportWeeks().some(week => week >= from);
+    const items = isAllSent ? [] : reportCheck({
+      from,
       start: this.reportStart(), weeks: this.reportWeeks(), weights: this.weights, circumferences: this.circumferences,
       trainings: this.trainings, summaries: this.summaries, notes: this.notes, profile: readProfile(), person: this.reportPerson()
     });
     const blocked = items.some(item => item.state === 'required');
     const missing = blocked || items.some(item => item.state === 'missing');
     const summary = document.getElementById('report-check-summary');
-    summary.textContent = blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „Bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo przekazać raport tak, jak jest.' : 'Raport jest kompletny, możesz go przekazać.';
+    summary.textContent = isAllSent ? `Raport jest już przekazany (${this.formatDate(readProfile().sentDate)}), a nowego tygodnia jeszcze nie ma. W razie potrzeby możesz go przekazać jeszcze raz.` : blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „Bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo przekazać raport tak, jak jest.' : 'Raport jest kompletny, możesz go przekazać.';
     summary.classList.toggle('is-done', !missing);
     document.querySelectorAll('#report-preview .dialog-actions button:not(.report-back)').forEach(button => { button.disabled = blocked; });
+    const sentHint = document.getElementById('report-check-sent');
+    sentHint.hidden = !from || isAllSent;
+    sentHint.textContent = from ? `Sprawdzane są tygodnie od ${this.formatDate(from)}. Wcześniejsze są już przekazane.` : '';
     const action = target => !target ? ''
       : target.startsWith('notes-') ? `<a href="app-measurements.html#${target}">zaznacz</a>`
       : target === 'profile' ? '<a href="app-settings.html#profile">uzupełnij</a>'
@@ -396,9 +403,10 @@ let app = {
     const kindInput = (type, value) => `<input type="text" maxlength="${REPORT_KIND_LENGTH}" autocomplete="off" data-type="${type}" data-field="kind" value="${this.escapeHtml(value).replace(/"/g, '&quot;')}" placeholder="${KIND_EXAMPLES[type]}" aria-label="${TRAINING_LABELS[type]}, co to było" />`;
     const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
     const weeks = this.reportWeeks();
+    const name = week => `Tydzień ${weeks.indexOf(week) + 1} (${short(week)}\u2060–\u2060${short(dietAddDays(week, 6))})`; // daty nie łamią się na telefonie
     const form = week => `
-      <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="Tydzień ${weeks.indexOf(week) + 1} (${short(week)}–${short(dietAddDays(week, 6))})">
-        <strong class="week-name">Tydzień ${weeks.indexOf(week) + 1} (${short(week)}–${short(dietAddDays(week, 6))})</strong><span class="report-type">typ treningu</span><span>co to było</span><span>ile razy</span><span>minuty</span>
+      <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="${name(week)}">
+        <span class="report-type">typ treningu</span><span>co to było</span><span>ile razy</span><span>minuty</span>
         ${REPORT_TRAININGS.map(type => {
           const { count, minutes, kind } = weekTraining(type, week, this.trainings, this.summaries);
           return `<div class="report-type">${TRAINING_LABELS[type]}</div>${kindInput(type, kind)}${input(type, 'count', count, 'ile razy')}${input(type, 'minutes', minutes, 'razem minut')}<div class="strava-hint" data-hint="${type}" hidden></div>`;
@@ -411,9 +419,12 @@ let app = {
     ['prev', 'today', 'next'].forEach(step => { document.getElementById(`report-weeks-${step}`).hidden = !lastPage; });
     document.getElementById('report-weeks-prev').disabled = this.reportPage === lastPage;
     ['today', 'next'].forEach(step => { document.getElementById(`report-weeks-${step}`).disabled = this.reportPage === 0; });
+    document.getElementById('report-week-name').textContent = weeks.length ? name(weeks[lastPage - this.reportPage]) : '';
     document.getElementById('dietitian-weeks').innerHTML = weeks.length
       ? form(weeks[lastPage - this.reportPage])
       : '<p>Treningi wpiszesz od tygodnia 1, czyli od poniedziałku po starcie.</p>';
+    const isSent = Boolean(weeks.length) && isSentWeek(weeks[lastPage - this.reportPage]);
+    document.getElementById('report-week-sent').hidden = !isSent;
     this.renderStravaHints();
     this.renderTrainingReminder();
   },
@@ -456,11 +467,11 @@ let app = {
   },
 
   isTrainingMissing(week) {
-    return !hasWeekTraining(week, this.trainings, this.summaries) && !isWeekWithoutTraining(week, this.trainings, this.summaries) && dietAddDays(week, 6) < dayKey(new Date());
+    return !isSentWeek(week) && !hasWeekTraining(week, this.trainings, this.summaries) && !isWeekWithoutTraining(week, this.trainings, this.summaries) && dietAddDays(week, 6) < dayKey(new Date());
   },
 
   isPartial(week) {
-    return isTrainingPartial(week, this.trainings, this.summaries);
+    return !isSentWeek(week) && isTrainingPartial(week, this.trainings, this.summaries);
   },
 
   // Zapisuje się od razu po zmianie pola. Treningów dodanych ręcznie nie da się tu odjąć.
@@ -468,6 +479,11 @@ let app = {
   saveReportWeek(element, changed) {
     if (!element) return;
     const week = element.dataset.week;
+    // Jedno pytanie na tydzień, a nie przy każdym polu.
+    if (this.confirmedWeek !== week) {
+      if (!confirmSentChange(week)) return this.renderReportWeeks();
+      this.confirmedWeek = week;
+    }
     const none = element.querySelector('[data-none]');
     if (changed === none && none.checked) element.querySelectorAll('[data-type]').forEach(input => { input.value = ''; });
     // Zapisujemy tylko to, czego nie wiadomo z wpisów ręcznych.
@@ -573,7 +589,7 @@ let app = {
     this.markSent();
     this.prepareForm();
     this.closePreview();
-    this.showMessage('✓ Raport przekazany do poczty. Następne przypomnienie za 2 tygodnie.', 'success');
+    this.showMessage('✓ Raport przekazany do poczty. Następny raport za 2 tygodnie.', 'success');
   },
 
   // Telefon i iPad: plik idzie prosto do wybranej aplikacji (np. Mail) i nie zapisuje się na urządzeniu.
