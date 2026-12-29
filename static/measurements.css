@@ -905,8 +905,29 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-#health-other {
+#health-other,
+.health-med {
   margin: 14px 0;
+}
+
+.health-med > .field-hint {
+  margin-bottom: 8px;
+}
+
+.health-med .report-fields {
+  max-width: 720px;
+}
+
+.health-name small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.settings-page .section .health-area .health-own {
+  color: #c9fff6;
 }
 
 /* Dłuższe objaśnienie, zwinięte do jednej linijki */
@@ -1015,6 +1036,26 @@ header .send-report,
 
 .report-preview .dialog-actions .report-back {
   margin-right: auto;
+}
+
+.send-text {
+  margin: 10px 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+#send-dialog {
+  z-index: 110; /* nad podglądem raportu */
+}
+
+#send-title:focus {
+  outline: none;
+}
+
+#send-dialog [hidden],
+.send-text:empty {
+  display: none;
 }
 
 /* Podgląd raportu przed wysłaniem */

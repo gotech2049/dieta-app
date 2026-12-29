@@ -78,7 +78,24 @@
           <button type="button" class="report-back" data-click="app.closePreview()">Wróć</button>
           <button type="button" data-saves-file data-click="app.printDietitian()">Drukuj / PDF</button>
           <button type="button" data-saves-file data-click="app.saveDietitianExcel()">Pobierz Excel</button>
-          <button type="button" id="dietitian-email" class="primary" data-click="app.emailDietitian()">Wyślij e-mailem</button>
+          <button type="button" id="dietitian-email" class="primary" data-click="app.askToSend()">Wyślij e-mailem</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Najpierw pytanie, czy na pewno wysłać, a po otwarciu poczty, czy wiadomość poszła. -->
+    <div id="send-dialog" class="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="send-title">
+      <div class="dialog">
+        <h3 id="send-title" tabindex="-1"></h3>
+        <p id="send-text" class="send-text"></p>
+        <p id="send-no-address" class="field-hint">Nie ma adresu dietetyka. Dodaj go w <a href="app-settings.html#profile">Moich danych</a> albo wpisz sama w poczcie.</p>
+        <div id="send-ask" class="dialog-actions">
+          <button type="button" data-click="app.closeDialog('send-dialog')">Anuluj</button>
+          <button type="button" class="primary" data-click="app.emailDietitian()">Tak, wyślij</button>
+        </div>
+        <div id="send-done" class="dialog-actions">
+          <button type="button" data-click="app.confirmSent('no')">Jeszcze nie</button>
+          <button type="button" class="primary" data-click="app.confirmSent('yes')">Tak, wysłana</button>
         </div>
       </div>
     </div>

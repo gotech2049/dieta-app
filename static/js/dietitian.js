@@ -1,9 +1,11 @@
 // Dla dietetyka: raport z pomiarów i treningów (Excel, PDF, e-mail) oraz przypomnienie o wysłaniu.
 // Dane i synchronizacja są w measurements-data.js, a układ tabeli w dietitian-excel.js.
 
-function openMailDraft(subject, body) {
+const SENT_BEFORE_KEY = 'dieta_sent_before'; // data poprzedniej wysyłki, na wypadek odpowiedzi „Jeszcze nie”; w sessionStorage
+
+function openMailDraft(address, subject, body) {
   const link = document.createElement('a');
-  link.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
+  link.href = `mailto:${encodeURIComponent(address).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
   link.click();
 }
 
@@ -119,7 +121,12 @@ let app = {
     });
     document.getElementById('dietitian-weeks').addEventListener('change', event => this.saveReportWeek(event.target.closest('[data-week]'), event.target));
     document.getElementById('report-check').addEventListener('click', event => { if (event.target.closest('a')) this.keepForm(); });
-    document.addEventListener('keydown', event => { if (event.key === 'Escape') this.closePreview(); });
+    document.getElementById('send-no-address').addEventListener('click', event => { if (event.target.closest('a')) this.keepForm(); });
+    document.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      if (document.getElementById('send-dialog').classList.contains('open')) this.closeDialog('send-dialog');
+      else this.closePreview();
+    });
     if (this.restoreForm()) this.showPreview();
     // Powrót przyciskiem przeglądarki może pokazać stronę z pamięci, ze starymi danymi.
     window.addEventListener('pageshow', event => {
@@ -227,7 +234,10 @@ let app = {
 
   // Zapamiętuje dzisiejszą wysyłkę: przypomnienie znika i wróci za 2 tygodnie.
   markSent() {
-    saveProfile(cleanProfile({ ...readProfile(), sentDate: dayKey(new Date()) }));
+    const today = dayKey(new Date());
+    const before = readProfile()?.sentDate || '';
+    if (before !== today) sessionStorage.setItem(SENT_BEFORE_KEY, before);
+    saveProfile(cleanProfile({ ...readProfile(), sentDate: today }));
     renderReminders();
   },
 
@@ -378,21 +388,55 @@ let app = {
     this.showMessage((await saveFile(file, file.name)).text, 'success');
   },
 
+  showSendDialog(isDone, title, text) {
+    document.getElementById('send-title').textContent = title;
+    document.getElementById('send-text').textContent = text;
+    document.getElementById('send-no-address').hidden = isDone || Boolean(readDietitianEmail());
+    document.getElementById('send-ask').hidden = isDone;
+    document.getElementById('send-done').hidden = !isDone;
+    document.getElementById('send-dialog').classList.add('open');
+    document.getElementById('send-title').focus();
+  },
+
+  askToSend() {
+    if (!document.getElementById('dietitian-form').reportValidity()) return;
+    const email = readDietitianEmail();
+    const note = email && isPhoneOrTablet(navigator) ? '\nAdres będzie skopiowany: wklej go w poczcie w polu „Do”.' : '';
+    this.showSendDialog(false, 'Na pewno wysłać raport?', `${email ? `Do: ${email}` : 'Do: adres wpiszesz w poczcie'}${note}`);
+  },
+
+  // Aplikacja nie widzi poczty, więc o wysłaniu wie tylko właścicielka. „Jeszcze nie” przywraca przypomnienie.
+  confirmSent(answer) {
+    this.closeDialog('send-dialog');
+    if (answer === 'yes') {
+      this.markSent();
+      this.closePreview();
+      this.showMessage(`✓ Raport wysłany ${this.formatDate(dayKey(new Date()))}. Następne przypomnienie za 2 tygodnie.`, 'success');
+      return;
+    }
+    const before = sessionStorage.getItem(SENT_BEFORE_KEY);
+    if (before !== null) saveProfile(cleanProfile({ ...readProfile(), sentDate: before }));
+    renderReminders();
+    this.showMessage('Raport czeka na wysłanie. Kliknij „Sprawdź i wyślij”, gdy będziesz gotowa.', 'info');
+  },
+
   // Telefon i iPad: plik idzie prosto do wybranej aplikacji (np. Mail) i nie zapisuje się na urządzeniu.
   // Komputer: strona nie może sama dodać załącznika, więc zapisuje plik i otwiera gotową wiadomość.
   async emailDietitian() {
     if (!document.getElementById('dietitian-form').reportValidity()) return;
     const file = this.dietitianFile();
+    this.closeDialog('send-dialog');
+    const email = readDietitianEmail();
     const name = Object.values(readReportName()).filter(Boolean).join(' ');
     const message = document.getElementById('dietitian-add-message').checked ? document.getElementById('dietitian-message').value.trim() : '';
     const title = `Pomiary${name ? ` – ${name}` : ''}`;
     const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`;
     if (isPhoneOrTablet(navigator)) {
+      if (email) navigator.clipboard?.writeText(email).catch(() => {}); // okno udostępniania nie przyjmuje adresata
       try {
         await navigator.share({ files: [file], title, text });
         this.closePreview();
-        this.markSent();
-        this.showMessage('Wysłano. Następne przypomnienie za 2 tygodnie.', 'success');
+        this.showSendDialog(true, 'Czy wiadomość została wysłana?', '');
       } catch (error) {
         if (error.name === 'AbortError') return; // zamknięte okno wyboru aplikacji
         this.closePreview();
@@ -402,9 +446,8 @@ let app = {
     }
     const saved = await saveFile(file, file.name);
     this.closePreview();
-    this.showMessage(`${saved.text} Dodaj go jako załącznik do otwartej wiadomości.`, 'success');
-    this.markSent();
-    openMailDraft(title, text);
+    this.showSendDialog(true, 'Czy wiadomość została wysłana?', `${saved.text} Dodaj go jako załącznik do otwartej wiadomości i ją wyślij, a potem wróć tutaj.`);
+    openMailDraft(email, title, text);
   },
 
   // PDF robi okno drukowania systemu, na stronie jest wtedy tylko tabela.

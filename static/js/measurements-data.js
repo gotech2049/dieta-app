@@ -191,6 +191,17 @@ function saveReportName({ first, last }) {
   else localStorage.removeItem(REPORT_NAME_KEY);
 }
 
+// Adres dietetyka, też tylko w tej przeglądarce. Zły adres liczy się jak brak.
+const DIETITIAN_EMAIL_KEY = 'dieta_dietitian_email_v1';
+const cleanEmail = value => /^[^\s@,;?&<>"]+@[^\s@,;?&<>"]+\.[^\s@,;?&<>".]+$/.test(String(value || '').trim()) ? String(value).trim().slice(0, 120) : '';
+const readDietitianEmail = () => cleanEmail(localStorage.getItem(DIETITIAN_EMAIL_KEY));
+
+function saveDietitianEmail(value) {
+  const email = cleanEmail(value);
+  if (email) localStorage.setItem(DIETITIAN_EMAIL_KEY, email);
+  else localStorage.removeItem(DIETITIAN_EMAIL_KEY);
+}
+
 const sharedActions = {
   weights: [],
   circumferences: [],

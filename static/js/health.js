@@ -2,7 +2,7 @@
 // Zapis zostaje tylko w tej przeglądarce: klucz „dieta_…” nie trafia do kopii, na GitHub, do raportu ani do e-maila.
 // Ostrzeżenie nigdy nie wymienia problemu ani leku, bo widać je na ekranie. Progi są ogólne i nie zastępują lekarza.
 
-const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], name: 'nazwa przy „Inne”', look: ['weight', …] }
+const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], meds: { sleeping: { name, dose } }, name: 'nazwa przy „Inne”', look: ['weight', …] }
 const HEALTH_PROBLEMS = {
   heart: 'Nadciśnienie lub serce',
   diabetes: 'Cukrzyca lub insulinooporność',
@@ -65,6 +65,31 @@ const HEALTH_INFO = {
   }
 };
 
+// Główny składnik leku: nazwa z listy podpowiedzi i to, co wiadomo o nim samym (strony NHS, a gdy skądinąd, jest pole source).
+// Dawki aplikacja nie ocenia i niczego z niej nie liczy: to notatka dla właścicielki.
+const MEDICINES = {
+  antidepressants: {
+    Sertralina: { find: /sertralin/i, weight: 'waga może wzrosnąć.', food: 'bez soku grejpfrutowego i alkoholu. Można brać z jedzeniem lub bez.' },
+    Escitalopram: { find: /escitalopram/i, weight: 'na początku waga może spaść, a potem wzrosnąć, gdy wraca apetyt.', food: 'można jeść normalnie. Alkohol może nasilać senność. O grejpfrut zapytaj farmaceutę, bo źródła się różnią.' },
+    Citalopram: { find: /(?<!es)citalopram/i, weight: 'na początku waga może spaść, a potem wzrosnąć, gdy wraca apetyt.', food: 'można jeść normalnie. Alkohol może nasilać senność. O grejpfrut zapytaj farmaceutę, bo źródła się różnią.' },
+    Fluoksetyna: { find: /fluo(ks|x)et[iy]n/i, weight: 'waga może się zmienić, u różnych osób w różną stronę.', food: 'można jeść normalnie, ale bez alkoholu i dziurawca.' },
+    Paroksetyna: { find: /paro(ks|x)et[iy]n/i, weight: 'waga może się zmienić, u różnych osób w różną stronę.', food: 'z jedzeniem rzadziej są nudności. Bez alkoholu.' },
+    Wenlafaksyna: { find: /[wv]enlafa(ks|x)[iy]n/i, weight: 'waga może się zmienić.', training: 'częste jest mocne pocenie się, więc pij więcej wody.', food: 'bierze się z jedzeniem. Bez alkoholu.' },
+    Duloksetyna: { find: /dulo(ks|x)et[iy]n/i, food: 'można brać z jedzeniem lub bez. Bez alkoholu.' },
+    Mirtazapina: { source: 'HSE', find: /mirtazapin/i, weight: 'często zwiększa apetyt i wagę. Pomagają regularne porcje i ruch.', training: 'może usypiać. Nie wsiadaj wtedy na rower.', food: 'zamiast kalorycznych przekąsek lepsze są pełne posiłki. Bez alkoholu.' },
+    Trazodon: { source: 'ulotka brytyjska (emc)', find: /trazodon/i, training: 'może usypiać i powodować zawroty głowy.', food: 'z jedzeniem lub po nim rzadziej są skutki uboczne. Bez alkoholu.' },
+    Bupropion: { source: 'NAMI, GoodRx', find: /bupropion/i, weight: 'częsty jest spadek wagi.', training: 'może przyspieszać bicie serca i powodować zawroty głowy.', food: 'alkohol zwiększa ryzyko drgawek.' },
+    Amitryptylina: { source: 'Merck Manual, Drugs.com', find: /amitr[iy]pt[iy]lin/i, weight: 'może zwiększać wagę.', food: 'alkohol nasila skutki uboczne, zapytaj o niego lekarza.' }
+  },
+  sleeping: {
+    Zopiklon: { find: /zopi(k|cl)on/i, training: 'bez roweru i prowadzenia auta przez 12 godzin po tabletce, a przy senności dłużej.', food: 'można jeść normalnie, ale bez alkoholu.' },
+    Zolpidem: { find: /zolpidem/i, training: 'bez prowadzenia auta przez co najmniej 8 godzin po tabletce, a przy senności dłużej.', food: 'zaraz po jedzeniu może działać wolniej. Bez alkoholu.' },
+    Melatonina: { find: /melatonin/i, training: 'jeśli rano czujesz senność lub zawroty głowy, nie wsiadaj na rower.', food: 'zwykłe tabletki 2 godziny przed jedzeniem lub po nim, a te o powolnym uwalnianiu z jedzeniem. Bez alkoholu.' }
+  }
+};
+// Składniki rozpoznane we wpisie, może być ich kilka: [['Sertralina', { … }]].
+const knownMedicines = (group, name) => Object.entries(MEDICINES[group] || {}).filter(([, { find }]) => find.test(name));
+
 const FAST_WEEKLY = 0.01; // zmiana wagi na tydzień
 const SUDDEN_KG = 2; // przyrost w kilka dni, od którego radzi się zgłosić do lekarza (Heart Failure Matters)
 const MAX_PROTEIN = 1.3; // g na kg wagi dziennie (KDIGO 2024)
@@ -80,8 +105,13 @@ function cleanHealth(data) {
   const known = (list, names) => Object.keys(names).filter(key => Array.isArray(list) && list.includes(key));
   const watch = known(data?.watch, HEALTH_PROBLEMS);
   if (!watch.length) return null;
-  if (!watch.includes('other')) return { watch };
-  return { watch, name: String(data.name || '').trim().slice(0, HEALTH_NAME_LENGTH), look: known(data.look, HEALTH_LOOK) };
+  const text = value => String(value || '').trim().slice(0, HEALTH_NAME_LENGTH);
+  const meds = Object.fromEntries(Object.keys(MEDICINES).filter(group => watch.includes(group))
+    .map(group => [group, { name: text(data.meds?.[group]?.name), dose: text(data.meds?.[group]?.dose) }])
+    .filter(([, { name, dose }]) => name || dose));
+  const clean = { watch, ...(Object.keys(meds).length ? { meds } : {}) };
+  if (!watch.includes('other')) return clean;
+  return { ...clean, name: text(data.name), look: known(data.look, HEALTH_LOOK) };
 }
 
 const readHealth = () => cleanHealth(reminderData(HEALTH_KEY));

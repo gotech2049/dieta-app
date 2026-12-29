@@ -69,14 +69,46 @@
               <input id="profile-start" type="date" aria-describedby="start-hint" />
               <p id="start-hint" class="field-hint">Puste: liczy się od najstarszego pomiaru.</p>
             </div>
+            <div class="input-group">
+              <label for="profile-email">E-mail dietetyka</label>
+              <input id="profile-email" type="email" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" />
+            </div>
           </div>
-          <p class="field-hint">Imię i nazwisko zostają tylko na tym urządzeniu. Trafiają do raportu i e-maila dla dietetyka, a nie na GitHub ani do kopii danych.</p>
+          <p class="field-hint">Imię, nazwisko i e-mail dietetyka zostają tylko na tym urządzeniu, używane są przy raporcie. Nie trafiają na GitHub ani do kopii danych.</p>
         </form>
 
         <h3 class="settings-subtitle">Na co uważać</h3>
         <p class="field-hint">Zaznacz znane problemy zdrowotne i leki. Zobaczysz, na co wpływają i kiedy aplikacja ostrzeże. Zapisuje się od razu.</p>
         <form id="health-form">
           <div id="health-problems" class="note-tags" role="group" aria-label="Znane problemy zdrowotne i leki"></div>
+          <div id="med-antidepressants" class="health-med" hidden>
+            <p class="field-hint">Antydepresanty (nieobowiązkowo)</p>
+            <div class="report-fields">
+              <div class="input-group">
+                <label for="med-antidepressants-name">Główny składnik</label>
+                <input id="med-antidepressants-name" type="text" maxlength="80" list="med-antidepressants-list" autocomplete="off" placeholder="np. sertralina" />
+                <datalist id="med-antidepressants-list"></datalist>
+              </div>
+              <div class="input-group">
+                <label for="med-antidepressants-dose">Dawka</label>
+                <input id="med-antidepressants-dose" type="text" maxlength="80" autocomplete="off" placeholder="np. z opakowania, w mg" />
+              </div>
+            </div>
+          </div>
+          <div id="med-sleeping" class="health-med" hidden>
+            <p class="field-hint">Leki na sen (nieobowiązkowo)</p>
+            <div class="report-fields">
+              <div class="input-group">
+                <label for="med-sleeping-name">Główny składnik</label>
+                <input id="med-sleeping-name" type="text" maxlength="80" list="med-sleeping-list" autocomplete="off" placeholder="np. zopiklon" />
+                <datalist id="med-sleeping-list"></datalist>
+              </div>
+              <div class="input-group">
+                <label for="med-sleeping-dose">Dawka</label>
+                <input id="med-sleeping-dose" type="text" maxlength="80" autocomplete="off" placeholder="np. z opakowania, w mg" />
+              </div>
+            </div>
+          </div>
           <div id="health-other" hidden>
             <div class="input-group">
               <label for="health-name">Co to jest (tylko dla Ciebie)</label>
@@ -93,7 +125,7 @@
           <summary>Co dotyczy każdego i czego aplikacja nie wie?</summary>
           <ul>
             <li>Każdego aplikacja ostrzega, gdy waga zmienia się szybciej niż 1% na tydzień przez co najmniej 2 tygodnie albo jest zbyt niska do wzrostu (BMI poniżej 18,5), a cel to redukcja.</li>
-            <li>Aplikacja nie zna ciśnienia, cukru, tętna ani nazw i dawek leków. Leków nie odstawiaj bez rozmowy z lekarzem.</li>
+            <li>Aplikacja nie zna ciśnienia, cukru ani tętna. Po głównym składniku leku dopasowuje opis, a dawka jest tylko Twoją notatką: aplikacja jej nie ocenia. Dawki nie zmieniaj i leków nie odstawiaj bez rozmowy z lekarzem.</li>
             <li>Opisy są ogólne. Brak ostrzeżenia nie znaczy, że wszystko jest w porządku. Granice dla siebie ustal z lekarzem.</li>
           </ul>
         </details>
