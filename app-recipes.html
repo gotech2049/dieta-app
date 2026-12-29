@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Skrypty, połączenia i workery tylko z plików aplikacji - wklejony lub odczytany tekst nie uruchomi obcego kodu ani nie wyśle danych na zewnątrz. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://api.github.com https://search.openfoodfacts.org; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1519,7 +1519,7 @@ button:hover {
 
 .extra-form.is-open .extra-details {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: end;
   margin-top: 8px;
@@ -1537,36 +1537,6 @@ button:hover {
 
 .extra-details .extra-meal {
   grid-column: 1 / -1;
-}
-
-.extra-details [hidden] {
-  display: none;
-}
-
-.extra-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 12px;
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: 0.74rem;
-}
-
-.extra-search small {
-  font-size: inherit;
-}
-
-.extra-products {
-  display: grid;
-  gap: 6px;
-  grid-column: 1 / -1;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.extra-details .extra-products button {
-  width: 100%;
 }
 
 .extra-form-actions {
@@ -1590,10 +1560,7 @@ button:hover {
 }
 
 @media (max-width: 600px) {
-  .extra-form.is-open .extra-details {
-    grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
-  }
-
+  .extra-details label,
   .extra-form-actions {
     grid-column: 1 / -1;
   }
@@ -2477,7 +2444,6 @@ button:hover {
 
       <p id="planner-message" class="planner-message" aria-live="polite"></p>
 
-      <datalist id="dish-names"></datalist>
 
       <dialog id="copy-day-dialog" class="water-dialog" aria-labelledby="copy-day-title">
         <div class="water-dialog-content">
@@ -2775,7 +2741,6 @@ button:hover {
     <script src="data/recipes-index.js" charset="utf-8"></script>
     <script src="static/js/core.js"></script>
     <script src="static/js/substitutes.js"></script>
-    <script src="static/js/dishes.js"></script>
     <script src="static/js/recipe-import.js"></script>
     <script src="static/js/files.js"></script>
     <script src="static/js/sync.js"></script>

@@ -91,7 +91,7 @@
             <input id="training-date" type="date" required />
           </div>
           <div class="input-group">
-            <label for="training-type">Typ treningu *</label>
+            <label for="training-type">Typ (do raportu dla dietetyka) *</label>
             <select id="training-type" required>
               <option value="">Wybierz</option>
               <option value="cardio">Cardio</option>
@@ -116,13 +116,14 @@
             <input id="training-description" maxlength="200" placeholder="np. Bieganie w parku" pattern=".*\S.*" title="Napisz krótko, co to był za trening" required />
           </div>
           <div class="input-group">
-            <label for="training-intensity">Intensywność (nieobowiązkowo)</label>
-            <select id="training-intensity">
+            <label for="training-intensity">Wysiłek (nieobowiązkowo)</label>
+            <select id="training-intensity" aria-describedby="training-intensity-hint">
               <option value="">Nie podano</option>
-              <option value="low">Niska</option>
-              <option value="medium">Średnia</option>
-              <option value="high">Wysoka</option>
+              <option value="low">Lekki</option>
+              <option value="medium">Umiarkowany</option>
+              <option value="high">Intensywny</option>
             </select>
+            <p id="training-intensity-hint" class="field-hint">Gdy podasz kalorie, wysiłek policzy się z nich, z czasu i z Twojej wagi.</p>
           </div>
           <div class="dialog-actions">
             <button type="button" data-click="app.closeDialog('training-dialog')">Anuluj</button>

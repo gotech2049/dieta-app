@@ -593,14 +593,26 @@ let app = {
 
   showNoteWeek() {
     const date = document.getElementById('note-date').value;
-    const other = isDay(date) && this.notes.some(note => note.id !== this.editedNoteId && isInWeek(note, weekOf(date).start));
-    document.getElementById('note-existing').hidden = !other;
+    // Jeden wpis na tydzień: zapisany można tylko poprawić, więc pola i „Zapisz” są nieaktywne.
+    const isTaken = Boolean(this.weekNote());
+    document.getElementById('note-existing').hidden = !isTaken;
+    document.querySelectorAll('#note-text, #note-tags input, #note-other, #note-save').forEach(field => { field.disabled = isTaken; });
     // Dwa najczęstsze tygodnie są pod ręką, wcześniejsze zostają na liście. Tygodnia sprzed startu pomiarów nie ma.
     const monday = weekOf(dayKey(new Date())).start;
     const options = [...document.getElementById('note-date').options].map(option => option.value);
     document.getElementById('note-weeks').innerHTML = [['Ten tydzień', monday], ['Poprzedni tydzień', daysAgo(parseDay(monday), 7)]]
       .filter(([, week]) => options.includes(week))
       .map(([label, week]) => `<button type="button" class="chart-filter-btn ${week === date ? 'is-active' : ''}" aria-pressed="${week === date}" data-click="app.chooseNoteWeek('${week}')">${label}</button>`).join('');
+  },
+
+  // Zapisany wpis z wybranego tygodnia, inny niż ten, który się właśnie poprawia.
+  weekNote() {
+    const date = document.getElementById('note-date').value;
+    return isDay(date) ? this.notes.find(note => note.id !== this.editedNoteId && isInWeek(note, weekOf(date).start)) : undefined;
+  },
+
+  editWeekNote() {
+    this.editNote(this.weekNote()?.id);
   },
 
   chooseNoteWeek(week) {
@@ -634,7 +646,7 @@ let app = {
     list.innerHTML = sorted.map(n => this.renderEntry(n.id, 'Note', `
       <div class="measurement-date"><span class="week-name">${dietWeekName(n.date)}</span></div>
       ${n.text ? `<div class="measurement-value measurement-text">${this.escapeHtml(n.text)}</div>` : ''}
-      ${noteEvents(n).length ? `<div class="measurement-value">${this.escapeHtml(noteEvents(n).join(', '))}</div>` : ''}
+      ${noteEvents(n).length ? `<div class="measurement-value note-events">Wydarzenia tygodnia:<ul>${noteEvents(n).map(event => `<li>${this.escapeHtml(event)}</li>`).join('')}</ul></div>` : ''}
     `)).join('');
   },
 

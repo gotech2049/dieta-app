@@ -25,7 +25,7 @@ let app = {
 
   renderActivityAlert() {
     const alert = document.getElementById('activity-alert');
-    alert.textContent = isRecovering() ? '' : activityAlert({ trainings: this.trainings, copy: strava.read() }); // health.js
+    alert.textContent = activityAlert({ trainings: this.trainings, copy: strava.read() });
     alert.hidden = !alert.textContent;
     renderReminders(); // send-reminder.js
   },
@@ -39,9 +39,8 @@ let app = {
       return dayKey(date);
     };
     const inWeek = back => this.entriesInWeek(this.trainings, weekStart(back));
-    const kinds = list => Object.entries(TRAINING_LABELS)
-      .map(([type, label]) => [list.filter(t => (Object.hasOwn(TRAINING_LABELS, t.type) ? t.type : 'other') === type).length, label])
-      .filter(([count]) => count).map(([count, label]) => `${count} × ${label}`).join(', ');
+    const weights = healthWeights(); // health.js
+    const efforts = list => effortGroups(list, item => manualEffort(item, weights)).map(({ label, some }) => `${some.length} × ${label}`).join(', ');
     const month = [0, 1, 2, 3].flatMap(inWeek);
     const tile = (label, list, text) => `
       <div class="metric-tile">
@@ -50,8 +49,8 @@ let app = {
         <span class="metric-sub">${text}</span>
       </div>`;
     document.getElementById('training-metrics').innerHTML = !this.trainings.length ? '' :
-      tile('Ten tydzień', inWeek(0), kinds(inWeek(0)) || 'jeszcze bez treningu')
-      + tile('Poprzedni tydzień', inWeek(1), kinds(inWeek(1)) || 'bez treningu')
+      tile('Ten tydzień', inWeek(0), efforts(inWeek(0)) || 'jeszcze bez treningu')
+      + tile('Poprzedni tydzień', inWeek(1), efforts(inWeek(1)) || 'bez treningu')
       + tile('Ostatnie 4 tygodnie', month, `średnio ${formatKg(month.length / 4)} na tydzień`);
   },
 
@@ -60,12 +59,12 @@ let app = {
     const list = document.getElementById('training-list');
     const sorted = [...this.trainings].sort((a, b) => new Date(b.date) - new Date(a.date));
 
-    const typeIcons = { cardio: '🏃', strength: '💪', interval: '⏱️', flexibility: '🧘', sport: '⚽', other: '✨' };
+    const weights = healthWeights();
 
     list.innerHTML = sorted.map(t => this.renderEntry(t.id, 'Training', `
       <div class="measurement-date">${dayNameHtml(t.date)}</div>
-      <div class="measurement-value">${typeIcons[t.type] || '•'} ${this.escapeHtml(t.description)}${t.minutes ? ` · ${t.minutes} min` : ''}${t.calories > 0 ? ` · ${Number(t.calories)} kcal` : ''}</div>
-      ${INTENSITY_LABELS[t.intensity] ? `<div class="measurement-meta">intensywność ${INTENSITY_LABELS[t.intensity]}</div>` : ''}
+      <div class="measurement-value">${this.escapeHtml(t.description)}${t.minutes ? ` · ${t.minutes} min` : ''}${t.calories > 0 ? ` · ${Number(t.calories)} kcal` : ''}</div>
+      ${manualEffort(t, weights) ? `<div class="measurement-meta">${EFFORTS[manualEffort(t, weights)].label}</div>` : ''}
     `)).join('');
   },
 

@@ -1467,147 +1467,40 @@ function renderDayExtras() {
   if (extraId) document.querySelector(`[data-extra="${focusedAction}"][data-extra-id="${extraId}"]`)?.focus({ preventScroll: true });
 }
 
-// Pole pod posiłkami dnia: po wpisaniu nazwy pojawia się porcja, waga i szacowane kalorie.
+// Pole pod posiłkami dnia: po wpisaniu nazwy pojawia się wybór posiłku i kalorie.
 const extraForms = () => [...document.querySelectorAll('.extra-form')];
 
 function extraFormHtml(day) {
   return `
     <form class="extra-form" data-day="${day}" autocomplete="off">
-      <input name="name" list="dish-names" maxlength="90" placeholder="+ Spoza bazy przepisów, np. pizza" aria-label="Spoza bazy przepisów: co to było (${day})" />
+      <input name="name" maxlength="90" placeholder="+ Spoza bazy przepisów, np. pizza" aria-label="Spoza bazy przepisów: co to było (${day})" />
       <div class="extra-details">
         <label class="extra-meal">Który posiłek <select name="meal"><option value="">Dodatkowo, oprócz posiłków</option>${MEAL_TYPES.map(meal => `<option value="${meal}">${MEAL_LABELS[meal]}</option>`).join('')}</select></label>
-        <label class="extra-size">Wielkość <select name="size"><option value="small">Mała</option><option value="medium" selected>Średnia</option><option value="large">Duża</option></select></label>
-        <label class="extra-kind" hidden>Jakie było <select name="kind"><option value="">Wybierz</option>${Object.entries(DISH_KINDS).map(([kind, [label]]) => `<option value="${kind}">${label}</option>`).join('')}</select></label>
-        <label>Waga (g) <input name="grams" type="number" inputmode="numeric" min="1" max="5000" step="1" /></label>
-        <label>kcal (porcja) <input name="calories" type="number" inputmode="numeric" min="0" max="9999" step="1" /></label>
+        <label>kcal <input name="calories" type="number" inputmode="numeric" min="0" max="9999" step="1" /></label>
         <span class="extra-form-actions"><button type="button" class="extra-btn extra-cancel">Anuluj</button><button type="submit">Dodaj</button></span>
         <p class="extra-hint" aria-live="polite"></p>
-        <div class="extra-search"><button type="button" class="extra-btn extra-search-btn">Szukaj w internecie</button><small>Dla produktów ze sklepu. Do bazy Open Food Facts trafia tylko nazwa.</small></div>
-        <div class="extra-products" aria-live="polite" hidden></div>
       </div>
     </form>`;
 }
 
-// Wszystkie wpisy spoza bazy od najstarszego: historia tygodni, a na końcu bieżący tydzień.
-function readOwnDishes() {
-  const inDays = extras => DAYS.flatMap(day => Object.values(extras?.[day] || {}));
+// Kalorie z ostatniego wpisu o tej samej nazwie albo undefined. Tylko do podpowiedzi pod polem: ta sama kanapka może mieć raz 200, a raz 250 kcal.
+function lastExtraCalories(name) {
+  const key = text => String(text || '').replace(/, \d+ g$/, '').trim().toLocaleLowerCase('pl-PL'); // do wersji 66 waga była w nazwie
   const weeks = [...readWeeklyArchives()].sort((a, b) => String(a?.startDate).localeCompare(String(b?.startDate)));
-  return collectOwnDishes([...weeks.flatMap(week => inDays(week?.extras)), ...inDays(readJsonObject(DAY_CHANGES_KEY).extras)]);
+  return [...weeks, readJsonObject(DAY_CHANGES_KEY)].flatMap(week => DAYS.flatMap(day => Object.values(week?.extras?.[day] || {})))
+    .filter(extra => key(name) && key(extra?.name) === key(name) && Number.isFinite(extra.calories)).pop()?.calories;
 }
 
-// Podpowiedzi nazw: najpierw własne dania.
-function renderDishNames() {
-  const own = [...readOwnDishes().values()].map(({ name }) => name).reverse();
-  document.getElementById('dish-names').replaceChildren(...[...new Set([...own, ...Object.keys(DISHES)])].map(name => new Option('', name)));
-}
-
-// Skąd wziąć kalorie: wybrany produkt, własny wcześniejszy wpis, lista dań albo wybrany rodzaj nieznanego dania.
-function extraEstimate(form) {
-  const name = form.elements.name.value.trim();
-  const product = form.dataset.product ? JSON.parse(form.dataset.product) : null;
-  if (product?.name === name) return { source: 'product', per100: product.per100, portion: 0 };
-  const own = readOwnDishes().get(ownDishKey(name));
-  if (own) return { source: 'own', per100: own.grams ? own.calories / own.grams * 100 : 0, portion: own.grams, calories: own.calories };
-  const dish = estimateDish(name);
-  if (dish) return { source: 'list', ...dish };
-  const [, per100, portion] = DISH_KINDS[form.elements.kind.value] || [];
-  return name && per100 ? { source: 'kind', per100, portion } : null;
-}
-
-function extraHint(form, estimate) {
-  const { name, grams, calories } = form.elements;
-  if (!name.value.trim()) return 'Wpisz, co to było, także z kilku części, np. „schabowy, ziemniaki, surówka”.';
-  if (!estimate) return 'Nie znam tego dania. Wybierz, jakie było (ciężkie to np. smażone, z serem lub tłustym sosem), albo wpisz kalorie. Bez nich dzień nie wejdzie do średniej w „Kaloriach”.';
-  if (estimate.source === 'product') return `Według Open Food Facts ${estimate.per100} kcal w 100 g. ${grams.value ? 'Porównaj z etykietą, dane bywają błędne.' : 'Wpisz, ile gramów było zjedzone.'}`;
-  if (estimate.source === 'own') return `Tak jak ostatnio: ${Math.round(estimate.calories)} kcal${estimate.portion ? ` za ${estimate.portion} g` : ''}. Możesz poprawić.`;
-  const value = Number(calories.value);
-  const spread = estimate.source === 'kind' ? 0.3 : 0.2; // założenie aplikacji: porcja i tłuszcz zwykle tyle zmieniają
-  const near = factor => Math.round(value * factor / 10) * 10;
-  const range = !calories.dataset.typed && value >= 50 ? ` Zwykle ${near(1 - spread)}–${near(1 + spread)} kcal.` : '';
-  if (estimate.source === 'kind') return `Bardzo przybliżony szacunek.${range} Możesz poprawić.`;
-  const scale = (Number(grams.value) || estimate.portion) / estimate.portion;
-  const [first] = estimate.parts;
-  return [
-    estimate.parts.length > 1
-      ? `Szacunek: ${estimate.parts.map(part => `${part.name} ${Math.round(part.grams * scale)} g (${Math.round(part.calories * scale)} kcal)`).join(', ')}.`
-      : `Szacunek jak dla: ${first.name}, ok. ${Math.round(estimate.per100)} kcal w 100 g.`,
-    estimate.included.length ? ` W tym już: ${estimate.included.join(', ')}.` : '',
-    estimate.missing.length ? ` Nie doliczono, bo nie ma na liście: ${estimate.missing.join(', ')}.` : '',
-    range, ' Możesz poprawić.'
-  ].join('');
-}
-
-// changed: pole, które właśnie zmieniono. Ręcznie wpisane kalorie zostają, dopóki pole nie zostanie wyczyszczone.
-function updateExtraForm(form, changed) {
-  const { name, size, kind, grams, calories } = form.elements;
-  if (changed === 'name') showProducts(form, null);
-  if (changed === 'calories') calories.dataset.typed = calories.value ? 'yes' : '';
-  if (changed === 'grams') grams.dataset.typed = grams.value ? 'yes' : '';
-  if (changed === 'size') { size.dataset.typed = 'yes'; grams.dataset.typed = ''; }
-  const estimate = extraEstimate(form);
-  if (changed === 'name' && !size.dataset.typed) size.value = estimate?.size || 'medium'; // „duży kebab” sam ustawia wielkość
-  const isKnown = Boolean(estimate?.portion) && estimate.source !== 'kind';
-  if (!grams.dataset.typed) grams.value = !estimate?.portion ? '' : estimate.source === 'kind' || size.value === 'medium' ? estimate.portion : dishGrams(estimate, size.value);
-  if (!calories.dataset.typed && changed !== 'calories') {
-    const weight = Number(grams.value);
-    calories.value = !estimate ? '' : estimate.calories !== undefined && (!estimate.portion || weight === estimate.portion) ? Math.round(estimate.calories)
-      : weight > 0 ? dishCalories(estimate, weight) : '';
-  }
-  size.disabled = !isKnown;
-  const isUnknown = Boolean(name.value.trim()) && (!estimate || estimate.source === 'kind');
-  form.querySelector('.extra-kind').hidden = !isUnknown;
-  form.querySelector('.extra-size').hidden = isUnknown;
-  form.querySelector('.extra-search').hidden = name.value.trim().length < 3;
-  form.classList.toggle('is-open', Boolean(name.value.trim() || form.dataset.open));
+function updateExtraForm(form) {
+  const last = lastExtraCalories(form.elements.name.value);
+  form.querySelector('.extra-hint').textContent = last === undefined
+    ? 'Kalorie z etykiety albo menu. Bez nich dzień nie wejdzie do średniej w „Kaloriach”.' : `Ostatnio: ${last} kcal.`;
+  form.classList.toggle('is-open', Boolean(form.elements.name.value.trim() || form.dataset.open));
   form.querySelector('[type="submit"]').textContent = form.dataset.editing ? 'Zapisz' : 'Dodaj';
-  form.querySelector('.extra-hint').textContent = extraHint(form, estimate);
-}
-
-// products: lista z internetu, tekst komunikatu albo null (nic).
-function showProducts(form, products) {
-  const box = form.querySelector('.extra-products');
-  box.hidden = products === null;
-  if (!Array.isArray(products)) { box.textContent = products || ''; return; }
-  box.replaceChildren(...products.map(product => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'meal-replacement-option';
-    const title = document.createElement('strong');
-    title.textContent = product.name;
-    const meta = document.createElement('small');
-    meta.textContent = `${product.per100} kcal w 100 g`;
-    button.append(title, meta);
-    button.addEventListener('click', () => {
-      form.elements.name.value = product.name;
-      form.dataset.product = JSON.stringify(product);
-      ['grams', 'calories'].forEach(field => { form.elements[field].value = ''; form.elements[field].dataset.typed = ''; });
-      showProducts(form, null);
-      updateExtraForm(form);
-      form.elements.grams.focus();
-    });
-    return button;
-  }));
-}
-
-async function searchForExtra(form) {
-  const text = form.elements.name.value.trim();
-  if (text.length < 3) return;
-  const button = form.querySelector('.extra-search-btn');
-  button.disabled = true;
-  showProducts(form, 'Szukam…');
-  let result;
-  try {
-    const products = await searchProducts(text);
-    result = products.length ? products : 'Nic nie znaleziono. Spróbuj krótszej nazwy z marką, np. „skyr Piątnica”, albo wpisz kalorie z etykiety.';
-  } catch {
-    result = 'Baza nie odpowiada albo nie ma internetu. Spróbuj później albo wpisz kalorie z etykiety.';
-  }
-  button.disabled = false;
-  if (form.elements.name.value.trim() === text) showProducts(form, result); // w międzyczasie mogła się zmienić nazwa
 }
 
 function submitExtra(form) {
-  const { name, grams, calories, meal } = form.elements;
+  const { name, calories, meal } = form.elements;
   const { day, editing } = form.dataset;
   const text = name.value.trim();
   if (!text) return;
@@ -1615,7 +1508,7 @@ function submitExtra(form) {
   const id = editing || `x_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
   if (meal.value) setMealEaten(day, meal.value, false); // danie z planu jest zastąpione, a nie zjedzone ani pominięte
   setDayChange('extras', day, id, {
-    name: grams.value ? `${text}, ${grams.value} g` : text,
+    name: text,
     ...(calories.value === '' ? {} : { calories: Number(calories.value) }),
     ...(old.portion ? { portion: old.portion } : {}),
     ...(meal.value ? { meal: meal.value } : {}),
@@ -1624,14 +1517,10 @@ function submitExtra(form) {
   if (meal.value) setMealHidden(document.querySelector(`.hide-meal-btn[data-day="${day}"][data-meal="${meal.value}"]`), false);
   resetExtraForm(form);
   buildPlanAndShoppingList();
-  renderDishNames();
 }
 
 function resetExtraForm(form) {
   form.reset();
-  ['size', 'grams', 'calories'].forEach(field => { form.elements[field].dataset.typed = ''; });
-  form.dataset.product = '';
-  showProducts(form, null);
   form.dataset.editing = '';
   form.dataset.open = '';
   updateExtraForm(form);
@@ -1645,12 +1534,9 @@ function openExtraForm(day, { meal = '', id = '' }) {
   form.dataset.open = 'yes';
   form.elements.meal.value = extra?.meal || meal;
   if (extra) {
-    const { name, grams } = splitExtraName(extra.name);
     form.dataset.editing = id;
-    form.elements.name.value = name;
-    form.elements.grams.value = grams || '';
+    form.elements.name.value = extra.name;
     form.elements.calories.value = Number.isFinite(extra.calories) ? extra.calories : '';
-    ['grams', 'calories'].forEach(field => { form.elements[field].dataset.typed = 'yes'; }); // zapisane liczby zostają, dopóki się ich nie zmieni
   }
   updateExtraForm(form);
   form.scrollIntoView({ block: 'center' });
@@ -1663,32 +1549,26 @@ function keepExtraForms() {
     day: form.dataset.day,
     editing: form.dataset.editing || '',
     open: form.dataset.open || '',
-    product: form.dataset.product || '',
-    fields: ['name', 'meal', 'size', 'kind', 'grams', 'calories'].map(field => [field, form.elements[field].value, form.elements[field].dataset.typed || '']),
+    fields: ['name', 'meal', 'calories'].map(field => [field, form.elements[field].value]),
     focused: form.contains(document.activeElement) ? document.activeElement.name : ''
   }));
-  return () => kept.forEach(({ day, fields, focused, editing, open, product }) => {
+  return () => kept.forEach(({ day, fields, focused, editing, open }) => {
     const form = extraForms().find(item => item.dataset.day === day);
-    Object.assign(form.dataset, { editing, open, product });
-    fields.forEach(([field, value, typed]) => {
-      form.elements[field].value = value;
-      form.elements[field].dataset.typed = typed;
-    });
+    Object.assign(form.dataset, { editing, open });
+    fields.forEach(([field, value]) => { form.elements[field].value = value; });
     updateExtraForm(form);
     if (focused) form.elements[focused]?.focus();
   });
 }
 
 function setupExtraForms() {
-  renderDishNames();
   const plan = document.getElementById('plan-output');
   plan.addEventListener('input', event => {
     const form = event.target.closest('.extra-form');
-    if (form) updateExtraForm(form, event.target.name);
+    if (form) updateExtraForm(form);
   });
   plan.addEventListener('click', event => {
     if (event.target.matches('.extra-cancel')) resetExtraForm(event.target.form);
-    if (event.target.matches('.extra-search-btn')) searchForExtra(event.target.form);
   });
   plan.addEventListener('submit', event => {
     event.preventDefault();

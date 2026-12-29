@@ -139,8 +139,6 @@ const QUESTIONS_LIST = /^Moje pytania:(?:\n- .*)*/m;
 function healthMessage(health = readHealth()) {
   const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
   const details = {
-    injury: () => (health.injuries || []).map(place => lower(INJURIES[place].label)).join(', '),
-    fracture: () => Object.entries(health.fractures || {}).map(([place, date]) => `${lower(FRACTURES[place].label)}${date ? ` (${app.formatDate(date)})` : ''}`).join(', '),
     other: () => health.name
   };
   const lines = (health?.watch || []).map(problem => [HEALTH_PROBLEMS[problem], problem in details ? details[problem]() : health.meds?.[problem]?.name, problem])
@@ -156,13 +154,14 @@ function wellbeingMessages(notes, today = dayKey(new Date())) {
   const current = weekOf(today).start;
   return [dietAddDays(current, -7), current].map(week => {
     const note = notes.find(item => dietInWeek(item.date, week));
-    const lines = note ? [noteEvents(note).join(', '), (note.text || '').trim()].filter(Boolean) : [];
+    const events = note ? noteEvents(note) : [];
+    const lines = [(note?.text || '').trim(), ...(events.length ? ['Wydarzenia tygodnia:', ...events.map(event => `- ${event}`)] : [])].filter(Boolean);
     const title = `Samopoczucie ${short(week)}–${short(dietAddDays(week, 6))}:`;
     return { week, title, label: week === current ? 'ten tydzień' : 'poprzedni tydzień', text: lines.length ? [title, ...lines].join('\n') : '' };
   }).filter(item => item.text);
 }
 
-// Bez danych ze Stravy i bez nazw chorób, leków i urazów.
+// Bez danych ze Stravy i bez nazw chorób i leków.
 function reportQuestions(now = new Date()) {
   const calories = readProfile()?.calories;
   const asked = readAsked();

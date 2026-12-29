@@ -3,14 +3,12 @@
 // Do e-maila dla dietetyka wchodzi tylko po kliknięciu właścicielki (healthMessage w dietitian.js).
 // Ostrzeżenie nigdy nie wymienia problemu ani leku, bo widać je na ekranie. Progi są ogólne i nie zastępują lekarza.
 
-const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], meds: { sleeping: { name } }, injuries: ['knee', …], fractures: { ankle: 'data albo pusto' }, name: 'nazwa przy „Inne”', look: ['weight', …] }
+const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], meds: { sleeping: { name } }, name: 'nazwa przy „Inne”', look: ['weight', …] }
 const HEALTH_PROBLEMS = {
   heart: 'Nadciśnienie lub serce',
   diabetes: 'Cukrzyca lub insulinooporność',
   thyroid: 'Tarczyca',
   joints: 'Stawy lub kręgosłup',
-  injury: 'Urazy',
-  fracture: 'Złamania',
   kidney: 'Nerki',
   gallstones: 'Kamica żółciowa',
   lymph: 'Zastoje limfy',
@@ -27,7 +25,7 @@ const HEALTH_NAME_LENGTH = 80;
 const HEALTH_INFO = {
   heart: {
     weight: { text: 'Dodatkowe kilogramy obciążają serce i podnoszą ciśnienie. Nagły przyrost może oznaczać zatrzymanie wody.', warn: 'przyrost ponad 2 kg w 7 dni' },
-    training: { text: 'Regularny, umiarkowany ruch pomaga obniżyć ciśnienie. Bardzo intensywny wysiłek ustal najpierw z lekarzem.', warn: 'trening interwałowy albo o wysokiej intensywności' },
+    training: { text: 'Regularny, umiarkowany ruch pomaga obniżyć ciśnienie. Bardzo intensywny wysiłek ustal najpierw z lekarzem.', warn: 'intensywny trening. Aplikacja ocenia to z kalorii, czasu i wagi, a przy wpisie ręcznym bez kalorii według wybranego wysiłku' },
     food: { text: 'Mniej soli pomaga obniżyć ciśnienie. Soli aplikacja nie liczy.' },
     source: 'NHS, British Heart Foundation, Heart Failure Matters'
   },
@@ -47,19 +45,6 @@ const HEALTH_INFO = {
     weight: { text: 'Niższa waga zmniejsza obciążenie kolan i ból.' },
     training: { text: 'Spacer, rower i pływanie obciążają stawy mniej niż bieganie. Pomagają też ćwiczenia wzmacniające.', warn: 'bieganie, trening od 60 minut albo 4 dni treningów z rzędu' },
     source: 'badanie IDEA (dieta i ruch przy chorobie kolan) i przeglądy badań'
-  },
-  injury: {
-    training: { text: 'Przy zwykłym skręceniu lub naciągnięciu pierwsze 2–3 dni to odpoczynek, chłodzenie i ucisk. Potem ruszaj tym miejscem, gdy ból na to pozwala. Biegania i dużego wysiłku unikaj do 8 tygodni. Po wygojeniu odznacz uraz.', warn: 'przy nogach i plecach bieganie lub intensywny trening, przy plecach i rękach trening siłowy' },
-    food: { text: 'Przez pierwsze dni po urazie bez alkoholu.' },
-    urgent: 'trzask w chwili urazu, zmieniony kształt, drętwienie, sina lub zimna skóra. Skontaktuj się z lekarzem także wtedy, gdy nie możesz stanąć na nodze albo ból i obrzęk narastają.',
-    source: 'NHS. Które treningi obciążają dane miejsce, to założenie aplikacji'
-  },
-  fracture: {
-    weight: { text: 'Zbyt niska waga osłabia kości. Jeśli kość pękła po lekkim upadku, zapytaj lekarza o badanie gęstości kości.' },
-    training: { text: 'Ból zwykle mija dużo wcześniej, niż kość odzyska wytrzymałość, więc o powrót do sportu i dźwigania zapytaj lekarza. Po wygojeniu kości wzmacniają spacery i ćwiczenia siłowe.', warn: 'w czasie gojenia wybranego miejsca bieganie, trening siłowy, intensywny lub zajęcia sportowe. Bez daty aplikacja przyjmuje, że kość jeszcze się goi' },
-    food: { text: 'Kościom potrzebne są wapń (dorosły około 700 mg dziennie, np. nabiał), białko i witamina D, zimą z suplementu. Ogranicz sól i alkohol, nie pal. Wapnia aplikacja nie liczy.' },
-    urgent: 'silny ból po upadku, zmieniony kształt, drętwienie, sina lub zimna skóra, za ciasny gips, a przy żebrach duszność albo narastający ból w klatce piersiowej.',
-    source: 'NHS, AAOS'
   },
   gallstones: {
     weight: { text: 'Szybkie chudnięcie i powtarzające się chudnięcie i tycie zwiększają ryzyko kamieni. Lepszy jest spokojny spadek, na początek 5–10% wagi w około 6 miesięcy.', warn: 'spadek ponad 2 kg w 7 dni, a jak u każdego także zmiana szybsza niż 1% na tydzień' },
@@ -132,45 +117,6 @@ const MEDICINES = {
 // Składniki rozpoznane we wpisie, może być ich kilka: [['Sertralina', { … }]].
 const knownMedicines = (group, name) => Object.entries(MEDICINES[group] || {}).filter(([, { find }]) => find.test(name));
 
-// Najczęstsze miejsca urazów (NHS: skręcenia, naciągnięcia, ścięgna). run: bieganie i duży wysiłek, lift: trening siłowy.
-const LEG_ADVICE = 'bez biegania, skakania i dużego wysiłku, dopóki się nie wygoi.';
-const ARM_ADVICE = 'bez dźwigania, mocnego ściskania i skręcania, jeśli nasilają ból.';
-const INJURIES = {
-  ankle: { label: 'Kostka lub stopa', run: true, training: LEG_ADVICE },
-  knee: { label: 'Kolano', run: true, training: LEG_ADVICE },
-  leg: { label: 'Mięśnie nóg', run: true, training: LEG_ADVICE },
-  back: { label: 'Plecy', run: true, lift: true, training: 'bez dźwigania, biegania i dużego wysiłku, dopóki się nie wygoi.' },
-  hand: { label: 'Nadgarstek lub kciuk', lift: true, training: ARM_ADVICE },
-  arm: { label: 'Bark lub łokieć', lift: true, training: ARM_ADVICE }
-};
-
-// Zwykły czas gojenia w tygodniach (NHS, a biodro i kręgosłup według ogólnych „3–6 miesięcy” AAOS). Ostrzeżenia trwają do górnej granicy.
-const FRACTURES = {
-  toe: { label: 'Palec stopy', weeks: 6, time: '4–6 tygodni' },
-  ankle: { label: 'Kostka lub stopa', weeks: 8, time: '6–8 tygodni' },
-  leg: { label: 'Noga', weeks: 12, time: '6–12 tygodni' },
-  hip: { label: 'Biodro lub miednica', weeks: 26, time: 'kilka miesięcy' },
-  spine: { label: 'Kręgosłup', weeks: 26, time: 'kilka miesięcy' },
-  ribs: { label: 'Żebra', weeks: 6, time: '2–6 tygodni' },
-  collarbone: { label: 'Obojczyk', weeks: 8, time: '6–8 tygodni' },
-  arm: { label: 'Ręka lub nadgarstek', weeks: 12, time: '6–12 tygodni' }
-};
-const isHealing = ([place, date], now) => !date || reminderAge(date, now) < FRACTURES[place].weeks * 7;
-
-// Przy urazie i gojącym się złamaniu aplikacja nie zachęca do treningu.
-function isRecovering(now = new Date(), health = readHealth()) {
-  return isWatched(health, 'injury') || (isWatched(health, 'fracture') && Object.entries(health.fractures || {}).some(item => isHealing(item, now)));
-}
-
-// Opis na kartę: ile minęło i czy to jeszcze zwykły czas gojenia.
-function fractureText([place, date], now = new Date()) {
-  const usual = `Zwykle goi się ${FRACTURES[place].time}, czasem dłużej.`;
-  if (!date) return `wpisz datę, a aplikacja policzy czas gojenia. ${usual}`;
-  const age = reminderAge(date, now);
-  const passed = age < 14 ? (age ? `minęło ${inDays(age).replace('1 dnia', '1 dzień')}` : 'dzisiaj') : `minęło ${Math.floor(age / 7)} tyg.`;
-  return `${reminderDate(date)}, ${passed} ${usual} ${isHealing([place, date], now) ? 'To jeszcze czas gojenia.' : 'Ten czas minął, więc aplikacja już o nim nie ostrzega.'}`;
-}
-
 const LIMBS = { arms: 'ramienia', thighs: 'uda', calf: 'łydki' };
 const LIMB_CM = 2; // 2 cm to częsty próg różnicy między kończynami; użycie go do zmiany w czasie to założenie aplikacji
 const FAST_WEEKLY = 0.01; // zmiana wagi na tydzień
@@ -178,7 +124,9 @@ const SUDDEN_KG = 2; // przyrost w kilka dni, od którego radzi się zgłosić d
 const MAX_PROTEIN = 1.3; // g na kg wagi dziennie (KDIGO 2024)
 const LONG_TRAINING = 60; // minuty; ten próg i następny to założenia aplikacji
 const LONG_WALK = 30; // minuty; od tylu spacer też może obniżyć cukier
-const TRAINING_STREAK = 4; // dni z rzędu
+const TRAINING_STREAK = 4; // dni z rzędu, przy stawach
+const NO_REST_STREAK = 6; // dni z rzędu, u każdego: zaleca się co najmniej 1 dzień odpoczynku w tygodniu, więc siódmy ma być wolny
+const SHORT_WORKOUT = 15; // minuty; krótszy ruch, np. dojazd rowerem, nie liczy się do przeciążenia (założenie aplikacji)
 const MORNING_HOUR = 10; // trening przed tą godziną wypada jeszcze w czasie możliwej porannej senności
 const SLOW_CHANGE = 0.02; // zmiana wagi wbrew celowi w ciągu 2–6 tygodni
 const LOW_BMI = 18.5; // poniżej waga jest uznawana za zbyt niską
@@ -193,10 +141,7 @@ function cleanHealth(data) {
   const meds = Object.fromEntries(Object.keys(MEDICINES).filter(group => watch.includes(group))
     .map(group => [group, { name: text(data.meds?.[group]?.name) }])
     .filter(([, { name }]) => name));
-  const injuries = watch.includes('injury') ? known(data.injuries, INJURIES) : [];
-  const isPast = date => isReminderDate(date) && date <= dayKey(new Date());
-  const fractures = watch.includes('fracture') ? Object.fromEntries(known(Object.keys(data.fractures || {}), FRACTURES).map(place => [place, isPast(data.fractures[place]) ? data.fractures[place] : ''])) : {};
-  const clean = { watch, ...(Object.keys(meds).length ? { meds } : {}), ...(injuries.length ? { injuries } : {}), ...(Object.keys(fractures).length ? { fractures } : {}) };
+  const clean = { watch, ...(Object.keys(meds).length ? { meds } : {}) };
   if (!watch.includes('other')) return clean;
   return { ...clean, name: text(data.name), look: known(data.look, HEALTH_LOOK) };
 }
@@ -208,6 +153,12 @@ function saveHealth(data) {
   if (clean) localStorage.setItem(HEALTH_KEY, JSON.stringify(clean));
   else localStorage.removeItem(HEALTH_KEY);
 }
+
+// Usunięte pola (dawka, urazy, złamania) znikają też z pamięci urządzenia, przy pierwszym otwarciu dowolnej strony.
+function forgetOldHealth() {
+  if (/"(dose|injury|injuries|fracture|fractures)"/.test(localStorage.getItem(HEALTH_KEY) || '')) saveHealth(readHealth());
+}
+forgetOldHealth();
 
 const isWatched = (health, problem) => Boolean(health?.watch.includes(problem));
 const isLookedAt = (health, area) => isWatched(health, 'other') && health.look.includes(area);
@@ -235,16 +186,39 @@ function healthWeights() {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-// Wpisy ręczne i kopia ze Stravy w jednej postaci: { date, kind, minutes, hard, run, time }. Godzinę zna tylko Strava.
+// Wysiłek na potrzeby właścicielki: w „Treningach” i w ostrzeżeniach. Podział na typy (siłowy, cardio…) jest tylko dla dietetyka.
+// low, medium i high to te same wartości, które zapisuje formularz. from: kcal na kg wagi na godzinę (MET), granice 3 i 6 według WHO.
+const EFFORTS = {
+  low: { label: 'lekki', from: 0 },
+  medium: { label: 'umiarkowany', from: 3 },
+  high: { label: 'intensywny', from: 6 }
+};
+// Waga z dnia treningu albo wcześniejsza, a gdy takiej nie ma, najstarsza.
+const weightOn = (weights, date) => (weights.filter(item => item.date <= date).pop() || weights[0])?.value;
+// Klucz z EFFORTS albo pusty tekst, gdy brakuje kalorii, czasu lub wagi. Nazwa się nie liczy, bo może być dowolna.
+function trainingEffort({ date, calories, seconds }, weights = healthWeights()) {
+  const perHour = calories / weightOn(weights, date) / (seconds / 3600);
+  if (!(calories > 0 && seconds > 0 && perHour > 0)) return '';
+  return Object.keys(EFFORTS).filter(key => perHour >= EFFORTS[key].from).pop();
+}
+// Wpis ręczny: najpierw z kalorii, a bez nich to, co wybrano w formularzu.
+const manualEffort = (item, weights) => trainingEffort({ date: item.date, calories: item.calories, seconds: 60 * trainingMinutes({ ...item, description: String(item.description || '') }) }, weights)
+  || (Object.hasOwn(EFFORTS, item.intensity || '') ? item.intensity : '');
+// Treningi według wysiłku: [{ label, some }]. Nieocenione na końcu.
+const effortGroups = (list, effortOf) => [...Object.entries(EFFORTS).map(([key, { label }]) => [key, label]), ['', 'bez oceny']]
+  .map(([key, label]) => ({ key, label, some: list.filter(item => effortOf(item) === key) })).filter(({ some }) => some.length);
+
+// Wpisy ręczne i kopia ze Stravy w jednej postaci: { date, kind, minutes, hard, run, workout, time }. Godzinę zna tylko Strava.
 function healthTrainings() {
+  const weights = healthWeights();
   const manual = healthList('measurements_training_v1').filter(item => isReminderDate(item?.date))
-    .map(item => ({ date: item.date, kind: item.type === 'walk' ? 'other' : item.type, minutes: trainingMinutes({ ...item, description: String(item.description || '') }), intensity: item.intensity, text: String(item.description || '') }));
+    .map(item => ({ date: item.date, kind: item.type === 'walk' ? 'other' : item.type, type: item.type === 'walk' ? 'Walk' : '', minutes: trainingMinutes({ ...item, description: String(item.description || '') }), hard: manualEffort(item, weights) === 'high', text: String(item.description || '') }));
   const copy = readStrava();
-  const synced = copy ? mergeStravaDuplicates(copy.activities).map(item => ({ date: item.date, kind: item.kind, minutes: Math.round(item.seconds / 60), text: item.name, time: item.local.slice(11), isRun: /^(Run|TrailRun|VirtualRun)$/.test(item.type) })) : [];
-  return [...manual, ...synced].map(({ date, kind, minutes, intensity, text, isRun, time = '' }) => ({
-    date, kind, minutes, time,
-    hard: kind === 'interval' || intensity === 'high',
-    run: kind !== 'other' && Boolean(isRun || /bieg/i.test(text))
+  const synced = copy ? mergeStravaDuplicates(copy.activities).map(item => ({ date: item.date, kind: item.kind, type: item.type, minutes: Math.round(item.seconds / 60), hard: trainingEffort(item, weights) === 'high', text: item.name, time: item.local.slice(11), isRun: /^(Run|TrailRun|VirtualRun)$/.test(item.type) })) : [];
+  return [...manual, ...synced].map(({ date, kind, type, minutes, hard, text, isRun, time = '' }) => ({
+    date, kind, minutes, time, hard,
+    run: kind !== 'other' && Boolean(isRun || /bieg/i.test(text)),
+    workout: isWorkout({ kind, type, text }) // activity.js: bez spacerów i rozciągania
   }));
 }
 
@@ -395,11 +369,28 @@ function limbWarnings(now = new Date(), health = readHealth()) {
   return grown ? [warning(`obwód ${LIMBS[grown.limb]} wzrósł o ${oneDecimal(grown.cm)} cm w ciągu ${inDays(grown.days)}. Zmierz jeszcze raz w tym samym miejscu, a jeśli wynik się powtórzy, powiedz o tym lekarzowi. Przy zaczerwienionej, gorącej skórze lub gorączce zrób to od razu.`)] : [];
 }
 
-// Dotyczy treningów z dzisiaj i wczoraj.
+// Przeciążenie: brak dnia odpoczynku albo intensywne treningi dzień po dniu. Wystarcza do tego 7 dni, bo tyle ma kopia ze Stravy.
+// Dlatego nie ma tu porównania z wcześniejszymi tygodniami. streak: ile dni treningów z rzędu trwa do dziś albo do wczoraj.
+function trainingLoad(trainings, now) {
+  const real = trainings.filter(item => item.workout && !(item.minutes > 0 && item.minutes < SHORT_WORKOUT)); // bez podanego czasu też się liczy
+  const isOn = (back, test = () => true) => real.some(item => item.date === daysAgo(now, back) && test(item));
+  const from = isOn(0) ? 0 : 1; // dzisiaj można jeszcze odpocząć
+  let streak = 0;
+  while (isOn(from + streak)) streak += 1;
+  const isHard = item => item.hard;
+  const reasons = [
+    streak >= NO_REST_STREAK && `treningi są już ${streak} dni z rzędu`,
+    isOn(from, isHard) && isOn(from + 1, isHard) && 'intensywne treningi były dzień po dniu'
+  ].filter(Boolean);
+  return { streak, text: reasons.length ? warning(`${reasons.join(', a ')}. ${from ? 'Dziś' : 'Jutro'} odpocznij albo wybierz spokojny spacer. Jeśli zmęczenie, ból mięśni lub gorszy sen nie mijają, zrób dłuższą przerwę.`) : '' };
+}
+
+// Przeciążenie ostrzega każdego, reszta zależy od zaznaczonych problemów i dotyczy treningów z dzisiaj i wczoraj.
 function trainingWarnings(now = new Date(), health = readHealth()) {
-  if (!health) return [];
-  const list = [];
   const trainings = healthTrainings();
+  const load = trainingLoad(trainings, now);
+  const list = load.text ? [load.text] : [];
+  if (!health) return list;
   const recent = [['dziś', daysAgo(now, 0)], ['wczoraj', daysAgo(now, 1)]]
     .map(([word, date]) => ({ word, date, items: trainings.filter(item => item.date === date) }));
   const find = test => recent.map(day => ({ ...day, item: day.items.find(test) })).find(day => day.item);
@@ -416,34 +407,11 @@ function trainingWarnings(now = new Date(), health = readHealth()) {
     if (hungry) list.push(warning(`${hungry.word} był ruch, a posiłek jest oznaczony ✕. Uważaj na drżenie, poty i osłabienie, także kilka godzin po wysiłku. Postępuj wtedy tak, jak zalecił lekarz.`));
   }
   const run = find(item => item.run);
-  const injured = isWatched(health, 'injury') ? (health.injuries || Object.keys(INJURIES)).map(key => INJURIES[key]) : []; // bez wyboru miejsca pilnuje wszystkich
-  const healing = isWatched(health, 'fracture') && Object.entries(health.fractures || {}).some(item => isHealing(item, now));
-  const noRun = healing || injured.some(item => item.run);
-  const strain = healing && [
-    run && `${run.word} było bieganie`,
-    hard && `${hard.word} był intensywny trening`,
-    ...[['strength', 'był trening siłowy'], ['sport', 'były zajęcia sportowe']].map(([kind, text]) => { const day = find(item => item.kind === kind); return day && `${day.word} ${text}`; })
-  ].filter(Boolean);
-  if (strain?.length) {
-    list.push(warning(`${strain.join(', ')}. W Twojej sytuacji to jeszcze czas gojenia. Ból mija wcześniej, niż wracają siły, więc z takim wysiłkiem poczekaj na zgodę lekarza.`));
-  } else if (injured.length) {
-    const lift = injured.some(item => item.lift) && find(item => item.kind === 'strength');
-    const reasons = [
-      noRun && run && `${run.word} było bieganie`,
-      noRun && hard && `${hard.word} był intensywny trening`,
-      lift && `${lift.word} był trening siłowy`
-    ].filter(Boolean);
-    if (reasons.length) list.push(warning(`${reasons.join(', ')}. W Twojej sytuacji to może być za wcześnie. Jeśli ból lub obrzęk narasta, zrób przerwę i skontaktuj się z lekarzem.`));
-  }
   if (isWatched(health, 'joints')) {
-    const active = back => trainings.some(item => item.date === daysAgo(now, back) && isExercise(item));
-    const from = active(0) ? 0 : 1; // dzisiaj można jeszcze odpocząć
-    let streak = 0;
-    while (active(from + streak)) streak += 1;
     const reasons = [
-      run && !noRun && `${run.word} było bieganie`, // przy urazie mówi już o tym ostrzeżenie wyżej
+      run && `${run.word} było bieganie`,
       long && `${long.word} trening trwał ${long.item.minutes} min`,
-      streak >= TRAINING_STREAK && `treningi są już ${streak} dni z rzędu`
+      load.streak >= TRAINING_STREAK && load.streak < NO_REST_STREAK && `treningi są już ${load.streak} dni z rzędu` // dłuższą serię opisuje już ostrzeżenie o przeciążeniu
     ].filter(Boolean);
     if (reasons.length) list.push(warning(`${reasons.join(', ')}. Jeśli ból trwa ponad godzinę po treningu, było za dużo. Łagodniejsze są rower i pływanie.`));
   }

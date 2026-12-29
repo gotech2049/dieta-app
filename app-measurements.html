@@ -174,7 +174,7 @@
             <label for="note-date">Tydzień</label>
             <div id="note-weeks" class="note-weeks" role="group" aria-label="Tydzień wpisu"></div>
             <select id="note-date"></select>
-            <p id="note-existing" class="field-hint" hidden>Ten tydzień ma już wpis, zapis go uzupełni. Aby go zmienić, kliknij przy nim „popraw”.</p>
+            <p id="note-existing" class="field-hint" hidden>Ten tydzień ma już wpis. <button type="button" class="note-edit-existing" data-click="app.editWeekNote()">Popraw go</button></p>
           </div>
           <div class="input-group">
             <label for="note-text">Jak się czujesz i jak oceniasz ten czas?</label>
@@ -185,7 +185,7 @@
             <div id="note-tags" class="note-tags" role="group" aria-labelledby="note-week"></div>
             <input id="note-other" class="note-other hidden" type="text" maxlength="40" autocomplete="off" placeholder="np. wyjazd" aria-label="Inne: co wystąpiło" />
             <p class="field-hint">Tydzień bez pomiarów zaznaczysz w oknie nowego pomiaru.</p>
-            <p class="field-hint">Dietetyk zobaczy tylko to, co zaznaczysz, i „Inne”, bez tekstu powyżej.</p>
+            <p class="field-hint">W tabeli dietetyk zobaczy tylko to, co zaznaczysz, i „Inne”. Tekst powyżej możesz dodać do wiadomości.</p>
           </div>
           <button id="note-save" class="primary" data-click="app.saveNote()" style="width: 100%;">Zapisz</button>
           <button id="note-cancel" class="hidden" data-click="app.resetNoteForm()" style="width: 100%; margin-top: 8px;">Anuluj poprawianie</button>

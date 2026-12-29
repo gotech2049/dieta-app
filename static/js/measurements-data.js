@@ -31,7 +31,6 @@ const REPORT_TRAININGS = ['strength', 'cardio', 'interval', 'sport', 'other']; /
 const reportCategory = type => REPORT_TRAININGS.includes(type) ? type : 'other'; // elastyczność to w raporcie „Inne”
 const REPORT_LIMITS = { count: 50, minutes: 5000 };
 const REPORT_KIND_LENGTH = 80; // jaki to był trening, np. „bieganie, rower”
-const INTENSITY_LABELS = { low: 'niska', medium: 'średnia', high: 'wysoka' };
 const DOUBLE_READING_KEY = 'measurements_double_reading_v1'; // „Mierzę dwa razy”, osobno na każdym urządzeniu
 const READING_LIMIT = 1; // cm: przy większej różnicy potrzebny jest trzeci pomiar
 const CHART_SERIES = { weight: 'Waga', ...CIRCUMFERENCE_LABELS };

@@ -788,6 +788,29 @@ textarea {
   margin-top: 8px;
 }
 
+.note-events ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note-events li::before {
+  content: "– ";
+}
+
+#notes-tab :is(textarea, input, button.primary):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.note-edit-existing {
+  width: auto;
+  min-height: 0;
+  padding: 6px 12px;
+  margin-left: 6px;
+  font-size: 0.8rem;
+}
+
 .note-tags input {
   flex: none; /* przy dwuwierszowym opisie kratka nie może się skurczyć */
   width: 18px;
@@ -918,8 +941,6 @@ textarea {
 }
 
 #health-other,
-#health-injury,
-#health-fracture,
 .health-med {
   margin: 14px 0;
 }
@@ -928,15 +949,6 @@ textarea {
   margin-bottom: 8px;
 }
 
-#fracture-dates {
-  margin-top: 12px;
-}
-
-#fracture-dates [hidden] {
-  display: none;
-}
-
-#fracture-dates,
 .health-med .report-fields {
   max-width: 720px;
 }
@@ -2268,14 +2280,28 @@ input[type="date"] {
     font-size: 16px !important;
   }
 
-  /* iPhone: puste pole daty jest niższe od innych, a data stoi na środku */
+  /* iPhone: pole daty ma własną szerokość (wystaje z kolumny), puste jest niższe od innych, a data stoi na środku */
   input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
     min-width: 0;
+    max-width: 100%;
     min-height: 50px;
   }
 
   input::-webkit-date-and-time-value {
     text-align: left;
+  }
+
+  /* iPhone: w Ustawieniach pola jedno pod drugim, żeby data nie nachodziła na pole obok ani nie wychodziła z ramki */
+  @media (max-width: 600px) {
+    .settings-page .report-fields .input-group {
+      grid-column: 1 / -1;
+      min-width: 0;
+      overflow: hidden;
+    }
   }
 }
 
@@ -2308,8 +2334,17 @@ input[type="date"] {
 
   .note-tags:has(label:nth-of-type(3)) {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); /* wąski ekran: jedna kolumna */
     gap: 10px 12px;
+  }
+
+  .note-tags label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .settings-page .report-fields {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
   }
 
   .chart-series {

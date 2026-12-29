@@ -60,22 +60,13 @@ let app = {
   // „Na co uważać” zapisuje się od razu po zaznaczeniu, tylko w tej przeglądarce (health.js).
   setUpHealth() {
     const boxes = (names, chosen) => Object.entries(names).map(([key, label]) => `<label><input type="checkbox" value="${key}" ${chosen?.includes(key) ? 'checked' : ''} />${label}</label>`).join('');
-    if ((localStorage.getItem(HEALTH_KEY) || '').includes('"dose"')) saveHealth(readHealth()); // dawne pole „Dawka” znika z pamięci
     const health = readHealth();
     const problems = document.getElementById('health-problems');
     const look = document.getElementById('health-look');
     const name = document.getElementById('health-name');
     problems.innerHTML = boxes(HEALTH_PROBLEMS, health?.watch);
     look.innerHTML = boxes(HEALTH_LOOK, health?.look);
-    const injuries = document.getElementById('health-injuries');
-    injuries.innerHTML = boxes(Object.fromEntries(Object.entries(INJURIES).map(([key, { label }]) => [key, label])), health?.injuries);
     name.value = health?.name || '';
-    // Data przy każdym zaznaczonym miejscu złamania. Pole zostaje, gdy miejsce jest odznaczone, tylko się chowa.
-    const places = document.getElementById('health-fractures');
-    const dates = document.getElementById('fracture-dates');
-    places.innerHTML = boxes(Object.fromEntries(Object.entries(FRACTURES).map(([key, { label }]) => [key, label])), Object.keys(health?.fractures || {}));
-    dates.innerHTML = Object.entries(FRACTURES).map(([key, { label }]) => `<div class="input-group" data-place="${key}"><label for="fracture-${key}">${label}: data złamania</label><input id="fracture-${key}" type="date" max="${dayKey(new Date())}" value="${health?.fractures?.[key] || ''}" /></div>`).join('');
-    const readFractures = () => Object.fromEntries(checked(places).map(key => [key, document.getElementById(`fracture-${key}`).value]));
     const medInput = group => document.getElementById(`med-${group}-name`);
     const readMeds = () => Object.fromEntries(Object.keys(MEDICINES).map(group => [group, { name: medInput(group).value }]));
     Object.entries(MEDICINES).forEach(([group, list]) => {
@@ -87,11 +78,8 @@ let app = {
     const showChosen = added => {
       const chosen = checked(problems);
       document.getElementById('health-other').hidden = !chosen.includes('other');
-      document.getElementById('health-injury').hidden = !chosen.includes('injury');
       Object.keys(MEDICINES).forEach(group => { document.getElementById(`med-${group}`).hidden = !chosen.includes(group); });
-      document.getElementById('health-fracture').hidden = !chosen.includes('fracture');
-      dates.querySelectorAll('[data-place]').forEach(item => { item.hidden = !checked(places).includes(item.dataset.place); });
-      const current = cleanHealth({ watch: chosen, meds: readMeds(), injuries: checked(injuries), fractures: readFractures() }) || {};
+      const current = cleanHealth({ watch: chosen, meds: readMeds() }) || {};
       const cards = document.getElementById('health-cards');
       const open = [...cards.querySelectorAll('[open]')].map(card => card.dataset.problem);
       cards.innerHTML = chosen.map(problem => this.healthCard(problem, checked(look), problem === added || open.includes(problem), current)).join('');
@@ -101,7 +89,7 @@ let app = {
       // Po wpisaniu składnika też otwiera kartę, bo pojawia się w niej nowy opis.
       const medicine = Object.keys(MEDICINES).find(group => event.target === medInput(group) && event.target.value.trim());
       showChosen(medicine || (problems.contains(event.target) && event.target.checked ? event.target.value : ''));
-      saveHealth({ watch: checked(problems), meds: readMeds(), injuries: checked(injuries), fractures: readFractures(), name: name.value, look: checked(look) });
+      saveHealth({ watch: checked(problems), meds: readMeds(), name: name.value, look: checked(look) });
       renderReminders();
       document.getElementById('health-saved').textContent = '✓ Zapisano na tym urządzeniu.';
     });
@@ -109,12 +97,11 @@ let app = {
   },
 
   // Przy „Inne” aplikacja pilnuje tylko tego, co wybrano.
-  healthCard(problem, look, isOpen, { meds = {}, injuries = [], fractures = {} }) {
+  healthCard(problem, look, isOpen, { meds = {} }) {
     const { source, urgent, ...areas } = HEALTH_INFO[problem];
     const medicine = meds[problem]?.name || '';
-    const places = { injury: injuries.map(key => [INJURIES[key].label, INJURIES[key]]), fracture: Object.entries(fractures).map(item => [FRACTURES[item[0]].label, { training: fractureText(item) }]) }[problem];
-    const known = places || knownMedicines(problem, medicine);
-    const label = places ? known.map(([item]) => item).join(', ') : this.escapeHtml(medicine);
+    const known = knownMedicines(problem, medicine);
+    const label = this.escapeHtml(medicine);
     // Wiersz jest też wtedy, gdy mówi o nim tylko opis składnika.
     const rows = Object.keys(HEALTH_LOOK).filter(area => areas[area] || known.some(([, about]) => about[area])).map(area => {
       const { title = HEALTH_LOOK[area], text, warn } = areas[area] || {};

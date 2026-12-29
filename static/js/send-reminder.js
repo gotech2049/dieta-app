@@ -93,7 +93,7 @@ function planReminder(now = new Date()) {
 
 // Krótki tekst o dniu treningu na stronę główną, od popołudnia. W „Treningach” jest pełny: activityAlert.
 function activityReminder(now = new Date()) {
-  if (now.getHours() < ACTIVITY_FROM_HOUR || isRecovering(now)) return ''; // health.js
+  if (now.getHours() < ACTIVITY_FROM_HOUR) return '';
   const stored = reminderData('measurements_training_v1');
   const copy = readStrava();
   const today = dayKey(now);

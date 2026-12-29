@@ -203,21 +203,22 @@ const strava = {
   renderWeek({ items }) {
     if (!items.length) return '<div class="strava-week is-empty"><span class="strava-sum">bez treningu</span></div>';
     const distance = sumOf(items, 'distance');
-    // Jeden opis: rodzaje, a po nich suma. Przy jednym rodzaju jego czas to już suma.
-    const groups = Object.entries(TRAINING_LABELS).map(([kind, label]) => ({ label, some: items.filter(item => item.kind === kind) })).filter(({ some }) => some.length);
+    // Jeden opis: wysiłek, a po nim suma. Przy jednym rodzaju wysiłku jego czas to już suma.
+    const weights = healthWeights(); // health.js
+    const groups = effortGroups(items, item => trainingEffort(item, weights));
     const several = groups.length > 1;
-    const kinds = groups.map(({ label, some }) => `${some.length} × ${label}${several ? ` (${formatTime(some)})` : ''}`).join(', ');
+    const kinds = groups.map(({ key, label, some }) => `${some.length} × ${key || several ? label : 'trening'}${several ? ` (${formatTime(some)})` : ''}`).join(', ');
     const sum = [kinds, `${several ? 'razem ' : ''}${formatTime(items)}`, distance ? formatKm(distance) : '', formatCalories(items)].filter(Boolean).join(' · ');
     return `
       <div class="strava-week">
         <span class="strava-sum">${sum}</span>
-        <div class="measurement-list">${items.map(item => this.renderTraining(item)).join('')}</div>
+        <div class="measurement-list">${items.map(item => this.renderTraining(item, weights)).join('')}</div>
       </div>`;
   },
 
-  renderTraining(item) {
+  renderTraining(item, weights) {
     const details = [
-      TRAINING_LABELS[item.kind],
+      EFFORTS[trainingEffort(item, weights)]?.label,
       formatTime([item]),
       item.distance ? formatKm(item.distance) : '',
       item.calories ? `${item.calories} kcal` : '',
