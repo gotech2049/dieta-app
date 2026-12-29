@@ -789,6 +789,7 @@ textarea {
 }
 
 .note-tags input {
+  flex: none; /* przy dwuwierszowym opisie kratka nie może się skurczyć */
   width: 18px;
   height: 18px;
   padding: 0;
@@ -2223,6 +2224,81 @@ input[type="date"] {
   textarea {
     font-size: 16px !important;
   }
+
+  /* iPhone: puste pole daty jest niższe od innych, a data stoi na środku */
+  input[type="date"] {
+    min-width: 0;
+    min-height: 50px;
+  }
+
+  input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+}
+
+/* Telefon: przyciski wygodne dla palca, równe kolumny i każda informacja na liście w swojej linii */
+@media (max-width: 600px) {
+  .section button.primary,
+  .dialog-actions button {
+    min-height: 42px;
+  }
+
+  .tabs .tab-btn {
+    min-height: 40px;
+  }
+
+  .measurement-item {
+    flex-wrap: wrap;
+  }
+
+  .measurement-info {
+    flex-basis: 100%;
+  }
+
+  .measurement-info > * {
+    flex: 1 1 100%;
+  }
+
+  .measurement-actions {
+    margin-left: auto;
+  }
+
+  .note-tags:has(label:nth-of-type(3)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+
+  .chart-series {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .chart-series .chart-filter-btn {
+    min-width: 0;
+    letter-spacing: 0;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  /* nazwa, a pod nią wszystkie etykiety razem */
+  .health-name {
+    flex: 1 1 calc(100% - 40px);
+  }
+
+  .health-card > summary {
+    padding-bottom: 6px;
+  }
+
+  .profile-form .wide-field,
+  :is(#calorie-metrics, #training-metrics, #strava-recent) > .metric-tile:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Przenosi się do nowej linii w całości */
+.keep-together {
+  display: inline-block;
 }
 
 /* Zakładki na telefonie: trzy i dwie w rzędzie */

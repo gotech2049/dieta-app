@@ -518,7 +518,7 @@ let app = {
       const texts = values.map(({ text, since, change }) => `${text}${change ? ` ${change(bases.length > 1 ? ` ${since}` : '')}` : ''}`);
       return this.renderEntry(c.id, 'Circumference', `
         <div class="measurement-date">${this.formatWeekAndDate(c.date)}</div>
-        <div class="measurement-value measurement-text">${texts.join(' • ')}${bases.length === 1 ? `<span class="measurement-meta"> (w nawiasach zmiana ${bases[0]})</span>` : ''}</div>
+        <div class="measurement-value measurement-text">${texts.map((text, i) => `<span class="keep-together">${text}${i < texts.length - 1 ? ' •' : ''}</span>`).join(' ')}${bases.length === 1 ? `<span class="measurement-meta"> (w nawiasach zmiana ${bases[0]})</span>` : ''}</div>
       `, c.date);
     }));
     this.renderCircumferenceMetrics(this.sinceStart(this.circumferences));

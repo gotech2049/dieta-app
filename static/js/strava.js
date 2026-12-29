@@ -132,7 +132,7 @@ const strava = {
       <div class="metric-tile">
         <span class="metric-label">${label}</span>
         <span class="metric-value">${value}</span>
-        <span class="metric-sub">poprzednie 7 dni: ${before}</span>
+        <span class="metric-sub">poprzednie 7 dni: <span class="keep-together">${before}</span></span>
       </div>`;
     document.getElementById('strava-recent').innerHTML =
       tile('Treningi', recent.length, earlier.length)

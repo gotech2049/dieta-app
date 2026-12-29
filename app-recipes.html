@@ -2297,6 +2297,51 @@ button:hover {
   }
 }
 
+/* Przenosi się do nowej linii w całości */
+.keep-together {
+  display: inline-block;
+}
+
+/* Telefon: wygodne przyciski i bez kropki, która wchodziła na wybór dnia */
+#recipe-preview-title:focus {
+  outline: none;
+}
+
+@media (max-width: 600px) {
+  .daily-recipe-card::after {
+    display: none;
+  }
+
+  /* „Poniedziałek” i kalorie mieszczą się w jednej linii */
+  .day-header-controls {
+    gap: 4px;
+    padding-right: 42px;
+  }
+
+  .hide-day-btn {
+    font-size: 0.92rem;
+  }
+
+  .day-calories {
+    letter-spacing: 0;
+  }
+
+  #recipe-dialog .collapse-btn,
+  .water-dialog button {
+    min-height: 40px;
+  }
+
+  #copy-day-dialog label {
+    min-height: 36px;
+  }
+
+  #copy-day-dialog input[type="checkbox"] {
+    flex: none;
+    width: 18px;
+    height: 18px;
+  }
+}
+
 /* Czcionka na telefonie: wszystko większe, a najmniejsze napisy mają co najmniej 12 px. */
 @media (max-width: 600px) {
   html {
@@ -2590,7 +2635,7 @@ button:hover {
 
       <dialog id="recipe-preview-dialog" class="water-dialog" aria-labelledby="recipe-preview-title">
         <div class="water-dialog-content">
-          <h3 id="recipe-preview-title">Podgląd przepisu</h3>
+          <h3 id="recipe-preview-title" tabindex="-1">Podgląd przepisu</h3>
           <div id="recipe-preview-details" class="recipe-preview-details"></div>
           <div class="recipe-plan-row" id="recipe-plan-row">
             <span id="recipe-plan-label" class="field-label">Dodaj do planu</span>

@@ -297,6 +297,9 @@ function openRecipePreview(recipe, { saved = false } = {}) {
   // Deser i napój nie mają własnego posiłku w planie - domyślnie II śniadanie.
   document.getElementById('recipe-plan-meal').value = MEAL_TYPES.includes(recipe.type) ? recipe.type : 'lunch';
   dialog.showModal();
+  // Bez tego przeglądarka wybiera listę „Dodaj do planu” i otwiera okno przewinięte na sam dół.
+  document.getElementById('recipe-preview-title').focus();
+  dialog.scrollTop = 0;
 }
 
 // Wstawia przepis do wybranego posiłku w planie tygodnia (jak wybór z listy w planie).
@@ -1153,7 +1156,11 @@ function renderDailyRecipeDetails(selectedByDay, portions = readPortions()) {
     details.open = openRecipes.has(details.dataset.recipe);
     const about = recipe.approximate ? 'ok. ' : '';
     const summary = document.createElement('summary');
-    summary.textContent = `${MEAL_LABELS[meal]} | ${recipe.name}${factor !== 1 ? ` ×${formatPortion(factor)}` : ''} | ${about}${Math.round(nutrition.calories)} kcal`;
+    summary.textContent = `${MEAL_LABELS[meal]} | ${recipe.name}${factor !== 1 ? ` ×${formatPortion(factor)}` : ''} `;
+    const kcal = document.createElement('span');
+    kcal.className = 'keep-together';
+    kcal.textContent = `| ${about}${Math.round(nutrition.calories)} kcal`;
+    summary.append(kcal);
     const isEaten = !isSkipped && Boolean(eaten[day]?.[meal]);
     if (isSkipped || isEaten) {
       const mark = document.createElement('span');
