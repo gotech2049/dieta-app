@@ -1,5 +1,6 @@
 // „Na co uważać” z Ustawień: znane problemy zdrowotne, leki i czerwone ostrzeżenia w modułach.
-// Zapis zostaje tylko w tej przeglądarce: klucz „dieta_…” nie trafia do kopii, na GitHub, do raportu ani do e-maila.
+// Zapis zostaje tylko w tej przeglądarce: klucz „dieta_…” nie trafia do kopii, na GitHub ani do tabeli raportu.
+// Do e-maila dla dietetyka wchodzi tylko po kliknięciu właścicielki (healthMessage w dietitian.js).
 // Ostrzeżenie nigdy nie wymienia problemu ani leku, bo widać je na ekranie. Progi są ogólne i nie zastępują lekarza.
 
 const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], meds: { sleeping: { name } }, injuries: ['knee', …], fractures: { ankle: 'data albo pusto' }, name: 'nazwa przy „Inne”', look: ['weight', …] }

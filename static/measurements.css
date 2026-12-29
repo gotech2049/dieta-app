@@ -1048,6 +1048,11 @@ textarea {
   margin: 16px 0;
 }
 
+.report-message textarea {
+  field-sizing: content; /* pole rośnie z tekstem, żeby przed wysłaniem było widać całość */
+  max-height: 50vh;
+}
+
 .report-questions:empty {
   display: none;
 }
