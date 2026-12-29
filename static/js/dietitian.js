@@ -1,17 +1,9 @@
 // Dla dietetyka: raport z pomiarów i treningów (Excel, PDF, e-mail) oraz przypomnienie o wysłaniu.
 // Dane i synchronizacja są w measurements-data.js, a układ tabeli w dietitian-excel.js.
 
-const SENT_BEFORE_KEY = 'dieta_sent_before'; // data poprzedniej wysyłki, na wypadek odpowiedzi „Jeszcze nie”; w sessionStorage
-
-// Windows nie otwiera dłuższych adresów „mailto:”, i nie zgłasza przy tym błędu.
-const MAIL_LINK_LIMIT = 2000;
-const mailLink = (address, subject, body) => `mailto:${encodeURIComponent(address).replace('%40', '@')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
-
-function openMailDraft(address, subject, body) {
-  const link = document.createElement('a');
-  link.href = mailLink(address, subject, body);
-  link.click();
-}
+// Komputer: gotowa wiadomość w Gmailu, z adresem, tematem i akapitami. Za długi adres strony Gmail odrzuca.
+const MAIL_LINK_LIMIT = 6000;
+const mailLink = (address, subject, body) => `https://mail.google.com/mail/?${[['view', 'cm'], ['fs', '1'], ['to', address], ['su', subject], ['body', body.replace(/\n/g, '\r\n')]].map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join('&')}`;
 
 // Numery tygodni w skrócie i z datami, np. „1–3 (09.11–29.11), 5 (07.12–13.12)”. mondays[numer] = poniedziałek.
 function weekRanges(numbers, mondays) {
@@ -142,6 +134,8 @@ function weightQuestion(now) {
 
 // Zaznaczenia z „Na co uważać” jako tekst do wiadomości albo pusty tekst. Trafia do niej tylko po kliknięciu.
 const HEALTH_MESSAGE_TITLE = 'Informacje o moim zdrowiu:';
+const QUESTIONS_TITLE = 'Moje pytania:';
+const QUESTIONS_LIST = /^Moje pytania:(?:\n- .*)*/m;
 function healthMessage(health = readHealth()) {
   const lower = text => text.charAt(0).toLowerCase() + text.slice(1);
   const details = {
@@ -153,6 +147,19 @@ function healthMessage(health = readHealth()) {
     .filter(([, detail, problem]) => detail || problem !== 'other') // samo „Inne” nic nie mówi
     .map(([label, detail]) => `- ${label}${detail ? `: ${detail}` : ''}`);
   return lines.length ? [HEALTH_MESSAGE_TITLE, ...lines].join('\n') : '';
+}
+
+// Samopoczucie z poprzedniego i bieżącego tygodnia, najnowsze na końcu. Do wiadomości trafia dopiero po kliknięciu.
+const WELLBEING_TITLE = /^Samopoczucie \d\d\.\d\d/m;
+function wellbeingMessages(notes, today = dayKey(new Date())) {
+  const short = day => `${day.slice(8)}.${day.slice(5, 7)}`;
+  const current = weekOf(today).start;
+  return [dietAddDays(current, -7), current].map(week => {
+    const note = notes.find(item => dietInWeek(item.date, week));
+    const lines = note ? [noteEvents(note).join(', '), (note.text || '').trim()].filter(Boolean) : [];
+    const title = `Samopoczucie ${short(week)}–${short(dietAddDays(week, 6))}:`;
+    return { week, title, label: week === current ? 'ten tydzień' : 'poprzedni tydzień', text: lines.length ? [title, ...lines].join('\n') : '' };
+  }).filter(item => item.text);
 }
 
 // Bez danych ze Stravy i bez nazw chorób, leków i urazów.
@@ -228,13 +235,12 @@ let app = {
     if (document.getElementById('report-preview').classList.contains('open')) this.renderPreview();
   },
 
-  // ---------- Podgląd przed wysłaniem ----------
+  // ---------- Podgląd przed przekazaniem do poczty ----------
 
   showPreview(event) {
     event?.preventDefault();
     if (!document.getElementById('dietitian-form').reportValidity()) return;
-    const blocked = this.renderPreview();
-    if (!blocked) this.markSent(); // bez obowiązkowych treningów raport nie wyjdzie, więc przypomnienie zostaje
+    this.renderPreview();
     const preview = document.getElementById('report-preview');
     preview.classList.add('open');
     preview.querySelector('.dialog').scrollTop = 0;
@@ -253,7 +259,7 @@ let app = {
     const blocked = items.some(item => item.state === 'required');
     const missing = blocked || items.some(item => item.state === 'missing');
     const summary = document.getElementById('report-check-summary');
-    summary.textContent = blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „Bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo wysłać raport tak, jak jest.' : 'Raport jest kompletny, możesz go wysłać.';
+    summary.textContent = blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „Bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo przekazać raport tak, jak jest.' : 'Raport jest kompletny, możesz go przekazać.';
     summary.classList.toggle('is-done', !missing);
     document.querySelectorAll('#report-preview .dialog-actions button:not(.report-back)').forEach(button => { button.disabled = blocked; });
     const action = target => !target ? ''
@@ -265,7 +271,6 @@ let app = {
       <li class="is-${state}"><span class="report-mark" role="img" aria-label="${CHECK_MARKS[state][1]}">${CHECK_MARKS[state][0]}</span><span>${text}</span>${action(target)}</li>`).join('');
     document.getElementById('report-table').innerHTML = dietitianTableHtml(this.dietitianSheet());
     this.renderQuestions();
-    return blocked;
   },
 
   // Treść wiadomości, która pójdzie w e-mailu.
@@ -273,33 +278,64 @@ let app = {
     return document.getElementById('dietitian-add-message').checked ? document.getElementById('dietitian-message').value.trim() : '';
   },
 
-  // Tylko pytania, których jeszcze nie ma w wiadomości i które się w niej zmieszczą.
+  // Trzy osobne punkty, zawsze w tej kolejności. Punkt bez danych się nie pokazuje, a dodany ma znaczek.
   renderQuestions() {
     const message = this.reportMessage();
-    const room = document.getElementById('dietitian-message').maxLength - message.length - 2;
-    const questions = reportQuestions().filter(({ text }) => !message.includes(text) && text.length <= room);
-    const health = healthMessage();
-    const isHealthOffered = health && !message.includes(HEALTH_MESSAGE_TITLE) && health.length <= room;
-    document.getElementById('report-questions').innerHTML = (isHealthOffered
-      ? '<p>Czy chcesz załączyć informacje zdrowotne z aplikacji? Zobaczysz je w wiadomości i możesz usunąć to, czego nie chcesz wysłać.</p><button type="button" data-click="app.addHealth()">Tak, dodaj do wiadomości</button>' : '') + (questions.length
-      ? `<p>Możesz też zapytać (kliknij, żeby dodać do wiadomości):</p>${questions.map(({ id, text }) => `<button type="button" data-click="app.addQuestion('${id}')">+ ${escapeHtml(text)}</button>`).join('')}` : '');
+    const room = document.getElementById('dietitian-message').maxLength - message.length - QUESTIONS_TITLE.length - 5; // z nagłówkiem i odstępami
+    const button = (action, label) => `<button type="button" data-click="app.${action}">+ ${escapeHtml(label)}</button>`;
+    const added = '<p class="is-added">✓ Dodane do wiadomości</p>';
+    const section = (title, content) => content ? `<li><h4>${title}</h4>${content}</li>` : '';
+
+    const weeks = wellbeingMessages(this.notes);
+    const missing = weeks.filter(({ title }) => !message.includes(title));
+    const fitting = missing.filter(({ text }) => text.length <= room);
+    const wellbeing = weeks.length && !missing.length ? added
+      : fitting.map(({ week, label }) => button(`addWellbeing('${week}')`, label)).join('') + (fitting.length < missing.length ? '<p>Część opisu jest za długa, żeby zmieścić się w wiadomości.</p>' : '');
+
+    const healthText = healthMessage();
+    const health = !healthText ? '' : message.includes(HEALTH_MESSAGE_TITLE) ? added
+      : healthText.length <= room ? '<p>Czy chcesz załączyć informacje zdrowotne z aplikacji?</p><button type="button" data-click="app.addHealth()">Tak, dodaj do wiadomości</button>' : '';
+
+    const all = reportQuestions();
+    const left = all.filter(({ text }) => !message.includes(text));
+    const questions = all.length && !left.length ? added
+      : left.filter(({ text }) => text.length <= room).map(({ id, text }) => button(`addQuestion('${id}')`, text)).join('');
+
+    const sections = section('Samopoczucie', wellbeing) + section('Informacje zdrowotne', health) + section('Pytania do dietetyka', questions);
+    document.getElementById('report-questions').innerHTML = sections ? `<p>Kliknij, co dodać do wiadomości. Potem możesz to zmienić albo usunąć.</p><ol>${sections}</ol>` : '';
   },
 
-  addQuestion(id) {
-    const question = reportQuestions().find(item => item.id === id);
-    if (question) this.addToMessage(question.text);
+  addWellbeing(week) {
+    const weeks = wellbeingMessages(this.notes);
+    const item = weeks.find(entry => entry.week === week);
+    if (item) this.addToMessage(item.text, [...weeks.filter(entry => entry.week > week).map(({ title }) => title), HEALTH_MESSAGE_TITLE, QUESTIONS_TITLE]);
   },
 
   addHealth() {
     const text = healthMessage();
-    if (text) this.addToMessage(text);
+    if (text) this.addToMessage(text, [QUESTIONS_TITLE]);
   },
 
-  addToMessage(text) {
-    const message = document.getElementById('dietitian-message');
+  addQuestion(id) {
+    const question = reportQuestions().find(item => item.id === id);
+    if (!question) return;
     const now = this.reportMessage();
-    const isList = [now, text].some(part => part.includes(HEALTH_MESSAGE_TITLE)); // lista oddzielona pustym wierszem
-    message.value = [now, text].filter(Boolean).join(isList ? '\n\n' : '\n');
+    const list = now.match(QUESTIONS_LIST)?.[0];
+    if (list) this.setMessage(now.replace(list, () => `${list}\n- ${question.text}`));
+    else this.addToMessage(`${QUESTIONS_TITLE}\n- ${question.text}`);
+  },
+
+  // Każda część to osobny akapit. later = nagłówki części, które mają zostać pod nią, niezależnie od kolejności klikania.
+  addToMessage(text, later = []) {
+    const now = this.reportMessage();
+    const places = later.map(title => now.indexOf(title)).filter(place => place >= 0);
+    const place = places.length ? Math.min(...places) : now.length;
+    this.setMessage([now.slice(0, place).trim(), text, now.slice(place)].filter(Boolean).join('\n\n'));
+  },
+
+  setMessage(text) {
+    const message = document.getElementById('dietitian-message');
+    message.value = text;
     document.getElementById('dietitian-add-message').checked = true;
     message.classList.remove('hidden');
     this.renderQuestions();
@@ -336,11 +372,9 @@ let app = {
     return true;
   },
 
-  // Zapamiętuje dzisiejszą wysyłkę: przypomnienie znika i wróci za 2 tygodnie.
+  // Raport przekazany do poczty liczy się jako dzisiejsza wysyłka: przypomnienie znika i wróci za 2 tygodnie.
   markSent() {
     const today = dayKey(new Date());
-    const before = readProfile()?.sentDate || '';
-    if (before !== today) sessionStorage.setItem(SENT_BEFORE_KEY, before);
     saveProfile(cleanProfile({ ...readProfile(), sentDate: today }));
     renderReminders();
   },
@@ -492,80 +526,92 @@ let app = {
     this.showMessage((await saveFile(file, file.name)).text, 'success');
   },
 
-  showSendDialog(isDone, title, text) {
+  // Zdrowie i samopoczucie: przypominamy o nich przed wysłaniem i nie wpisujemy ich do adresu strony (zostałyby w historii przeglądarki).
+  privateParts() {
+    const message = this.reportMessage();
+    return [message.includes(HEALTH_MESSAGE_TITLE) && 'zdrowiu', WELLBEING_TITLE.test(message) && 'samopoczuciu'].filter(Boolean).join(' i ');
+  },
+
+  showSendDialog(isDone, title, text, link = '') {
+    const open = document.getElementById('send-open');
+    if (link) open.href = link;
+    else open.removeAttribute('href');
+    open.hidden = !link;
     document.getElementById('send-title').textContent = title;
     document.getElementById('send-text').textContent = text;
     document.getElementById('send-no-address').hidden = isDone || Boolean(readDietitianEmail());
     document.getElementById('send-ask').hidden = isDone;
+    document.getElementById('send-preview').hidden = isDone;
     document.getElementById('send-done').hidden = !isDone;
     document.getElementById('send-dialog').classList.add('open');
     document.getElementById('send-title').focus();
   },
 
+  // Temat i cała treść e-maila: te same w podglądzie i w poczcie.
+  mailContent() {
+    const name = Object.values(readReportName()).filter(Boolean).join(' ');
+    const message = this.reportMessage();
+    return {
+      title: `Pomiary${name ? ` – ${name}` : ''}`,
+      text: `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`
+    };
+  },
+
   askToSend() {
     if (!document.getElementById('dietitian-form').reportValidity()) return;
     const email = readDietitianEmail();
+    const { title, text } = this.mailContent();
+    document.getElementById('send-preview').textContent = `Temat: ${title}\n\n${text}`;
     const note = email && isPhoneOrTablet(navigator) ? '\nAdres będzie skopiowany: wklej go w poczcie w polu „Do”.' : '';
-    this.showSendDialog(false, 'Na pewno wysłać raport?', `${email ? `Do: ${email}` : 'Do: adres wpiszesz w poczcie'}${note}${this.reportMessage().includes(HEALTH_MESSAGE_TITLE) ? '\nW wiadomości są informacje o Twoim zdrowiu.' : ''}`);
+    this.showSendDialog(false, 'Przekazać raport do poczty?', `${email ? `Do: ${email}` : 'Do: adres wpiszesz w poczcie'}${note}${this.privateParts() ? `\nW wiadomości są informacje o Twoim ${this.privateParts()}.` : ''}`);
   },
 
-  // Aplikacja nie widzi poczty, więc o wysłaniu wie tylko właścicielka. „Jeszcze nie” przywraca przypomnienie.
-  confirmSent(answer) {
+  // Aplikacja tylko przekazuje raport do poczty, wysyła go właścicielka. Przekazana treść jest już w poczcie, więc tu znika.
+  finishHandover() {
     this.closeDialog('send-dialog');
-    if (answer === 'yes') {
-      const sent = reportQuestions().filter(({ text }) => this.reportMessage().includes(text)).map(({ id }) => [id, dayKey(new Date())]);
-      if (sent.length) localStorage.setItem(ASKED_KEY, JSON.stringify({ ...readAsked(), ...Object.fromEntries(sent) }));
-      this.markSent();
-      this.prepareForm(); // wysłana treść nie może pójść drugi raz
-      this.closePreview();
-      this.showMessage(`✓ Raport wysłany ${this.formatDate(dayKey(new Date()))}. Następne przypomnienie za 2 tygodnie.`, 'success');
-      return;
-    }
-    const before = sessionStorage.getItem(SENT_BEFORE_KEY);
-    if (before !== null) saveProfile(cleanProfile({ ...readProfile(), sentDate: before }));
-    renderReminders();
-    this.showMessage('Raport czeka na wysłanie. Kliknij „Sprawdź i wyślij”, gdy będziesz gotowa.', 'info');
+    const passed = reportQuestions().filter(({ text }) => this.reportMessage().includes(text)).map(({ id }) => [id, dayKey(new Date())]);
+    if (passed.length) localStorage.setItem(ASKED_KEY, JSON.stringify({ ...readAsked(), ...Object.fromEntries(passed) }));
+    this.markSent();
+    this.prepareForm();
+    this.closePreview();
+    this.showMessage('✓ Raport przekazany do poczty. Następne przypomnienie za 2 tygodnie.', 'success');
   },
 
   // Telefon i iPad: plik idzie prosto do wybranej aplikacji (np. Mail) i nie zapisuje się na urządzeniu.
-  // Komputer: strona nie może sama dodać załącznika, więc zapisuje plik i otwiera gotową wiadomość.
+  // Komputer: strona nie może sama dodać załącznika, więc zapisuje plik i otwiera gotową wiadomość w Gmailu.
   async emailDietitian() {
     if (!document.getElementById('dietitian-form').reportValidity()) return;
     const file = this.dietitianFile();
     this.closeDialog('send-dialog');
     const email = readDietitianEmail();
-    const name = Object.values(readReportName()).filter(Boolean).join(' ');
-    const message = this.reportMessage();
-    const title = `Pomiary${name ? ` – ${name}` : ''}`;
-    const text = `Dzień dobry,\n\nw załączniku przesyłam moje pomiary.${message ? `\n\n${message}` : ''}${name ? `\n\n${name}` : ''}`;
+    const { title, text } = this.mailContent();
     if (isPhoneOrTablet(navigator)) {
       if (email) navigator.clipboard?.writeText(email).catch(() => {}); // okno udostępniania nie przyjmuje adresata
       try {
         await navigator.share({ files: [file], title, text });
-        this.closePreview();
-        this.showSendDialog(true, 'Czy wiadomość została wysłana?', '');
+        this.finishHandover();
       } catch (error) {
         if (error.name === 'AbortError') return; // zamknięte okno wyboru aplikacji
         this.closePreview();
-        this.showMessage('Nie udało się otworzyć poczty. Wyślij pomiary z komputera.', 'error');
+        this.showMessage('Nie udało się otworzyć poczty. Przekaż raport z komputera.', 'error');
       }
       return;
     }
-    // Za długa treść idzie przez schowek.
-    const isLong = mailLink(email, title, text).length > MAIL_LINK_LIMIT;
-    if (isLong) {
+    // Za długa treść oraz zdrowie i samopoczucie idą przez schowek.
+    const isPasted = Boolean(this.privateParts()) || mailLink(email, title, text).length > MAIL_LINK_LIMIT;
+    if (isPasted) {
       try {
         await navigator.clipboard.writeText(text);
       } catch {
         this.closePreview();
-        this.showMessage('Wiadomość jest za długa, żeby otworzyć ją w poczcie. Skróć ją i spróbuj ponownie.', 'error');
+        this.showMessage('Nie udało się skopiować treści wiadomości, więc nic nie zostało otwarte. Spróbuj ponownie.', 'error');
         return;
       }
     }
     const saved = await saveFile(file, file.name);
     this.closePreview();
-    this.showSendDialog(true, 'Czy wiadomość została wysłana?', `${saved.text} Dodaj go jako załącznik do otwartej wiadomości i ją wyślij, a potem wróć tutaj.${isLong ? '\nTreść jest długa, więc została skopiowana: wklej ją do wiadomości (Ctrl+V).' : ''}`);
-    openMailDraft(email, title, isLong ? '' : text);
+    this.showSendDialog(true, 'Raport przekazany do Gmaila', `${isPasted ? 'Treść jest skopiowana: kliknij w Gmailu puste pole wiadomości i ją wklej (Ctrl+V).\n' : ''}${saved.text} Dodaj go jako załącznik do otwartej wiadomości i wyślij ją w Gmailu.`, mailLink(email, title, isPasted ? '' : text));
+    document.getElementById('send-open').click(); // zablokowaną kartę można otworzyć tym samym odnośnikiem
   },
 
   // PDF robi okno drukowania systemu, na stronie jest wtedy tylko tabela.

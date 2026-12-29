@@ -1054,6 +1054,23 @@ textarea {
   max-height: 50vh;
 }
 
+.send-preview {
+  max-height: 40vh;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  border: 1px solid rgba(142, 203, 255, 0.3);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.send-preview[hidden] {
+  display: none;
+}
+
 .report-questions:empty {
   display: none;
 }
@@ -1064,6 +1081,32 @@ textarea {
   align-items: flex-start;
   gap: 8px;
   margin-top: 12px;
+}
+
+.report-questions ol {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.report-questions li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.report-questions h4 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+}
+
+.report-questions li > :is(p, button) {
+  display: block;
+  margin: 0 0 8px;
+}
+
+.report-questions .is-added {
+  color: var(--accent);
 }
 
 .report-questions p {

@@ -6,7 +6,7 @@ const CIRCUMFERENCE_KEY = 'measurements_circumference_v1';
 const TRAINING_KEY = 'measurements_training_v1';
 const NOTES_KEY = 'measurements_notes_v1';
 const TRAINING_WEEKS_KEY = 'measurements_training_weeks_v1'; // sumy tygodnia dla dietetyka: { id, date: poniedziałek, strength: { count, minutes, kind }, … }
-const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, goal, calories: dziennie według dietetyka, startDate, sentDate }
+const PROFILE_KEY = 'measurements_profile_v1'; // { birthDate, height, goal, calories: dziennie według dietetyka, startDate, sentDate, dietitianEmail }
 
 // Pomiary z dawnego planera. Tylko do odczytu, oryginał zostaje bez zmian.
 const LEGACY_WEIGHT_KEY = 'planner-weight-entries';
@@ -157,13 +157,15 @@ function cleanProfile(profile) {
   const { birthDate, goal, startDate, sentDate } = profile || {};
   const height = Number(profile?.height);
   const calories = Math.round(Number(profile?.calories));
+  const dietitianEmail = cleanEmail(profile?.dietitianEmail);
   const clean = {
     ...(isDay(birthDate) && birthDate >= '1900-01-01' && birthDate <= dayKey(new Date()) ? { birthDate } : {}),
     ...(height >= 50 && height <= 250 ? { height } : {}),
     ...(Object.hasOwn(GOALS, goal) ? { goal } : {}),
     ...(calories >= 800 && calories <= 6000 ? { calories } : {}),
     ...(isDay(startDate) && startDate <= dayKey(new Date()) ? { startDate } : {}),
-    ...(isDay(sentDate) && sentDate <= dayKey(new Date()) ? { sentDate } : {})
+    ...(isDay(sentDate) && sentDate <= dayKey(new Date()) ? { sentDate } : {}),
+    ...(dietitianEmail ? { dietitianEmail } : {})
   };
   return Object.keys(clean).length ? clean : null;
 }
@@ -193,16 +195,18 @@ function saveReportName({ first, last }) {
   else localStorage.removeItem(REPORT_NAME_KEY);
 }
 
-// Adres dietetyka, też tylko w tej przeglądarce. Zły adres liczy się jak brak.
-const DIETITIAN_EMAIL_KEY = 'dieta_dietitian_email_v1';
+// Adres dietetyka jest w „Moich danych”, więc synchronizuje się między urządzeniami. Zły adres liczy się jak brak.
+const OLD_EMAIL_KEY = 'dieta_dietitian_email_v1'; // do wersji 65 adres był tylko na jednym urządzeniu
 const cleanEmail = value => /^[^\s@,;?&<>"]+@[^\s@,;?&<>"]+\.[^\s@,;?&<>".]+$/.test(String(value || '').trim()) ? String(value).trim().slice(0, 120) : '';
-const readDietitianEmail = () => cleanEmail(localStorage.getItem(DIETITIAN_EMAIL_KEY));
+const readDietitianEmail = () => readProfile()?.dietitianEmail || '';
 
-function saveDietitianEmail(value) {
-  const email = cleanEmail(value);
-  if (email) localStorage.setItem(DIETITIAN_EMAIL_KEY, email);
-  else localStorage.removeItem(DIETITIAN_EMAIL_KEY);
+function moveOldEmail() {
+  const old = localStorage.getItem(OLD_EMAIL_KEY);
+  if (old === null) return;
+  if (!readDietitianEmail()) saveProfile(cleanProfile({ ...readProfile(), dietitianEmail: old }));
+  localStorage.removeItem(OLD_EMAIL_KEY);
 }
+moveOldEmail();
 
 const sharedActions = {
   weights: [],
@@ -421,7 +425,7 @@ const measurementsSync = {
       const conflicts = [];
       const merged = mergeEntryMaps(base, mine, remote[file], conflicts, choice, {
         hash: syncHash,
-        label: (item, key) => key === PROFILE_ENTRY ? 'Wiek, wzrost, cel i start pomiarów' : `${MEASUREMENT_NAMES[key.split('/')[0]]}, ${app.formatDate(item.date)}`
+        label: (item, key) => key === PROFILE_ENTRY ? 'Moje dane (wzrost, cel, start pomiarów, e-mail dietetyka)' : `${MEASUREMENT_NAMES[key.split('/')[0]]}, ${app.formatDate(item.date)}`
       });
       if (!conflicts.length || choice) return { local, merged: { [file]: merged } };
       choice = await askConflicts(conflicts);

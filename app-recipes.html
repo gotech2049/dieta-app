@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Skrypty, połączenia i workery tylko z plików aplikacji - wklejony lub odczytany tekst nie uruchomi obcego kodu ani nie wyśle danych na zewnątrz. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data: https://api.github.com https://search.openfoodfacts.org; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -1539,6 +1539,36 @@ button:hover {
   grid-column: 1 / -1;
 }
 
+.extra-details [hidden] {
+  display: none;
+}
+
+.extra-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.extra-search small {
+  font-size: inherit;
+}
+
+.extra-products {
+  display: grid;
+  gap: 6px;
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.extra-details .extra-products button {
+  width: 100%;
+}
+
 .extra-form-actions {
   display: flex;
   gap: 8px;
@@ -1560,6 +1590,10 @@ button:hover {
 }
 
 @media (max-width: 600px) {
+  .extra-form.is-open .extra-details {
+    grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
+  }
+
   .extra-form-actions {
     grid-column: 1 / -1;
   }

@@ -156,7 +156,7 @@ function cleanSyncPlan(plan) {
       .map(([key, extra]) => {
         const portion = normalizePortion(extra.portion ?? 1);
         return [key, {
-          name: extra.name.trim().slice(0, 60),
+          name: extra.name.trim().slice(0, 100),
           ...(Number.isFinite(extra.calories) && extra.calories >= 0 ? { calories: extra.calories } : {}),
           ...(portion !== 1 ? { portion } : {}),
           ...(MEAL_TYPES.includes(extra.meal) ? { meal: extra.meal } : {}),

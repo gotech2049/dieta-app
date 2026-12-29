@@ -138,9 +138,8 @@ let app = {
   saveProfile(event) {
     event.preventDefault();
     const field = name => document.getElementById(`profile-${name}`).value;
-    saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), goal: field('goal'), calories: field('calories'), startDate: field('start') }));
+    saveProfile(cleanProfile({ ...readProfile(), birthDate: field('birth'), height: field('height'), goal: field('goal'), calories: field('calories'), startDate: field('start'), dietitianEmail: field('email') }));
     saveReportName({ first: field('first').trim(), last: field('last').trim() });
-    saveDietitianEmail(field('email'));
     this.profileEdited = false;
     this.refresh();
     document.getElementById('profile-saved').textContent = '✓ Zapisano.';

@@ -30,7 +30,7 @@
           <h1><img class="title-icon" src="static/icon-dietitian.svg" alt="" width="34" height="34" />Dla dietetyka</h1>
           <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="app-settings.html#synchronizacja">Połącz</a></span>
         </div>
-        <button type="submit" form="dietitian-form" class="primary send-report">Sprawdź i wyślij</button>
+        <button type="submit" form="dietitian-form" class="primary send-report">Sprawdź i przekaż</button>
       </header>
 
       <p id="send-reminder" class="module-reminder" role="status" hidden></p>
@@ -65,38 +65,39 @@
 
     <div id="report-preview" class="dialog-backdrop report-preview" role="dialog" aria-modal="true" aria-labelledby="report-preview-title">
       <div class="dialog">
-        <h3 id="report-preview-title" tabindex="-1">Sprawdź przed wysłaniem</h3>
+        <h3 id="report-preview-title" tabindex="-1">Sprawdź przed przekazaniem</h3>
         <p id="report-check-summary" class="week-status"></p>
         <ul id="report-check" class="report-check"></ul>
         <p>Tabela dla dietetyka, można ją przesuwać na boki:</p>
         <div id="report-table" class="report-table" tabindex="0" role="region" aria-label="Podgląd tabeli dla dietetyka"></div>
         <div class="report-message">
           <div class="note-tags"><label><input id="dietitian-add-message" type="checkbox" />Dodaj wiadomość do e-maila</label></div>
-          <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="1500" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
+          <textarea id="dietitian-message" class="dietitian-message hidden" maxlength="4000" aria-label="Wiadomość do dietetyka" placeholder="np. W tym tygodniu trudniej było mi trzymać plan, bo…"></textarea>
           <div id="report-questions" class="report-questions"></div>
         </div>
         <div class="dialog-actions">
           <button type="button" class="report-back" data-click="app.closePreview()">Wróć</button>
           <button type="button" data-saves-file data-click="app.printDietitian()">Drukuj / PDF</button>
           <button type="button" data-saves-file data-click="app.saveDietitianExcel()">Pobierz Excel</button>
-          <button type="button" id="dietitian-email" class="primary" data-click="app.askToSend()">Wyślij e-mailem</button>
+          <button type="button" id="dietitian-email" class="primary" data-click="app.askToSend()">Przekaż do poczty</button>
         </div>
       </div>
     </div>
 
-    <!-- Najpierw pytanie, czy na pewno wysłać, a po otwarciu poczty, czy wiadomość poszła. -->
+    <!-- Najpierw pytanie, czy przekazać raport, a na komputerze, co zrobić w otwartej wiadomości. -->
     <div id="send-dialog" class="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="send-title">
       <div class="dialog">
         <h3 id="send-title" tabindex="-1"></h3>
         <p id="send-text" class="send-text"></p>
+        <p class="field-hint"><a id="send-open" target="_blank" rel="noopener noreferrer" hidden>Gmail się nie otworzył? Kliknij tutaj</a></p>
+        <div id="send-preview" class="send-preview" tabindex="0" role="region" aria-label="Podgląd wiadomości"></div>
         <p id="send-no-address" class="field-hint">Nie ma adresu dietetyka. Dodaj go w <a href="app-settings.html#profile">Moich danych</a> albo wpisz sama w poczcie.</p>
         <div id="send-ask" class="dialog-actions">
           <button type="button" data-click="app.closeDialog('send-dialog')">Anuluj</button>
-          <button type="button" class="primary" data-click="app.emailDietitian()">Tak, wyślij</button>
+          <button type="button" class="primary" data-click="app.emailDietitian()">Tak, przekaż</button>
         </div>
         <div id="send-done" class="dialog-actions">
-          <button type="button" data-click="app.confirmSent('no')">Jeszcze nie</button>
-          <button type="button" class="primary" data-click="app.confirmSent('yes')">Tak, wysłana</button>
+          <button type="button" class="primary" data-click="app.finishHandover()">Gotowe</button>
         </div>
       </div>
     </div>
