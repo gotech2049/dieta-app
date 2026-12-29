@@ -907,6 +907,7 @@ textarea {
 
 #health-other,
 #health-injury,
+#health-fracture,
 .health-med {
   margin: 14px 0;
 }
@@ -915,6 +916,15 @@ textarea {
   margin-bottom: 8px;
 }
 
+#fracture-dates {
+  margin-top: 12px;
+}
+
+#fracture-dates [hidden] {
+  display: none;
+}
+
+#fracture-dates,
 .health-med .report-fields {
   max-width: 720px;
 }

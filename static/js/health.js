@@ -2,13 +2,14 @@
 // Zapis zostaje tylko w tej przeglądarce: klucz „dieta_…” nie trafia do kopii, na GitHub, do raportu ani do e-maila.
 // Ostrzeżenie nigdy nie wymienia problemu ani leku, bo widać je na ekranie. Progi są ogólne i nie zastępują lekarza.
 
-const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], meds: { sleeping: { name } }, injuries: ['knee', …], name: 'nazwa przy „Inne”', look: ['weight', …] }
+const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], meds: { sleeping: { name } }, injuries: ['knee', …], fractures: { ankle: 'data albo pusto' }, name: 'nazwa przy „Inne”', look: ['weight', …] }
 const HEALTH_PROBLEMS = {
   heart: 'Nadciśnienie lub serce',
   diabetes: 'Cukrzyca lub insulinooporność',
   thyroid: 'Tarczyca',
   joints: 'Stawy lub kręgosłup',
   injury: 'Urazy',
+  fracture: 'Złamania',
   kidney: 'Nerki',
   gallstones: 'Kamica żółciowa',
   lymph: 'Zastoje limfy',
@@ -51,6 +52,13 @@ const HEALTH_INFO = {
     food: { text: 'Przez pierwsze dni po urazie bez alkoholu.' },
     urgent: 'trzask w chwili urazu, zmieniony kształt, drętwienie, sina lub zimna skóra. Skontaktuj się z lekarzem także wtedy, gdy nie możesz stanąć na nodze albo ból i obrzęk narastają.',
     source: 'NHS. Które treningi obciążają dane miejsce, to założenie aplikacji'
+  },
+  fracture: {
+    weight: { text: 'Zbyt niska waga osłabia kości. Jeśli kość pękła po lekkim upadku, zapytaj lekarza o badanie gęstości kości.' },
+    training: { text: 'Ból zwykle mija dużo wcześniej, niż kość odzyska wytrzymałość, więc o powrót do sportu i dźwigania zapytaj lekarza. Po wygojeniu kości wzmacniają spacery i ćwiczenia siłowe.', warn: 'w czasie gojenia wybranego miejsca bieganie, trening siłowy, intensywny lub zajęcia sportowe. Bez daty aplikacja przyjmuje, że kość jeszcze się goi' },
+    food: { text: 'Kościom potrzebne są wapń (dorosły około 700 mg dziennie, np. nabiał), białko i witamina D, zimą z suplementu. Ogranicz sól i alkohol, nie pal. Wapnia aplikacja nie liczy.' },
+    urgent: 'silny ból po upadku, zmieniony kształt, drętwienie, sina lub zimna skóra, za ciasny gips, a przy żebrach duszność albo narastający ból w klatce piersiowej.',
+    source: 'NHS, AAOS'
   },
   gallstones: {
     weight: { text: 'Szybkie chudnięcie i powtarzające się chudnięcie i tycie zwiększają ryzyko kamieni. Lepszy jest spokojny spadek, na początek 5–10% wagi w około 6 miesięcy.', warn: 'spadek ponad 2 kg w 7 dni, a jak u każdego także zmiana szybsza niż 1% na tydzień' },
@@ -135,6 +143,28 @@ const INJURIES = {
   arm: { label: 'Bark lub łokieć', lift: true, training: ARM_ADVICE }
 };
 
+// Zwykły czas gojenia w tygodniach (NHS, a biodro i kręgosłup według ogólnych „3–6 miesięcy” AAOS). Ostrzeżenia trwają do górnej granicy.
+const FRACTURES = {
+  toe: { label: 'Palec stopy', weeks: 6, time: '4–6 tygodni' },
+  ankle: { label: 'Kostka lub stopa', weeks: 8, time: '6–8 tygodni' },
+  leg: { label: 'Noga', weeks: 12, time: '6–12 tygodni' },
+  hip: { label: 'Biodro lub miednica', weeks: 26, time: 'kilka miesięcy' },
+  spine: { label: 'Kręgosłup', weeks: 26, time: 'kilka miesięcy' },
+  ribs: { label: 'Żebra', weeks: 6, time: '2–6 tygodni' },
+  collarbone: { label: 'Obojczyk', weeks: 8, time: '6–8 tygodni' },
+  arm: { label: 'Ręka lub nadgarstek', weeks: 12, time: '6–12 tygodni' }
+};
+const isHealing = ([place, date], now) => !date || reminderAge(date, now) < FRACTURES[place].weeks * 7;
+
+// Opis na kartę: ile minęło i czy to jeszcze zwykły czas gojenia.
+function fractureText([place, date], now = new Date()) {
+  const usual = `Zwykle goi się ${FRACTURES[place].time}, czasem dłużej.`;
+  if (!date) return `wpisz datę, a aplikacja policzy czas gojenia. ${usual}`;
+  const age = reminderAge(date, now);
+  const passed = age < 14 ? (age ? `minęło ${inDays(age).replace('1 dnia', '1 dzień')}` : 'dzisiaj') : `minęło ${Math.floor(age / 7)} tyg.`;
+  return `${reminderDate(date)}, ${passed} ${usual} ${isHealing([place, date], now) ? 'To jeszcze czas gojenia.' : 'Ten czas minął, więc aplikacja już o nim nie ostrzega.'}`;
+}
+
 const LIMBS = { arms: 'ramienia', thighs: 'uda', calf: 'łydki' };
 const LIMB_CM = 2; // 2 cm to częsty próg różnicy między kończynami; użycie go do zmiany w czasie to założenie aplikacji
 const FAST_WEEKLY = 0.01; // zmiana wagi na tydzień
@@ -157,7 +187,9 @@ function cleanHealth(data) {
     .map(group => [group, { name: text(data.meds?.[group]?.name) }])
     .filter(([, { name }]) => name));
   const injuries = watch.includes('injury') ? known(data.injuries, INJURIES) : [];
-  const clean = { watch, ...(Object.keys(meds).length ? { meds } : {}), ...(injuries.length ? { injuries } : {}) };
+  const isPast = date => isReminderDate(date) && date <= dayKey(new Date());
+  const fractures = watch.includes('fracture') ? Object.fromEntries(known(Object.keys(data.fractures || {}), FRACTURES).map(place => [place, isPast(data.fractures[place]) ? data.fractures[place] : ''])) : {};
+  const clean = { watch, ...(Object.keys(meds).length ? { meds } : {}), ...(injuries.length ? { injuries } : {}), ...(Object.keys(fractures).length ? { fractures } : {}) };
   if (!watch.includes('other')) return clean;
   return { ...clean, name: text(data.name), look: known(data.look, HEALTH_LOOK) };
 }
@@ -378,8 +410,16 @@ function trainingWarnings(now = new Date(), health = readHealth()) {
   }
   const run = find(item => item.run);
   const injured = isWatched(health, 'injury') ? (health.injuries || Object.keys(INJURIES)).map(key => INJURIES[key]) : []; // bez wyboru miejsca pilnuje wszystkich
-  const noRun = injured.some(item => item.run);
-  if (injured.length) {
+  const healing = isWatched(health, 'fracture') && Object.entries(health.fractures || {}).some(item => isHealing(item, now));
+  const noRun = healing || injured.some(item => item.run);
+  const strain = healing && [
+    run && `${run.word} było bieganie`,
+    hard && `${hard.word} był intensywny trening`,
+    ...[['strength', 'był trening siłowy'], ['sport', 'były zajęcia sportowe']].map(([kind, text]) => { const day = find(item => item.kind === kind); return day && `${day.word} ${text}`; })
+  ].filter(Boolean);
+  if (strain?.length) {
+    list.push(warning(`${strain.join(', ')}. W Twojej sytuacji to jeszcze czas gojenia. Ból mija wcześniej, niż wracają siły, więc z takim wysiłkiem poczekaj na zgodę lekarza.`));
+  } else if (injured.length) {
     const lift = injured.some(item => item.lift) && find(item => item.kind === 'strength');
     const reasons = [
       noRun && run && `${run.word} było bieganie`,
