@@ -460,22 +460,22 @@ function foodWarnings(now = new Date(), health = readHealth()) {
   return list;
 }
 
-// Paski w modułach i kafelki strony głównej, każde ostrzeżenie w osobnej linii.
+// Pełna treść jest na górze modułu, każde ostrzeżenie w osobnej linii. Strona główna i pasek mówią tylko, czego dotyczy.
 const WARNING_AREAS = {
   weight: { label: 'waga', page: 'app-measurements.html', warnings: weightWarnings },
   limb: { label: 'obwody', page: 'app-measurements.html', warnings: limbWarnings },
   training: { label: 'treningi', page: 'app-trainings.html', warnings: trainingWarnings },
   food: { label: 'jedzenie', page: 'app-recipes.html', warnings: foodWarnings }
 };
-Object.entries(WARNING_AREAS).forEach(([area, { warnings }]) => {
-  REMINDERS[`${area}-warning`] = REMINDERS[`${area}-warning-tile`] = () => warnings().join('\n');
+Object.entries(WARNING_AREAS).forEach(([area, { label, warnings }]) => {
+  REMINDERS[`${area}-warning`] = () => warnings().join('\n');
+  REMINDERS[`${area}-warning-tile`] = () => warnings().length ? `Ostrzeżenie: ${label}` : '';
 });
 
-// Górny pasek każdego modułu, obok celu: tylko czego dotyczy ostrzeżenie. Pełna treść jest w module, a gdy jest ich kilka, na stronie głównej.
+// Górny pasek każdego modułu, obok celu. Każde słowo prowadzi do swojego ostrzeżenia.
 function renderNavWarnings() {
-  const link = document.querySelector('.nav-warnings');
+  const bar = document.querySelector('.nav-warnings');
   const active = Object.entries(WARNING_AREAS).filter(([, { warnings }]) => warnings().length);
-  link.hidden = !active.length;
-  link.textContent = active.length ? `${active.length > 1 ? 'Ostrzeżenia' : 'Ostrzeżenie'}: ${active.map(([, { label }]) => label).join(', ')}` : '';
-  link.href = active.length === 1 ? `${active[0][1].page}#${active[0][0]}-warning` : 'index.html';
+  bar.hidden = !active.length;
+  bar.innerHTML = active.length ? `<span>${active.length > 1 ? 'Ostrzeżenia' : 'Ostrzeżenie'}: ${active.map(([area, { label, page }]) => `<a href="${page}#${area}-warning" title="Pokaż ostrzeżenie">${label}</a>`).join(', ')}</span>` : '';
 }

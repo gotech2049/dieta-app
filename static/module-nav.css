@@ -107,6 +107,12 @@ html {
 
 /* Ostrzeżenie w pasku: jak cel, ale czerwone, z pulsującym znacznikiem */
 .module-nav .nav-warnings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 0.86rem;
+  white-space: nowrap;
   color: #ff8f8f;
   text-shadow: 0 0 10px rgba(255, 64, 64, 0.8);
 }
@@ -132,6 +138,23 @@ html {
 }
 
 .module-nav .nav-warnings:hover {
+  color: #ff8f8f;
+  text-decoration: none;
+}
+
+.module-nav .nav-warnings a {
+  display: inline;
+  min-height: 0;
+  padding: 6px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.module-nav .nav-warnings a:hover {
   color: #ffd0d0;
 }
 

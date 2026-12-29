@@ -35,6 +35,7 @@ html, body {
 /* Kolor widoczny na iPhonie przy przeciągnięciu za brzeg strony; bez niego jest biały */
 html {
   background-color: var(--bg);
+  overscroll-behavior-y: none; /* strona nie odjeżdża za swój brzeg */
 }
 
 body {
@@ -151,18 +152,44 @@ button:focus-visible {
   line-height: 1.5;
 }
 
+/* Przypomnienie i ostrzeżenie: ten sam układ, różni je kolor */
 .app-reminder {
-  margin-bottom: 14px;
-  color: #ffe0a3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: #ffd08a;
   font-size: 0.95rem;
+  font-weight: 600;
   line-height: 1.45;
 }
 
+.app-reminder::before {
+  content: "→";
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffb74d;
+  color: #2b1a00;
+  font-size: 0.75rem;
+  font-weight: 800;
+  line-height: 1;
+  text-shadow: none;
+}
+
 .app-reminder.is-warning {
-  white-space: pre-line;
   color: #ff9a9a;
   text-shadow: 0 0 10px rgba(255, 64, 64, 0.55);
-  font-weight: 600;
+}
+
+.app-reminder.is-warning::before {
+  content: "!";
+  background: #ff3b3b;
+  color: #fff;
 }
 
 .backup-reminder {

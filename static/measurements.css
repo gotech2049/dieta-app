@@ -42,6 +42,7 @@ html, body {
 /* Kolor widoczny na iPhonie przy przeciągnięciu za brzeg strony; bez niego jest biały */
 html {
   background-color: var(--bg);
+  overscroll-behavior-y: none; /* strona nie odjeżdża za swój brzeg */
 }
 
 body {

@@ -109,15 +109,21 @@ function activityReminder(now = new Date()) {
   return `${due}${source}`;
 }
 
+// Kafelek strony głównej: samo „co zrobić”, bo daty i szczegóły są na górze modułu. texts: [początek pełnego tekstu, skrót], ostatni skrót jest domyślny.
+const tileText = (reminder, ...texts) => () => {
+  const full = reminder();
+  return full && texts.find(([start]) => full.startsWith(start))[1];
+};
+
 // Kafelki strony głównej i paski na górze modułów. Każda strona ma tylko swoje. Ostrzeżenia dopisuje health.js.
 const REMINDERS = {
-  'plan-reminder-tile': planReminder,
+  'plan-reminder-tile': tileText(planReminder, ['Zaplanuj', 'Zaplanuj następny tydzień'], ['', 'Plan tygodnia jest pusty']),
   'plan-reminder': planReminder,
-  'activity-reminder-tile': activityReminder,
-  'measure-reminder-tile': measureReminder,
+  'activity-reminder-tile': tileText(activityReminder, ['', 'Dziś pora na trening']),
+  'measure-reminder-tile': tileText(measureReminder, ['Jutro', 'Jutro zrób pomiary'], ['Dokończ', 'Dokończ pomiary'], ['', 'Zrób pomiary']),
   'measure-reminder': measureReminder,
-  'training-reminder-tile': trainingReminder,
-  'send-reminder-tile': sendReminder,
+  'training-reminder-tile': tileText(trainingReminder, ['', 'Uzupełnij treningi']),
+  'send-reminder-tile': tileText(sendReminder, ['Jutro', 'Jutro wyślij raport'], ['', 'Wyślij raport']),
   'send-reminder': sendReminder
 };
 
