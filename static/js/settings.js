@@ -59,36 +59,40 @@ let app = {
   // „Na co uważać” zapisuje się od razu po zaznaczeniu, tylko w tej przeglądarce (health.js).
   setUpHealth() {
     const boxes = (names, chosen) => Object.entries(names).map(([key, label]) => `<label><input type="checkbox" value="${key}" ${chosen?.includes(key) ? 'checked' : ''} />${label}</label>`).join('');
+    if ((localStorage.getItem(HEALTH_KEY) || '').includes('"dose"')) saveHealth(readHealth()); // dawne pole „Dawka” znika z pamięci
     const health = readHealth();
     const problems = document.getElementById('health-problems');
     const look = document.getElementById('health-look');
     const name = document.getElementById('health-name');
     problems.innerHTML = boxes(HEALTH_PROBLEMS, health?.watch);
     look.innerHTML = boxes(HEALTH_LOOK, health?.look);
+    const injuries = document.getElementById('health-injuries');
+    injuries.innerHTML = boxes(Object.fromEntries(Object.entries(INJURIES).map(([key, { label }]) => [key, label])), health?.injuries);
     name.value = health?.name || '';
-    const medInput = (group, field) => document.getElementById(`med-${group}-${field}`);
-    const readMeds = () => Object.fromEntries(Object.keys(MEDICINES).map(group => [group, { name: medInput(group, 'name').value, dose: medInput(group, 'dose').value }]));
+    const medInput = group => document.getElementById(`med-${group}-name`);
+    const readMeds = () => Object.fromEntries(Object.keys(MEDICINES).map(group => [group, { name: medInput(group).value }]));
     Object.entries(MEDICINES).forEach(([group, list]) => {
       document.getElementById(`med-${group}-list`).innerHTML = Object.keys(list).map(item => `<option value="${item}"></option>`).join('');
-      ['name', 'dose'].forEach(field => { medInput(group, field).value = health?.meds?.[group]?.[field] || ''; });
+      medInput(group).value = health?.meds?.[group]?.name || '';
     });
     const checked = element => [...element.querySelectorAll('input:checked')].map(input => input.value);
     // Każdy zaznaczony problem ma swoją kartę: na co wpływa i kiedy aplikacja ostrzeże. Karta otwiera się raz, zaraz po zaznaczeniu.
     const showChosen = added => {
       const chosen = checked(problems);
       document.getElementById('health-other').hidden = !chosen.includes('other');
+      document.getElementById('health-injury').hidden = !chosen.includes('injury');
       Object.keys(MEDICINES).forEach(group => { document.getElementById(`med-${group}`).hidden = !chosen.includes(group); });
       const { meds = {} } = cleanHealth({ watch: chosen, meds: readMeds() }) || {};
       const cards = document.getElementById('health-cards');
       const open = [...cards.querySelectorAll('[open]')].map(card => card.dataset.problem);
-      cards.innerHTML = chosen.map(problem => this.healthCard(problem, checked(look), problem === added || open.includes(problem), meds[problem])).join('');
+      cards.innerHTML = chosen.map(problem => this.healthCard(problem, checked(look), problem === added || open.includes(problem), meds[problem]?.name, checked(injuries))).join('');
     };
     showChosen();
     document.getElementById('health-form').addEventListener('change', event => {
       // Po wpisaniu składnika też otwiera kartę, bo pojawia się w niej nowy opis.
-      const medicine = Object.keys(MEDICINES).find(group => event.target === medInput(group, 'name') && event.target.value.trim());
+      const medicine = Object.keys(MEDICINES).find(group => event.target === medInput(group) && event.target.value.trim());
       showChosen(medicine || (problems.contains(event.target) && event.target.checked ? event.target.value : ''));
-      saveHealth({ watch: checked(problems), meds: readMeds(), name: name.value, look: checked(look) });
+      saveHealth({ watch: checked(problems), meds: readMeds(), injuries: checked(injuries), name: name.value, look: checked(look) });
       renderReminders();
       document.getElementById('health-saved').textContent = '✓ Zapisano na tym urządzeniu.';
     });
@@ -96,23 +100,26 @@ let app = {
   },
 
   // Przy „Inne” aplikacja pilnuje tylko tego, co wybrano.
-  healthCard(problem, look, isOpen, medicine = {}) {
-    const { source, ...areas } = HEALTH_INFO[problem];
-    const known = knownMedicines(problem, medicine.name || '');
-    const label = [medicine.name, medicine.dose].filter(Boolean).map(text => this.escapeHtml(text)).join(', ');
-    const rows = Object.entries(areas).map(([area, { text, warn }]) => {
+  healthCard(problem, look, isOpen, medicine = '', injuries = []) {
+    const { source, urgent, ...areas } = HEALTH_INFO[problem];
+    const known = problem === 'injury' ? injuries.map(key => [INJURIES[key].label, INJURIES[key]]) : knownMedicines(problem, medicine);
+    const label = problem === 'injury' ? known.map(([item]) => item).join(', ') : this.escapeHtml(medicine);
+    // Wiersz jest też wtedy, gdy mówi o nim tylko opis składnika.
+    const rows = Object.keys(HEALTH_LOOK).filter(area => areas[area] || known.some(([, about]) => about[area])).map(area => {
+      const { title = HEALTH_LOOK[area], text, warn } = areas[area] || {};
       const isOn = problem !== 'other' || look.includes(area);
-      return { area, isOn, html: `
+      return { title, isOn, html: `
         <div class="health-area">
-          <strong>${HEALTH_LOOK[area]}</strong>
-          <div>${problem === 'other' && isOn ? '' : `<p>${text}</p>`}${known.filter(([, about]) => about[area]).map(([item, about]) => `<p class="health-own"><strong>${item}:</strong> ${about[area]}</p>`).join('')}${warn && isOn ? `<p class="health-warn">Ostrzeżenie: ${warn}.</p>` : ''}</div>
+          <strong>${title}</strong>
+          <div>${!text || (problem === 'other' && isOn) ? '' : `<p>${text}</p>`}${known.filter(([, about]) => about[area]).map(([item, about]) => `<p class="health-own"><strong>${item}:</strong> ${about[area]}</p>`).join('')}${warn && isOn ? `<p class="health-warn">Ostrzeżenie: ${warn}.</p>` : ''}</div>
         </div>` };
     });
     return `
       <details class="health-card" data-problem="${problem}" ${isOpen ? 'open' : ''}>
-        <summary><span class="health-name">${HEALTH_PROBLEMS[problem]}${label ? `<small>${label}</small>` : ''}</span>${rows.filter(({ isOn }) => isOn).map(({ area }) => `<span class="health-tag">${HEALTH_LOOK[area]}</span>`).join('')}</summary>
+        <summary><span class="health-name">${HEALTH_PROBLEMS[problem]}${label ? `<small>${label}</small>` : ''}</span>${rows.filter(({ isOn }) => isOn).map(({ title }) => `<span class="health-tag">${title}</span>`).join('')}</summary>
         ${rows.map(({ html }) => html).join('')}
-        ${medicine.name && !known.length ? '<p class="field-hint">Tego składnika nie ma w opisach, więc widzisz tylko ogólne informacje. Zapytaj o niego farmaceutę.</p>' : ''}
+        ${urgent ? `<p class="health-urgent"><strong>Pilna pomoc:</strong> ${urgent}</p>` : ''}
+        ${medicine && !known.length ? '<p class="field-hint">Tego składnika nie ma w opisach, więc widzisz tylko ogólne informacje. Zapytaj o niego farmaceutę.</p>' : ''}
         ${source ? `<p class="field-hint">Źródło: ${[source, ...known.map(([, about]) => about.source)].filter(Boolean).join(', ')}.</p>` : ''}
       </details>`;
   },

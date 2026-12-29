@@ -906,6 +906,7 @@ textarea {
 }
 
 #health-other,
+#health-injury,
 .health-med {
   margin: 14px 0;
 }
@@ -924,6 +925,12 @@ textarea {
   font-size: 0.78rem;
   font-weight: 400;
   overflow-wrap: anywhere;
+}
+
+.settings-page .section .health-urgent {
+  margin: 10px 0;
+  font-size: 0.85rem;
+  line-height: 1.5;
 }
 
 .settings-page .section .health-area .health-own {

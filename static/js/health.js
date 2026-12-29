@@ -2,13 +2,16 @@
 // Zapis zostaje tylko w tej przeglądarce: klucz „dieta_…” nie trafia do kopii, na GitHub, do raportu ani do e-maila.
 // Ostrzeżenie nigdy nie wymienia problemu ani leku, bo widać je na ekranie. Progi są ogólne i nie zastępują lekarza.
 
-const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], meds: { sleeping: { name, dose } }, name: 'nazwa przy „Inne”', look: ['weight', …] }
+const HEALTH_KEY = 'dieta_health_v1'; // { watch: ['heart', …], meds: { sleeping: { name } }, injuries: ['knee', …], name: 'nazwa przy „Inne”', look: ['weight', …] }
 const HEALTH_PROBLEMS = {
   heart: 'Nadciśnienie lub serce',
   diabetes: 'Cukrzyca lub insulinooporność',
   thyroid: 'Tarczyca',
   joints: 'Stawy lub kręgosłup',
+  injury: 'Urazy',
   kidney: 'Nerki',
+  gallstones: 'Kamica żółciowa',
+  lymph: 'Zastoje limfy',
   antidepressants: 'Antydepresanty',
   sleeping: 'Leki na sen',
   other: 'Inne'
@@ -17,7 +20,8 @@ const HEALTH_LOOK = { weight: 'Waga', training: 'Treningi', food: 'Jedzenie' }; 
 const HEALTH_NAME_LENGTH = 80;
 
 // Na co wpływa zaznaczony problem i kiedy aplikacja ostrzega. Stały, ogólny opis: aplikacja niczego nie szuka w internecie,
-// bo zaznaczony problem trafiłby wtedy do obcej strony. text: co warto wiedzieć, warn: kiedy pojawi się ostrzeżenie (pusto = aplikacja tego nie sprawdza).
+// bo zaznaczony problem trafiłby wtedy do obcej strony. text: co warto wiedzieć, warn: kiedy pojawi się ostrzeżenie (pusto = aplikacja tego nie sprawdza),
+// title: nazwa wiersza inna niż zwykle, urgent: kiedy szukać pilnej pomocy.
 const HEALTH_INFO = {
   heart: {
     weight: { text: 'Dodatkowe kilogramy obciążają serce i podnoszą ciśnienie. Nagły przyrost może oznaczać zatrzymanie wody.', warn: 'przyrost ponad 2 kg w 7 dni' },
@@ -41,6 +45,26 @@ const HEALTH_INFO = {
     weight: { text: 'Niższa waga zmniejsza obciążenie kolan i ból.' },
     training: { text: 'Spacer, rower i pływanie obciążają stawy mniej niż bieganie. Pomagają też ćwiczenia wzmacniające.', warn: 'bieganie, trening od 60 minut albo 4 dni treningów z rzędu' },
     source: 'badanie IDEA (dieta i ruch przy chorobie kolan) i przeglądy badań'
+  },
+  injury: {
+    training: { text: 'Przy zwykłym skręceniu lub naciągnięciu pierwsze 2–3 dni to odpoczynek, chłodzenie i ucisk. Potem ruszaj tym miejscem, gdy ból na to pozwala. Biegania i dużego wysiłku unikaj do 8 tygodni. Po wygojeniu odznacz uraz.', warn: 'przy nogach i plecach bieganie lub intensywny trening, przy plecach i rękach trening siłowy' },
+    food: { text: 'Przez pierwsze dni po urazie bez alkoholu.' },
+    urgent: 'trzask w chwili urazu, zmieniony kształt, drętwienie, sina lub zimna skóra. Skontaktuj się z lekarzem także wtedy, gdy nie możesz stanąć na nodze albo ból i obrzęk narastają.',
+    source: 'NHS. Które treningi obciążają dane miejsce, to założenie aplikacji'
+  },
+  gallstones: {
+    weight: { text: 'Szybkie chudnięcie i powtarzające się chudnięcie i tycie zwiększają ryzyko kamieni. Lepszy jest spokojny spadek, na początek 5–10% wagi w około 6 miesięcy.', warn: 'spadek ponad 2 kg w 7 dni, a jak u każdego także zmiana szybsza niż 1% na tydzień' },
+    training: { text: 'Zalecane jest co najmniej 150 minut umiarkowanego ruchu w tygodniu, np. szybki spacer, i 2 dni ćwiczeń wzmacniających.' },
+    food: { text: 'Nie rób długich przerw w jedzeniu. Wybieraj warzywa, owoce, strączki i pełne ziarna, a mniej smażonego i słodyczy. Ilość tłuszczu, także oliwy, ustal z lekarzem lub dietetykiem.', warn: '2 posiłki w jednym dniu oznaczone ✕' },
+    urgent: 'nagły, silny ból brzucha, ból promieniujący do pleców z wymiotami, gorączka z dreszczami, zażółcenie skóry lub oczu. Ból brzucha dłuższy niż 30 minut też wymaga szybkiego kontaktu z lekarzem.',
+    source: 'NIDDK, NHS'
+  },
+  lymph: {
+    weight: { title: 'Waga i obwody', text: 'Prawidłowa waga pomaga ograniczyć obrzęk. Mierz obwody zawsze w tym samym miejscu, bo waga nie pokaże, że puchnie ręka lub noga.', warn: 'obwód ramienia, uda lub łydki większy o co najmniej 2 cm niż w ciągu ostatnich 6 tygodni (próg aplikacji)' },
+    training: { text: 'Ruch pomaga odprowadzać limfę: dobre są pływanie, rower i spacery. Zwiększaj wysiłek powoli. Jeśli masz zalecony rękaw lub pończochę uciskową, noś je przy ćwiczeniach. Gorące kąpiele i sauna mogą nasilać obrzęk.', warn: 'trening intensywny albo od 60 minut' },
+    food: { text: 'Pomaga zdrowa, zróżnicowana dieta. Tabletek odwadniających nie bierz na własną rękę.' },
+    urgent: 'zaczerwieniona, gorąca skóra, narastający ból i obrzęk, gorączka lub dreszcze. To może być zakażenie skóry.',
+    source: 'NHS, Lymphoedema Support Network'
   },
   kidney: {
     training: { text: 'Ruch jest zalecany. Rodzaj i ilość ustal z lekarzem.' },
@@ -66,7 +90,15 @@ const HEALTH_INFO = {
 };
 
 // Główny składnik leku: nazwa z listy podpowiedzi i to, co wiadomo o nim samym (strony NHS, a gdy skądinąd, jest pole source).
-// Dawki aplikacja nie ocenia i niczego z niej nie liczy: to notatka dla właścicielki.
+// O dawkę aplikacja nie pyta, bo niczego by z niej nie wyliczyła.
+// Trazodon to lek przeciwdepresyjny przepisywany też na sen, więc jest w obu grupach.
+const TRAZODON = {
+  source: 'polska charakterystyka leku (Trittico CR) i ulotka brytyjska (emc)',
+  find: /trazodon/i,
+  weight: 'apetyt może wzrosnąć albo spaść, możliwy jest też spadek wagi.',
+  training: 'może usypiać, powodować zawroty głowy i spadek ciśnienia przy wstawaniu, więc wstawaj powoli. Bez roweru i prowadzenia auta, dopóki nie wiesz, jak na Ciebie działa.',
+  food: 'można brać z jedzeniem lub bez, ale z jedzeniem lub po nim skutki uboczne mogą być rzadsze. Bez alkoholu i dziurawca.'
+};
 const MEDICINES = {
   antidepressants: {
     Sertralina: { find: /sertralin/i, weight: 'waga może wzrosnąć.', food: 'bez soku grejpfrutowego i alkoholu. Można brać z jedzeniem lub bez.' },
@@ -77,19 +109,34 @@ const MEDICINES = {
     Wenlafaksyna: { find: /[wv]enlafa(ks|x)[iy]n/i, weight: 'waga może się zmienić.', training: 'częste jest mocne pocenie się, więc pij więcej wody.', food: 'bierze się z jedzeniem. Bez alkoholu.' },
     Duloksetyna: { find: /dulo(ks|x)et[iy]n/i, food: 'można brać z jedzeniem lub bez. Bez alkoholu.' },
     Mirtazapina: { source: 'HSE', find: /mirtazapin/i, weight: 'często zwiększa apetyt i wagę. Pomagają regularne porcje i ruch.', training: 'może usypiać. Nie wsiadaj wtedy na rower.', food: 'zamiast kalorycznych przekąsek lepsze są pełne posiłki. Bez alkoholu.' },
-    Trazodon: { source: 'ulotka brytyjska (emc)', find: /trazodon/i, training: 'może usypiać i powodować zawroty głowy.', food: 'z jedzeniem lub po nim rzadziej są skutki uboczne. Bez alkoholu.' },
+    Trazodon: TRAZODON,
     Bupropion: { source: 'NAMI, GoodRx', find: /bupropion/i, weight: 'częsty jest spadek wagi.', training: 'może przyspieszać bicie serca i powodować zawroty głowy.', food: 'alkohol zwiększa ryzyko drgawek.' },
     Amitryptylina: { source: 'Merck Manual, Drugs.com', find: /amitr[iy]pt[iy]lin/i, weight: 'może zwiększać wagę.', food: 'alkohol nasila skutki uboczne, zapytaj o niego lekarza.' }
   },
   sleeping: {
     Zopiklon: { find: /zopi(k|cl)on/i, training: 'bez roweru i prowadzenia auta przez 12 godzin po tabletce, a przy senności dłużej.', food: 'można jeść normalnie, ale bez alkoholu.' },
     Zolpidem: { find: /zolpidem/i, training: 'bez prowadzenia auta przez co najmniej 8 godzin po tabletce, a przy senności dłużej.', food: 'zaraz po jedzeniu może działać wolniej. Bez alkoholu.' },
-    Melatonina: { find: /melatonin/i, training: 'jeśli rano czujesz senność lub zawroty głowy, nie wsiadaj na rower.', food: 'zwykłe tabletki 2 godziny przed jedzeniem lub po nim, a te o powolnym uwalnianiu z jedzeniem. Bez alkoholu.' }
+    Melatonina: { find: /melatonin/i, training: 'jeśli rano czujesz senność lub zawroty głowy, nie wsiadaj na rower.', food: 'zwykłe tabletki 2 godziny przed jedzeniem lub po nim, a te o powolnym uwalnianiu z jedzeniem. Bez alkoholu.' },
+    Trazodon: TRAZODON
   }
 };
 // Składniki rozpoznane we wpisie, może być ich kilka: [['Sertralina', { … }]].
 const knownMedicines = (group, name) => Object.entries(MEDICINES[group] || {}).filter(([, { find }]) => find.test(name));
 
+// Najczęstsze miejsca urazów (NHS: skręcenia, naciągnięcia, ścięgna). run: bieganie i duży wysiłek, lift: trening siłowy.
+const LEG_ADVICE = 'bez biegania, skakania i dużego wysiłku, dopóki się nie wygoi.';
+const ARM_ADVICE = 'bez dźwigania, mocnego ściskania i skręcania, jeśli nasilają ból.';
+const INJURIES = {
+  ankle: { label: 'Kostka lub stopa', run: true, training: LEG_ADVICE },
+  knee: { label: 'Kolano', run: true, training: LEG_ADVICE },
+  leg: { label: 'Mięśnie nóg', run: true, training: LEG_ADVICE },
+  back: { label: 'Plecy', run: true, lift: true, training: 'bez dźwigania, biegania i dużego wysiłku, dopóki się nie wygoi.' },
+  hand: { label: 'Nadgarstek lub kciuk', lift: true, training: ARM_ADVICE },
+  arm: { label: 'Bark lub łokieć', lift: true, training: ARM_ADVICE }
+};
+
+const LIMBS = { arms: 'ramienia', thighs: 'uda', calf: 'łydki' };
+const LIMB_CM = 2; // 2 cm to częsty próg różnicy między kończynami; użycie go do zmiany w czasie to założenie aplikacji
 const FAST_WEEKLY = 0.01; // zmiana wagi na tydzień
 const SUDDEN_KG = 2; // przyrost w kilka dni, od którego radzi się zgłosić do lekarza (Heart Failure Matters)
 const MAX_PROTEIN = 1.3; // g na kg wagi dziennie (KDIGO 2024)
@@ -107,9 +154,10 @@ function cleanHealth(data) {
   if (!watch.length) return null;
   const text = value => String(value || '').trim().slice(0, HEALTH_NAME_LENGTH);
   const meds = Object.fromEntries(Object.keys(MEDICINES).filter(group => watch.includes(group))
-    .map(group => [group, { name: text(data.meds?.[group]?.name), dose: text(data.meds?.[group]?.dose) }])
-    .filter(([, { name, dose }]) => name || dose));
-  const clean = { watch, ...(Object.keys(meds).length ? { meds } : {}) };
+    .map(group => [group, { name: text(data.meds?.[group]?.name) }])
+    .filter(([, { name }]) => name));
+  const injuries = watch.includes('injury') ? known(data.injuries, INJURIES) : [];
+  const clean = { watch, ...(Object.keys(meds).length ? { meds } : {}), ...(injuries.length ? { injuries } : {}) };
   if (!watch.includes('other')) return clean;
   return { ...clean, name: text(data.name), look: known(data.look, HEALTH_LOOK) };
 }
@@ -269,6 +317,8 @@ function weightWarnings(now = new Date(), health = readHealth()) {
   const sudden = suddenChange(weights, now);
   if (sudden && sudden.kg > 0 && isWatched(health, 'heart')) {
     list.push(warning(`waga wzrosła o ${oneDecimal(sudden.kg)} kg w ciągu ${inDays(sudden.days)}. Tak nagły wzrost może oznaczać zatrzymanie wody. Skontaktuj się z lekarzem, a przy duszności lub obrzękach od razu.`));
+  } else if (sudden && sudden.kg < 0 && isWatched(health, 'gallstones')) {
+    list.push(warning(`waga spadła o ${oneDecimal(-sudden.kg)} kg w ciągu ${inDays(sudden.days)}. Tak szybki spadek jest w Twojej sytuacji niekorzystny. Jedz regularnie i powiedz o tym dietetykowi lub lekarzowi.`));
   } else if (sudden && isLookedAt(health, 'weight')) {
     list.push(warning(`waga ${sudden.kg > 0 ? 'wzrosła' : 'spadła'} o ${oneDecimal(Math.abs(sudden.kg))} kg w ciągu ${inDays(sudden.days)}. Zmierz się jeszcze raz, a jeśli wynik się powtórzy, powiedz o tym lekarzowi.`));
   }
@@ -291,6 +341,21 @@ function weightWarnings(now = new Date(), health = readHealth()) {
   return list;
 }
 
+// Ostatni obwód ręki lub nogi porównany z najmniejszym z wcześniejszych 6 tygodni. Zostaje największy wzrost.
+function limbWarnings(now = new Date(), health = readHealth()) {
+  if (!isWatched(health, 'lymph')) return [];
+  const start = reminderData('measurements_profile_v1')?.startDate || '';
+  const all = healthList('measurements_circumference_v1').filter(item => isReminderDate(item?.date) && item.date >= start);
+  const grown = Object.keys(LIMBS).map(limb => {
+    const list = all.filter(item => item[limb] > 0).sort((a, b) => a.date.localeCompare(b.date));
+    const last = list.pop();
+    if (!last || reminderAge(last.date, now) > 14) return null;
+    const least = list.filter(item => item.date < last.date && daysApart(item.date, last.date) <= 42).sort((a, b) => a[limb] - b[limb])[0];
+    return least && { limb, cm: Math.round((last[limb] - least[limb]) * 10) / 10, days: daysApart(least.date, last.date) };
+  }).filter(item => item?.cm >= LIMB_CM).sort((a, b) => b.cm - a.cm)[0];
+  return grown ? [warning(`obwód ${LIMBS[grown.limb]} wzrósł o ${oneDecimal(grown.cm)} cm w ciągu ${inDays(grown.days)}. Zmierz jeszcze raz w tym samym miejscu, a jeśli wynik się powtórzy, powiedz o tym lekarzowi. Przy zaczerwienionej, gorącej skórze lub gorączce zrób to od razu.`)] : [];
+}
+
 // Dotyczy treningów z dzisiaj i wczoraj.
 function trainingWarnings(now = new Date(), health = readHealth()) {
   if (!health) return [];
@@ -311,14 +376,25 @@ function trainingWarnings(now = new Date(), health = readHealth()) {
     const hungry = recent.find(day => day.items.some(item => isExercise(item) || item.minutes >= DAILY_MINUTES) && healthFood(weeks, day.date).skipped);
     if (hungry) list.push(warning(`${hungry.word} był ruch, a posiłek jest oznaczony ✕. Uważaj na drżenie, poty i osłabienie, także kilka godzin po wysiłku. Postępuj wtedy tak, jak zalecił lekarz.`));
   }
+  const run = find(item => item.run);
+  const injured = isWatched(health, 'injury') ? (health.injuries || Object.keys(INJURIES)).map(key => INJURIES[key]) : []; // bez wyboru miejsca pilnuje wszystkich
+  const noRun = injured.some(item => item.run);
+  if (injured.length) {
+    const lift = injured.some(item => item.lift) && find(item => item.kind === 'strength');
+    const reasons = [
+      noRun && run && `${run.word} było bieganie`,
+      noRun && hard && `${hard.word} był intensywny trening`,
+      lift && `${lift.word} był trening siłowy`
+    ].filter(Boolean);
+    if (reasons.length) list.push(warning(`${reasons.join(', ')}. W Twojej sytuacji to może być za wcześnie. Jeśli ból lub obrzęk narasta, zrób przerwę i skontaktuj się z lekarzem.`));
+  }
   if (isWatched(health, 'joints')) {
-    const run = find(item => item.run);
     const active = back => trainings.some(item => item.date === daysAgo(now, back) && isExercise(item));
     const from = active(0) ? 0 : 1; // dzisiaj można jeszcze odpocząć
     let streak = 0;
     while (active(from + streak)) streak += 1;
     const reasons = [
-      run && `${run.word} było bieganie`,
+      run && !noRun && `${run.word} było bieganie`, // przy urazie mówi już o tym ostrzeżenie wyżej
       long && `${long.word} trening trwał ${long.item.minutes} min`,
       streak >= TRAINING_STREAK && `treningi są już ${streak} dni z rzędu`
     ].filter(Boolean);
@@ -331,6 +407,9 @@ function trainingWarnings(now = new Date(), health = readHealth()) {
   const early = find(item => isExercise(item) && item.time && Number(item.time.slice(0, 2)) < MORNING_HOUR);
   if (early && isWatched(health, 'sleeping')) {
     list.push(warning(`${early.word} trening zaczął się o ${early.item.time}. Jeśli rano czujesz senność, ćwicz później, a na rower i za kierownicę nie wsiadaj, dopóki nie minie.`));
+  }
+  if (demanding && isWatched(health, 'lymph')) {
+    list.push(warning(`${demanding.word} był ${hard ? 'intensywny' : 'długi'} trening. Jeśli ręka lub noga po nim puchnie, boli albo jest cieplejsza, następnym razem zrób mniej i powiedz o tym lekarzowi lub fizjoterapeucie.`));
   }
   if (demanding && isLookedAt(health, 'training')) {
     list.push(warning(`${demanding.word} był ${hard ? 'intensywny' : 'długi'} trening. Obserwuj samopoczucie, a przy dolegliwościach zrób przerwę.`));
@@ -358,9 +437,10 @@ function foodWarnings(now = new Date(), health = readHealth()) {
     const drink = [['dziś', today], ['wczoraj', daysAgo(now, 1)]].find(([, date]) => hasAlcohol(weeks, date));
     if (drink) list.push(warning(`${drink[0]} jest zapisany alkohol. W Twojej sytuacji jest odradzany, zapytaj o niego lekarza lub farmaceutę.`));
   }
-  if (isLookedAt(health, 'food')) {
+  const noGaps = isWatched(health, 'gallstones');
+  if (noGaps || isLookedAt(health, 'food')) {
     const day = [['dziś', today], ['wczoraj', daysAgo(now, 1)]].map(([word, date]) => ({ word, skipped: healthFood(weeks, date).skipped })).find(({ skipped }) => skipped >= 2);
-    if (day) list.push(warning(`${day.word} są ${day.skipped} posiłki oznaczone ✕. Obserwuj samopoczucie i spróbuj wrócić do regularnego jedzenia.`));
+    if (day) list.push(warning(`${day.word} są ${day.skipped} posiłki oznaczone ✕. ${noGaps ? 'Długie przerwy w jedzeniu są w Twojej sytuacji niekorzystne, więc wróć do regularnych posiłków.' : 'Obserwuj samopoczucie i spróbuj wrócić do regularnego jedzenia.'}`));
   }
   return list;
 }
@@ -368,6 +448,7 @@ function foodWarnings(now = new Date(), health = readHealth()) {
 // Paski w modułach i kafelki strony głównej, każde ostrzeżenie w osobnej linii.
 const WARNING_AREAS = {
   weight: { label: 'waga', page: 'app-measurements.html', warnings: weightWarnings },
+  limb: { label: 'obwody', page: 'app-measurements.html', warnings: limbWarnings },
   training: { label: 'treningi', page: 'app-trainings.html', warnings: trainingWarnings },
   food: { label: 'jedzenie', page: 'app-recipes.html', warnings: foodWarnings }
 };

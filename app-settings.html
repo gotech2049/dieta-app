@@ -89,10 +89,6 @@
                 <input id="med-antidepressants-name" type="text" maxlength="80" list="med-antidepressants-list" autocomplete="off" placeholder="np. sertralina" />
                 <datalist id="med-antidepressants-list"></datalist>
               </div>
-              <div class="input-group">
-                <label for="med-antidepressants-dose">Dawka</label>
-                <input id="med-antidepressants-dose" type="text" maxlength="80" autocomplete="off" placeholder="np. z opakowania, w mg" />
-              </div>
             </div>
           </div>
           <div id="med-sleeping" class="health-med" hidden>
@@ -103,11 +99,11 @@
                 <input id="med-sleeping-name" type="text" maxlength="80" list="med-sleeping-list" autocomplete="off" placeholder="np. zopiklon" />
                 <datalist id="med-sleeping-list"></datalist>
               </div>
-              <div class="input-group">
-                <label for="med-sleeping-dose">Dawka</label>
-                <input id="med-sleeping-dose" type="text" maxlength="80" autocomplete="off" placeholder="np. z opakowania, w mg" />
-              </div>
             </div>
+          </div>
+          <div id="health-injury" hidden>
+            <p class="field-hint">Co jest po urazie? Bez wyboru aplikacja pilnuje wszystkich miejsc.</p>
+            <div id="health-injuries" class="note-tags" role="group" aria-label="Miejsce urazu"></div>
           </div>
           <div id="health-other" hidden>
             <div class="input-group">
@@ -125,7 +121,7 @@
           <summary>Co dotyczy każdego i czego aplikacja nie wie?</summary>
           <ul>
             <li>Każdego aplikacja ostrzega, gdy waga zmienia się szybciej niż 1% na tydzień przez co najmniej 2 tygodnie albo jest zbyt niska do wzrostu (BMI poniżej 18,5), a cel to redukcja.</li>
-            <li>Aplikacja nie zna ciśnienia, cukru ani tętna. Po głównym składniku leku dopasowuje opis, a dawka jest tylko Twoją notatką: aplikacja jej nie ocenia. Dawki nie zmieniaj i leków nie odstawiaj bez rozmowy z lekarzem.</li>
+            <li>Aplikacja nie zna ciśnienia, cukru ani tętna. Po głównym składniku leku dopasowuje tylko opis. Dawki nie zmieniaj i leków nie odstawiaj bez rozmowy z lekarzem.</li>
             <li>Opisy są ogólne. Brak ostrzeżenia nie znaczy, że wszystko jest w porządku. Granice dla siebie ustal z lekarzem.</li>
           </ul>
         </details>
