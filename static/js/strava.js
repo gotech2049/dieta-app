@@ -103,16 +103,11 @@ const strava = {
     const data = this.read();
     document.getElementById('strava-section').hidden = !data;
     const empty = document.getElementById('strava-empty');
-    empty.hidden = Boolean(data);
-    empty.textContent = readSyncConfig()
-      ? 'Nie ma treningów ze Stravy z ostatnich dni. Sprawdź na GitHubie, w repozytorium z danymi, zakładkę Actions → Strava.'
-      : 'Treningi ze Stravy zobaczysz po połączeniu tego urządzenia z GitHubem w Ustawieniach.';
+    empty.hidden = Boolean(data) || !readSyncConfig(); // o braku połączenia mówi już nagłówek
+    empty.textContent = 'Nie ma treningów ze Stravy z ostatnich dni. Sprawdź na GitHubie, w repozytorium z danymi, zakładkę Actions → Strava.';
+    this.renderStatus(data);
     if (!data) return;
     const trainings = mergeStravaDuplicates(data.activities);
-    const status = document.getElementById('strava-status');
-    const late = Date.now() - Date.parse(data.fetchedAt) > STRAVA_LATE;
-    status.textContent = `${late ? 'Automat nie pobrał nowych treningów. Ostatnio' : 'Pobrano ze Stravy'}: ${new Date(data.fetchedAt).toLocaleString('pl-PL', { dateStyle: 'short', timeStyle: 'short' })}`;
-    status.className = late ? 'week-status' : 'measurement-meta';
     this.renderRecent(trainings);
     const weeks = groupStravaWeeks(trainings);
     this.renderChart(weeks);
@@ -120,6 +115,19 @@ const strava = {
     document.getElementById('strava-week-prev').disabled = this.chosenWeek === weeks.length - 1;
     ['today', 'next'].forEach(step => { document.getElementById(`strava-week-${step}`).disabled = this.chosenWeek === 0; });
     document.getElementById('strava-list').innerHTML = this.renderWeek(weeks[this.chosenWeek]);
+  },
+
+  // Pod nagłówkiem: kiedy ostatnio pobrano treningi, np. „Ostatnie dane ze Stravy: dziś, 14:37”.
+  renderStatus(data) {
+    const status = document.getElementById('strava-status');
+    status.hidden = !data;
+    if (!data) return;
+    const fetched = new Date(data.fetchedAt);
+    const days = Math.round((parseDay(dayKey(new Date())) - parseDay(dayKey(fetched))) / 86400000);
+    const day = ['dziś', 'wczoraj'][days] || fetched.toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
+    const late = Date.now() - fetched > STRAVA_LATE;
+    status.textContent = `${late ? 'Brak nowych danych ze Stravy od' : 'Ostatnie dane ze Stravy:'} ${day}, ${fetched.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' })}`;
+    status.classList.toggle('is-warning', late);
   },
 
   renderRecent(trainings) {

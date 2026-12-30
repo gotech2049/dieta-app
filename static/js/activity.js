@@ -105,6 +105,7 @@ async function fetchStrava(config) {
 }
 
 const TRAINING_EVERY = 2; // trening co drugi dzień
+const ACTIVE_DAY_MINUTES = 30; // tyle ruchu, także spaceru, wystarcza na dziś
 const WEEK_MINUTES = 150; // zalecane minimum umiarkowanego ruchu w tygodniu (WHO, NIDDK)
 
 // Spacer i rozciąganie to nie trening. „Inne” bez takiej nazwy się liczy, bo zwykły „Workout” ze Stravy też jest „Inne”.
@@ -121,23 +122,22 @@ function daysSinceWorkout({ trainings, copy, today = dayKey(new Date()) }) {
   return last ? Math.round((parseDay(today) - parseDay(last)) / 86400000) : Infinity;
 }
 
-// Krótki tekst, gdy wypada dzień treningu. Pusty = był dziś albo wczoraj, albo nie ma skąd wiedzieć.
+// Czy dzisiaj jest już dość ruchu, np. spacer. Ręczny wpis bez podanego czasu też wystarcza.
+function wasActiveToday({ trainings, copy, today = dayKey(new Date()) }) {
+  const manual = trainings.filter(item => item?.date === today).map(item => trainingMinutes(item) || ACTIVE_DAY_MINUTES);
+  const synced = copy ? mergeStravaDuplicates(copy.activities).filter(item => item.date === today).map(item => item.seconds / 60) : [];
+  return Math.round([...manual, ...synced].reduce((sum, minutes) => sum + minutes, 0)) >= ACTIVE_DAY_MINUTES;
+}
+
+// Krótki tekst, gdy wypada dzień treningu. Pusty = trening był dziś albo wczoraj, dziś był inny ruch albo nie ma skąd wiedzieć.
 function workoutDue(data) {
   const days = daysSinceWorkout(data);
-  if (days === null || days < TRAINING_EVERY) return '';
+  if (days === null || days < TRAINING_EVERY || wasActiveToday(data)) return '';
   return `Dziś pora na trening.${days === Infinity ? '' : ` Ostatni był ${days} dni temu.`}`;
 }
 
-const stravaHour = copy => new Date(copy.fetchedAt).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
-
-// Przypomnienie w „Treningach”. copy: kopia ze Stravy albo null. Automat pobiera ją dwa razy dziennie, więc tekst mówi, z kiedy są dane.
-function activityAlert({ trainings, copy, today = dayKey(new Date()) }) {
-  const due = workoutDue({ trainings, copy, today });
-  if (!due) return '';
-  return [
-    due, 'Plan to trening co drugi dzień, a między treningami odpoczynek albo spacer.',
-    !copy ? '' : dayKey(new Date(copy.fetchedAt)) === today
-      ? `Dane ze Stravy są z godz. ${stravaHour(copy)}.`
-      : 'Dzisiejszych danych ze Stravy jeszcze nie ma.'
-  ].filter(Boolean).join(' ');
+// Przypomnienie w „Treningach”. copy: kopia ze Stravy albo null. Godzina pobrania jest niżej, przy treningach.
+function activityAlert(data) {
+  const due = workoutDue(data);
+  return due && `${due} Plan to trening co drugi dzień, a między treningami odpoczynek albo spacer.`;
 }

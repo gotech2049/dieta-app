@@ -87,12 +87,7 @@ function trainingReminder(now = new Date()) {
 function activityReminder(now = new Date()) {
   if (now.getHours() < ACTIVITY_FROM_HOUR) return '';
   const stored = reminderData('measurements_training_v1');
-  const copy = readStrava();
-  const today = dayKey(now);
-  const due = workoutDue({ trainings: Array.isArray(stored) ? stored : [], copy, today });
-  if (!due) return '';
-  const source = !copy ? '' : dayKey(new Date(copy.fetchedAt)) === today ? ` Strava z godz. ${stravaHour(copy)}.` : ' Dzisiejszych danych ze Stravy jeszcze nie ma.';
-  return `${due}${source}`;
+  return workoutDue({ trainings: Array.isArray(stored) ? stored : [], copy: readStrava(), today: dayKey(now) });
 }
 
 // Kafelek strony głównej: samo „co zrobić”, bo daty i szczegóły są na górze modułu. texts: [początek pełnego tekstu, skrót], ostatni skrót jest domyślny.

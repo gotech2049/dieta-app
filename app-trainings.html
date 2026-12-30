@@ -29,6 +29,7 @@
         <div>
           <h1><img class="title-icon" src="static/icon-trainings.svg" alt="" width="34" height="34" />Treningi i aktywność</h1>
           <span id="sync-status" class="sync-status is-warning" role="status">To urządzenie nie jest połączone z GitHubem. <a href="app-settings.html#synchronizacja">Połącz</a></span>
+          <span id="strava-status" class="sync-status" role="status" hidden></span>
         </div>
       </header>
 
@@ -44,7 +45,6 @@
         <div class="section">
           <h2>Ostatnie 7 dni <span id="strava-recent-range" class="week-name"></span></h2>
           <div id="strava-recent" class="metrics-row"></div>
-          <p id="strava-status" class="measurement-meta"></p>
         </div>
 
         <div class="section">
