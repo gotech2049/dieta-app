@@ -788,6 +788,21 @@ function registerPwa() {
   }
 }
 
+// Moduł otwarty w kolumnie strony „Wszystkie moduły”: bez własnego paska, a linki do innych modułów otwiera tamta strona.
+if (window.parent !== window) {
+  document.documentElement.classList.add('is-column');
+  document.addEventListener('click', event => {
+    const href = event.target.closest?.('a[href]')?.getAttribute('href') || '';
+    if (!/^app-[a-z]+\.html(#[\w-]*)?$/.test(href)) return;
+    event.preventDefault();
+    window.parent.postMessage({ openModule: href }, '*'); // sam adres modułu, bez danych
+  });
+  // Połączono albo odłączono GitHuba w kolumnie „Ustawienia”
+  window.addEventListener('storage', event => {
+    if (event.key === SYNC_CONFIG_KEY) location.reload();
+  });
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   registerPwa();
   setupSyncSettings();

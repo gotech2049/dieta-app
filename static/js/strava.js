@@ -21,7 +21,6 @@ function groupStravaWeeks(trainings, today = dayKey(new Date()), first = dietSta
   return weeks;
 }
 
-const formatMinutes = minutes => minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} godz.${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 
 // Sumujemy sekundy i zaokrąglamy raz, żeby wynik zgadzał się ze Stravą.
 const formatTime = list => formatMinutes(Math.round(sumOf(list, 'seconds') / 60));

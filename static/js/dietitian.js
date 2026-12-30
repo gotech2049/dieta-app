@@ -363,6 +363,7 @@ let app = {
 
   // Przejście do Pomiarów albo Ustawień nie może skasować wpisanej wiadomości.
   keepForm() {
+    if (window.parent !== window) return; // w kolumnie strona zostaje otwarta
     sessionStorage.setItem(REPORT_DRAFT_KEY, JSON.stringify({ add: document.getElementById('dietitian-add-message').checked, message: document.getElementById('dietitian-message').value }));
   },
 

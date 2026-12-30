@@ -103,6 +103,7 @@ let app = {
     this.fillNoteWeeks();
     this.fillNoteForm();
     this.openFromReport();
+    window.addEventListener('hashchange', () => this.openFromReport());
   },
 
   // Wejście z listy braków w raporcie dla dietetyka, np. app-measurements.html#circumference.

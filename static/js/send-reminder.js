@@ -130,6 +130,7 @@ window.addEventListener('pageshow', async () => {
   if (!document.getElementById('activity-reminder-tile')) return;
   const config = readSyncConfig();
   if (!config) localStorage.removeItem(STRAVA_KEY); // odłączone urządzenie nie trzyma kopii
-  else if (new Date().getHours() >= ACTIVITY_FROM_HOUR) await fetchStrava(config).catch(() => {}); // bez internetu zostaje ostatnia
+  else if (new Date().getHours() >= ACTIVITY_FROM_HOUR || OVERVIEW_WIDE.matches) await fetchStrava(config).catch(() => {}); // bez internetu zostaje ostatnia
   renderReminders();
+  renderOverview(); // overview.js
 });

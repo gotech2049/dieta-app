@@ -90,6 +90,25 @@ function getLocalDateKey(date) {
   return offsetDate.toISOString().slice(0, 10);
 }
 
+function getCurrentWeekMonday() {
+  const today = new Date();
+  const offset = today.getDay() === 0 ? -6 : 1 - today.getDay();
+  return new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+}
+
+function getCurrentWeekMetadata(monday = getCurrentWeekMonday()) {
+  const sunday = new Date(monday);
+  sunday.setDate(sunday.getDate() + 6);
+  const weekInfo = getIsoWeek(monday);
+  return {
+    id: `${weekInfo.year}-W${String(weekInfo.week).padStart(2, '0')}`,
+    week: weekInfo.week,
+    year: weekInfo.year,
+    startDate: getLocalDateKey(monday),
+    endDate: getLocalDateKey(sunday)
+  };
+}
+
 // ---------- Składniki i ilości ----------
 
 function parseShoppingAmount(rawAmount) {

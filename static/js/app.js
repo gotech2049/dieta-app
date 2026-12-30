@@ -515,12 +515,6 @@ function readDayNotes() {
   }
 }
 
-function getCurrentWeekMonday() {
-  const today = new Date();
-  const offset = today.getDay() === 0 ? -6 : 1 - today.getDay();
-  return new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
-}
-
 // Poniedziałek tygodnia pokazywanego w planie.
 function getPlannerWeekMonday() {
   const monday = getCurrentWeekMonday();
@@ -536,19 +530,6 @@ function getPlannerDayDate(day) {
 
 function getPlannerWeekMetadata() {
   return getCurrentWeekMetadata(getPlannerWeekMonday());
-}
-
-function getCurrentWeekMetadata(monday = getCurrentWeekMonday()) {
-  const sunday = new Date(monday);
-  sunday.setDate(sunday.getDate() + 6);
-  const weekInfo = getIsoWeek(monday);
-  return {
-    id: `${weekInfo.year}-W${String(weekInfo.week).padStart(2, '0')}`,
-    week: weekInfo.week,
-    year: weekInfo.year,
-    startDate: getLocalDateKey(monday),
-    endDate: getLocalDateKey(sunday)
-  };
 }
 
 function readWeeklyDraft(key = WEEKLY_DRAFT_KEY) {
@@ -2220,6 +2201,13 @@ function setupForm() {
   buildPlanAndShoppingList();
   setInterval(checkForWeekRollover, 60000);
   window.addEventListener('focus', checkForWeekRollover);
+  // Zapis w drugiej karcie albo kolumnie, np. wczytana kopia: pokaż go, żeby następny zapis stąd go nie cofnął.
+  let reloading = 0;
+  window.addEventListener('storage', event => {
+    if (!plannerSync.watchedKeys.includes(event.key)) return;
+    clearTimeout(reloading); // kilka zapisów naraz
+    reloading = setTimeout(reloadPlannerFromStorage);
+  });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) checkForWeekRollover();
   });

@@ -13,6 +13,7 @@ function minutesFromText(text) {
   return Math.min(1440, Math.round(minutes || number(/^\s*(\d+)\s*$/.exec(text))));
 }
 
+const formatMinutes = minutes => minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} godz.${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
 const trainingMinutes = item => item.minutes || minutesFromText(item.description);
 
 const STRAVA_KEY = 'dieta_strava_v1'; // { fetchedAt, activities }

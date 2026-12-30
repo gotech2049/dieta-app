@@ -23,6 +23,21 @@ html {
   border-image: linear-gradient(#090d18 calc(100% - 12px), transparent) fill 0 / 0 / 40px 100vw 10px;
 }
 
+/* W kolumnie strony „Wszystkie moduły” pasek jest jeden, na górze tamtej strony */
+.is-column .module-nav {
+  display: none;
+}
+
+.is-column {
+  overflow-y: scroll;
+  scrollbar-color: rgba(82, 229, 209, 0.55) transparent;
+  scrollbar-width: thin;
+}
+
+.is-column .tabs {
+  padding-inline: 0;
+}
+
 /* Sam blok: zaokrąglony, z neonową ramką i poświatą */
 .module-nav::before {
   content: "";
