@@ -3,6 +3,12 @@ html {
   scroll-padding-top: 110px; /* miejsce skoku nie chowa się pod paskiem */
 }
 
+/* „Cel” i „Ostrzeżenie” na pasku: cel skoku jest zaraz pod tytułem, więc strona otwiera się od samej góry */
+#profile,
+[id$="-warning"] {
+  scroll-margin-top: 1000px;
+}
+
 .module-nav {
   position: sticky;
   z-index: 18; /* pod oknami i panelami */

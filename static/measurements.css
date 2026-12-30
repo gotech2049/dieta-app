@@ -175,14 +175,6 @@ h1 {
   margin-bottom: 12px;
 }
 
-.settings-subtitle {
-  margin: 22px 0 6px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(142, 203, 255, 0.2);
-  font-size: 1rem;
-  font-weight: 600;
-}
-
 .health-cards {
   display: grid;
   gap: 8px;
@@ -2330,10 +2322,9 @@ input[type="date"] {
     text-align: left;
   }
 
-  /* iPhone: w Ustawieniach pola jedno pod drugim, żeby data nie nachodziła na pole obok ani nie wychodziła z ramki */
+  /* iPhone: w Ustawieniach data nie może nachodzić na pole obok ani wychodzić z ramki */
   @media (max-width: 600px) {
     .settings-page .report-fields .input-group {
-      grid-column: 1 / -1;
       min-width: 0;
       overflow: hidden;
     }

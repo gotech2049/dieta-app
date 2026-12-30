@@ -65,14 +65,14 @@
               <p id="tone-hint" class="field-hint">Kolory zmian: <span class="tone-good">zgodnie z celem</span>, <span class="tone-watch">w drugą stronę</span>.</p>
             </div>
             <div class="input-group">
-              <label for="profile-calories">Kalorie od dietetyka (dziennie)</label>
+              <label for="profile-calories">Kalorie dziennie</label>
               <input id="profile-calories" type="number" step="1" min="800" max="6000" inputmode="numeric" aria-describedby="calories-hint" />
-              <p id="calories-hint" class="field-hint">Do zalecanego deficytu w Pomiarach.</p>
+              <p id="calories-hint" class="field-hint">Zalecone przez dietetyka.</p>
             </div>
             <div class="input-group">
-              <label for="profile-start">Start pomiarów (tydzień 0)</label>
+              <label for="profile-start">Start pomiarów</label>
               <input id="profile-start" type="date" aria-describedby="start-hint" />
-              <p id="start-hint" class="field-hint">Puste = od najstarszego pomiaru.</p>
+              <p id="start-hint" class="field-hint">Puste = pierwszy pomiar.</p>
             </div>
             <div class="input-group wide-field">
               <label for="profile-email">E-mail dietetyka</label>
@@ -82,7 +82,10 @@
           <p class="field-hint">Imię i nazwisko zostają tylko na tym urządzeniu.</p>
         </form>
 
-        <h3 class="settings-subtitle">Na co uważać</h3>
+      </details>
+
+      <details id="health" class="section settings-section">
+        <summary><h2>Na co uważać</h2></summary>
         <p class="field-hint">Problemy zdrowotne i leki. Zostają tylko na tym urządzeniu.</p>
         <form id="health-form">
           <div id="health-problems" class="note-tags" role="group" aria-label="Znane problemy zdrowotne i leki"></div>
