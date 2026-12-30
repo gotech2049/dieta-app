@@ -887,18 +887,14 @@ button:hover {
 
 .day-header {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   gap: 8px;
 }
 
 .day-header strong {
   margin-bottom: 0;
-}
-
-.day-header {
-  align-items: stretch;
-  flex-direction: column;
 }
 
 .day-header-controls {
@@ -981,7 +977,7 @@ button:hover {
   display: none;
 }
 
-.water-dialog {
+.plan-dialog {
   width: min(360px, calc(100vw - 32px));
   padding: 0;
   border: 1px solid rgba(82, 229, 209, 0.52);
@@ -991,20 +987,20 @@ button:hover {
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 24px rgba(82, 229, 209, 0.16);
 }
 
-.water-dialog::backdrop {
+.plan-dialog::backdrop {
   background: rgba(3, 7, 15, 0.7);
   backdrop-filter: blur(3px);
 }
 
-.water-dialog-content {
+.plan-dialog-content {
   padding: 20px;
 }
 
-.water-dialog h3 {
+.plan-dialog h3 {
   margin-bottom: 8px;
 }
 
-.water-dialog p {
+.plan-dialog p {
   margin: 0 0 16px;
   color: var(--muted);
   font-size: 0.8rem;
@@ -1033,13 +1029,13 @@ button:hover {
   white-space: pre-line;
 }
 
-.water-dialog-actions {
+.plan-dialog-actions {
   display: flex;
   gap: 8px;
   margin-top: 14px;
 }
 
-.water-dialog-actions button {
+.plan-dialog-actions button {
   width: auto;
   flex: 0 1 auto;
   padding: 7px 9px;
@@ -1054,21 +1050,21 @@ button:hover {
   box-shadow: none !important;
 }
 
-.water-cancel-btn {
+.plan-cancel-btn {
   background: rgba(13, 17, 26, 0.94) !important;
   border: 1px solid rgba(142, 203, 255, 0.28) !important;
   color: var(--muted) !important;
   box-shadow: none !important;
 }
 
-.water-feedback {
+.plan-feedback {
   min-height: 1.4em;
   margin: 10px 0 0;
   color: #89f0ca;
   font-size: 0.76rem;
 }
 
-.water-feedback.is-warning {
+.plan-feedback.is-warning {
   color: #ffb74d;
 }
 
@@ -2371,7 +2367,7 @@ button:hover {
   }
 
   #recipe-dialog .collapse-btn,
-  .water-dialog button {
+  .plan-dialog button {
     min-height: 40px;
   }
 
@@ -2477,14 +2473,14 @@ button:hover {
       <p id="planner-message" class="planner-message" aria-live="polite"></p>
 
 
-      <dialog id="copy-day-dialog" class="water-dialog" aria-labelledby="copy-day-title">
-        <div class="water-dialog-content">
+      <dialog id="copy-day-dialog" class="plan-dialog" aria-labelledby="copy-day-title">
+        <div class="plan-dialog-content">
           <h3 id="copy-day-title">Kopiuj dzień</h3>
           <p id="copy-day-label"></p>
           <div id="copy-day-targets" class="copy-day-targets" role="group" aria-label="Dni docelowe"></div>
-          <p id="copy-day-feedback" class="water-feedback" aria-live="polite"></p>
-          <div class="water-dialog-actions">
-            <button type="button" id="copy-day-cancel-btn" class="water-cancel-btn">Anuluj</button>
+          <p id="copy-day-feedback" class="plan-feedback" aria-live="polite"></p>
+          <div class="plan-dialog-actions">
+            <button type="button" id="copy-day-cancel-btn" class="plan-cancel-btn">Anuluj</button>
             <button type="button" id="copy-day-confirm-btn">Kopiuj</button>
           </div>
         </div>
@@ -2539,7 +2535,7 @@ button:hover {
               <input id="pdf-name" name="name" autocomplete="off" />
             </div>
 
-            <div class="pdf-import-grid">
+            <div>
               <div class="field">
                 <label for="pdf-type">Typ</label>
                 <select id="pdf-type" name="type">
@@ -2597,10 +2593,10 @@ button:hover {
               <pre id="pdf-source-text"></pre>
             </details>
 
-            <div class="water-dialog-actions pdf-import-actions">
-              <button type="button" id="pdf-import-cancel-btn" class="water-cancel-btn" title="Przerwij import pozostałych przepisów">Zakończ</button>
-              <button type="button" id="pdf-skip-btn" class="water-cancel-btn">Pomiń</button>
-              <button type="button" data-saves-file id="pdf-download-btn" class="water-cancel-btn" title="Pobierz przepis jako plik JSON">Pobierz JSON</button>
+            <div class="plan-dialog-actions pdf-import-actions">
+              <button type="button" id="pdf-import-cancel-btn" class="plan-cancel-btn" title="Przerwij import pozostałych przepisów">Zakończ</button>
+              <button type="button" id="pdf-skip-btn" class="plan-cancel-btn">Pomiń</button>
+              <button type="button" data-saves-file id="pdf-download-btn" class="plan-cancel-btn" title="Pobierz przepis jako plik JSON">Pobierz JSON</button>
               <button type="submit" id="pdf-save-btn">Zapisz przepis</button>
             </div>
           </form>
@@ -2624,13 +2620,13 @@ button:hover {
         </section>
       </dialog>
 
-      <dialog id="pdf-scan-dialog" class="water-dialog" aria-labelledby="pdf-scan-title">
-        <form id="pdf-scan-form" class="water-dialog-content">
+      <dialog id="pdf-scan-dialog" class="plan-dialog" aria-labelledby="pdf-scan-title">
+        <form id="pdf-scan-form" class="plan-dialog-content">
           <h3 id="pdf-scan-title">Skanować folder PDF?</h3>
           <p id="pdf-scan-text"></p>
           <label class="pdf-scan-all"><input type="checkbox" id="pdf-scan-all" /> Odczytaj ponownie wszystkie pliki (także już odczytane)</label>
-          <div class="water-dialog-actions">
-            <button type="button" id="pdf-scan-cancel-btn" class="water-cancel-btn">Anuluj</button>
+          <div class="plan-dialog-actions">
+            <button type="button" id="pdf-scan-cancel-btn" class="plan-cancel-btn">Anuluj</button>
             <button type="submit">Skanuj</button>
           </div>
         </form>
@@ -2665,8 +2661,8 @@ button:hover {
       </dialog>
       <button type="button" id="show-shopping-list-tab" class="show-recipe-tab show-shopping-list-tab">🛒 Lista zakupów</button>
 
-      <dialog id="recipe-preview-dialog" class="water-dialog" aria-labelledby="recipe-preview-title">
-        <div class="water-dialog-content">
+      <dialog id="recipe-preview-dialog" class="plan-dialog" aria-labelledby="recipe-preview-title">
+        <div class="plan-dialog-content">
           <h3 id="recipe-preview-title" tabindex="-1">Podgląd przepisu</h3>
           <div id="recipe-preview-details" class="recipe-preview-details"></div>
           <div class="recipe-plan-row" id="recipe-plan-row">
@@ -2688,28 +2684,28 @@ button:hover {
             </select>
             <button type="button" id="recipe-plan-add-btn" class="collapse-btn">Dodaj</button>
           </div>
-          <div class="water-dialog-actions">
+          <div class="plan-dialog-actions">
             <button type="button" id="recipe-preview-edit-btn">Edytuj</button>
             <button type="button" id="recipe-preview-delete-btn" class="recipe-delete-btn">Usuń</button>
-            <button type="button" id="recipe-preview-close-btn" class="water-cancel-btn">Zamknij</button>
+            <button type="button" id="recipe-preview-close-btn" class="plan-cancel-btn">Zamknij</button>
           </div>
         </div>
       </dialog>
 
-      <dialog id="meal-replace-dialog" class="water-dialog" aria-labelledby="meal-replace-title">
-        <div class="water-dialog-content">
+      <dialog id="meal-replace-dialog" class="plan-dialog" aria-labelledby="meal-replace-title">
+        <div class="plan-dialog-content">
           <h3 id="meal-replace-title">Zamień danie</h3>
           <p id="meal-replace-current"></p>
           <input type="search" id="meal-replace-search" class="meal-replace-search" placeholder="Szukaj: nazwa lub składnik" aria-label="Szukaj przepisu do zamiany" autocomplete="off" />
           <div id="meal-replacement-list" class="meal-replacement-list"></div>
-          <div class="water-dialog-actions">
-            <button type="button" id="close-meal-replace-dialog" class="water-cancel-btn">Zamknij</button>
+          <div class="plan-dialog-actions">
+            <button type="button" id="close-meal-replace-dialog" class="plan-cancel-btn">Zamknij</button>
           </div>
         </div>
       </dialog>
 
-      <dialog id="ingredient-swap-dialog" class="water-dialog" aria-labelledby="ingredient-swap-title">
-        <div class="water-dialog-content">
+      <dialog id="ingredient-swap-dialog" class="plan-dialog" aria-labelledby="ingredient-swap-title">
+        <div class="plan-dialog-content">
           <h3 id="ingredient-swap-title">Zamień składnik</h3>
           <p>Zmiana tylko w tym daniu i dniu, ilość ta sama.</p>
           <div id="ingredient-swap-list" class="meal-replacement-list"></div>
@@ -2724,12 +2720,12 @@ button:hover {
                 <label>tłuszcz <input name="fat" type="number" min="0" step="any" /></label>
                 <label>węgl. <input name="carbs" type="number" min="0" step="any" /></label>
               </div>
-              <p id="ingredient-swap-feedback" class="water-feedback" aria-live="polite"></p>
+              <p id="ingredient-swap-feedback" class="plan-feedback" aria-live="polite"></p>
               <button type="submit">Zamień</button>
             </form>
           </details>
-          <div class="water-dialog-actions">
-            <button type="button" id="close-ingredient-swap-dialog" class="water-cancel-btn">Zamknij</button>
+          <div class="plan-dialog-actions">
+            <button type="button" id="close-ingredient-swap-dialog" class="plan-cancel-btn">Zamknij</button>
           </div>
         </div>
       </dialog>
@@ -2737,7 +2733,7 @@ button:hover {
       <div class="top">
         <div class="card">
           <div class="weekly-plan-heading">
-            <h2 id="weekly-plan-title">Plan tygodniowy <span id="weekly-plan-period" class="week-name"></span></h2>
+            <h2>Plan tygodniowy <span id="weekly-plan-period" class="week-name"></span></h2>
           </div>
           <div id="planner-week-nav" class="period-nav">
             <button type="button" id="planner-week-prev" class="arrow-btn is-prev" data-step="prev" aria-label="Poprzedni tydzień">Poprzedni</button>

@@ -183,7 +183,7 @@ const strava = {
       </button>`).reverse().join('') + this.chartLines(values.map((value, index) => ({ value, running: !(first + index) })).reverse(), goal, max);
     document.getElementById('strava-legend').innerHTML = [
       goal && `<span class="is-goal">zalecane minimum: ${formatMinutes(goal / 60)} ruchu w tygodniu</span>`,
-      chart.querySelector('.strava-trend') && '<span class="is-trend">trend z pełnych tygodni</span>',
+      chart.querySelector('.strava-trend') && '<span>trend z pełnych tygodni</span>',
       !first && '<span class="is-current">ten tydzień jeszcze trwa</span>'
     ].filter(Boolean).join('');
   },

@@ -115,7 +115,7 @@ let app = {
         <summary><span class="health-name">${HEALTH_PROBLEMS[problem]}${label ? `<small>${label}</small>` : ''}</span>${rows.filter(({ isOn }) => isOn).map(({ title }) => `<span class="health-tag">${title}</span>`).join('')}</summary>
         ${rows.map(({ html }) => html).join('')}
         ${urgent ? `<p class="health-urgent"><strong>Pilna pomoc:</strong> ${urgent}</p>` : ''}
-        ${medicine && !known.length ? '<p class="field-hint">Tego składnika nie ma w opisach, więc widzisz tylko ogólne informacje. Zapytaj o niego farmaceutę.</p>' : ''}
+        ${medicine && !known.length ? '<p class="field-hint">Tego składnika nie ma w opisach. Zapytaj o niego farmaceutę.</p>' : ''}
         ${source ? `<p class="field-hint">Źródło: ${[source, ...known.map(([, about]) => about.source)].filter(Boolean).join(', ')}.</p>` : ''}
       </details>`;
   },

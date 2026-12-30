@@ -136,7 +136,7 @@ function activityAlert({ trainings, copy, today = dayKey(new Date()) }) {
   return [
     due, 'Plan to trening co drugi dzień, a między treningami odpoczynek albo spacer.',
     !copy ? '' : dayKey(new Date(copy.fetchedAt)) === today
-      ? `Dane ze Stravy są z godz. ${stravaHour(copy)}, późniejszy trening doliczy się po następnym pobraniu.`
-      : 'Dzisiejszych danych ze Stravy jeszcze nie ma, pobierają się po południu i przed północą.'
+      ? `Dane ze Stravy są z godz. ${stravaHour(copy)}.`
+      : 'Dzisiejszych danych ze Stravy jeszcze nie ma.'
   ].filter(Boolean).join(' ');
 }

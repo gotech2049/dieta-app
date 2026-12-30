@@ -207,7 +207,7 @@ let app = {
       .filter(series => this.seriesEntries(series).length)
       .map(series => ({ series, data: this.getFilteredEntries(this.seriesEntries(series)) }));
     document.getElementById('chart-preview').textContent = all.length
-      ? 'Zmiana od pierwszego pomiaru w wybranym okresie. Kliknij obwód, aby go powiększyć.'
+      ? 'Kliknij obwód, aby go powiększyć.'
       : 'Dodaj pierwszy pomiar, a pojawią się tu wykresy.';
     area.innerHTML = all.map(({ series, data }) => {
       const last = data[data.length - 1];

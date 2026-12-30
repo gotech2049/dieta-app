@@ -25,7 +25,7 @@ const HEALTH_NAME_LENGTH = 80;
 const HEALTH_INFO = {
   heart: {
     weight: { text: 'Dodatkowe kilogramy obciążają serce i podnoszą ciśnienie. Nagły przyrost może oznaczać zatrzymanie wody.', warn: 'nagły przyrost wagi' },
-    training: { text: 'Regularny, umiarkowany ruch pomaga obniżyć ciśnienie. Bardzo intensywny wysiłek ustal najpierw z lekarzem.', warn: 'intensywny trening' },
+    training: { text: 'Umiarkowany ruch pomaga obniżyć ciśnienie. Bardzo intensywny wysiłek ustal najpierw z lekarzem.', warn: 'intensywny trening' },
     food: { text: 'Mniej soli pomaga obniżyć ciśnienie.' },
     source: 'NHS, British Heart Foundation, Heart Failure Matters'
   },
@@ -47,16 +47,16 @@ const HEALTH_INFO = {
     source: 'badanie IDEA (dieta i ruch przy chorobie kolan) i przeglądy badań'
   },
   gallstones: {
-    weight: { text: 'Szybkie chudnięcie i powtarzające się chudnięcie i tycie zwiększają ryzyko kamieni. Lepszy jest spokojny spadek, na początek 5–10% wagi w około 6 miesięcy.', warn: 'zbyt szybki spadek wagi' },
-    training: { text: 'Zalecane jest co najmniej 150 minut umiarkowanego ruchu w tygodniu, np. szybki spacer, i 2 dni ćwiczeń wzmacniających.' },
-    food: { text: 'Nie rób długich przerw w jedzeniu. Wybieraj warzywa, owoce, strączki i pełne ziarna, a mniej smażonego i słodyczy. Ilość tłuszczu, także oliwy, ustal z lekarzem lub dietetykiem.', warn: 'dwa pominięte posiłki w jednym dniu' },
+    weight: { text: 'Szybkie chudnięcie zwiększa ryzyko kamieni. Lepszy jest spokojny spadek.', warn: 'zbyt szybki spadek wagi' },
+    training: { text: 'Zalecane jest 150 minut umiarkowanego ruchu w tygodniu, np. szybki spacer.' },
+    food: { text: 'Nie rób długich przerw w jedzeniu. Mniej smażonego i słodyczy. Ilość tłuszczu, także oliwy, ustal z lekarzem lub dietetykiem.', warn: 'dwa pominięte posiłki w jednym dniu' },
     urgent: 'nagły, silny ból brzucha, ból promieniujący do pleców z wymiotami, gorączka z dreszczami, zażółcenie skóry lub oczu. Ból brzucha dłuższy niż 30 minut też wymaga szybkiego kontaktu z lekarzem.',
     source: 'NIDDK, NHS'
   },
   lymph: {
-    weight: { title: 'Waga i obwody', text: 'Prawidłowa waga pomaga ograniczyć obrzęk. Mierz obwody zawsze w tym samym miejscu, bo waga nie pokaże, że puchnie ręka lub noga.', warn: 'wyraźnie większy obwód ramienia, uda lub łydki' },
-    training: { text: 'Ruch pomaga odprowadzać limfę: dobre są pływanie, rower i spacery. Zwiększaj wysiłek powoli. Jeśli masz zalecony rękaw lub pończochę uciskową, noś je przy ćwiczeniach. Gorące kąpiele i sauna mogą nasilać obrzęk.', warn: 'intensywny lub długi trening' },
-    food: { text: 'Pomaga zdrowa, zróżnicowana dieta. Tabletek odwadniających nie bierz na własną rękę.' },
+    weight: { title: 'Waga i obwody', text: 'Prawidłowa waga pomaga ograniczyć obrzęk. Mierz obwody zawsze w tym samym miejscu.', warn: 'wyraźnie większy obwód ramienia, uda lub łydki' },
+    training: { text: 'Dobre są pływanie, rower i spacery. Zwiększaj wysiłek powoli, a zalecony rękaw lub pończochę noś też przy ćwiczeniach.', warn: 'intensywny lub długi trening' },
+    food: { text: 'Tabletek odwadniających nie bierz na własną rękę.' },
     urgent: 'zaczerwieniona, gorąca skóra, narastający ból i obrzęk, gorączka lub dreszcze. To może być zakażenie skóry.',
     source: 'NHS, Lymphoedema Support Network'
   },
@@ -450,19 +450,6 @@ const TREND_PRAISE = [
   'Wracasz na właściwą drogę. Tak trzymaj!',
   'Dobre nawyki wracają i to Twoja zasługa!'
 ];
-// Zdanie o wadze tylko z zapisanych pomiarów: ostatni (do 2 tygodni temu) i najnowszy starszy od niego o co najmniej 6 dni.
-function weightNow(weights, now, goal) {
-  const last = weights[weights.length - 1];
-  const before = last && weights.findLast(item => daysApart(item.date, last.date) >= 6);
-  const isFresh = before && daysApart(last.date, daysAgo(now, 0)) <= 14 && daysApart(before.date, last.date) <= 31;
-  if (!isFresh || goal === 'gain') return 'Odchodzisz od diety.';
-  const change = last.value - before.value;
-  const since = `od ${Number(before.date.slice(8))}.${before.date.slice(5, 7)}`;
-  if (change >= 0.3) return `Waga rośnie: +${oneDecimal(change)}\u00a0kg ${since}.`;
-  if (goal !== 'loss') return 'Odchodzisz od diety.';
-  return change <= -0.3 ? 'Waga spada.' : `Waga stoi w miejscu ${since}.`;
-}
-
 // Nawyk z bieżącego tygodnia, od poniedziałku do dziś: { stopped, text } albo null.
 // stopped: ostatni dzień jest cały zgodny z planem, więc zamiast ostrzeżenia jest pochwała.
 function foodTrend(weeks, now) {
@@ -505,10 +492,8 @@ function foodTrend(weeks, now) {
     return { stopped: true, text: `Brawo, niepokojący trend się zatrzymuje! ${when} z planem. ${TREND_PRAISE[Math.min(streak, TREND_PRAISE.length) - 1]}` };
   }
   if (isUnder) return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: za mało jedzenia (${under}\u00a0dni). Grozi to osłabieniem i utratą mięśni. Zadbaj o siebie, zjedz cały następny posiłek! Za duże porcje? Powiedz dietetykowi.`) };
-  const lost = profile.goal === 'loss' && weights.length ? weights[0].value - weight : 0;
-  const back = lost >= 1 ? `Masz już ${oneDecimal(lost)} kg mniej, nie oddawaj tego!`
-    : TREND_BACK[Math.round(parseDay(mondayKey(daysAgo(now, 0))) / (7 * 86400000)) % TREND_BACK.length]; // co tydzień inny
-  return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: ${reasons.join(', ')}. ${weightNow(weights, now, canGrow ? 'gain' : profile.goal)} ${back}`) };
+  const back = TREND_BACK[Math.round(parseDay(mondayKey(daysAgo(now, 0))) / (7 * 86400000)) % TREND_BACK.length]; // co tydzień inny
+  return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: ${reasons.join(', ')}. ${back}`) };
 }
 
 function foodWarnings(now = new Date(), health = readHealth()) {

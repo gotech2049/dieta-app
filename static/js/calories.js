@@ -59,32 +59,32 @@ function calorieDays({ weeks, trainings, weights, profile, today = dayKey(new Da
 
 // Porady do średniej z tygodnia. Najpierw zdrowie, potem cel. Porady do jednego dnia nie ma, jest tylko kolor bilansu.
 const CALORIE_ADVICE = {
-  underweight: () => ['Jesz mniej, niż zużywasz, a waga jest poniżej zakresu uznawanego za prawidłowy. Porozmawiaj z dietetykiem lub lekarzem, zanim to potrwa dłużej.'],
-  tooLittle: () => ['Średnio jesz mniej, niż organizm zużywa w spoczynku. Jeśli odhaczasz wszystko, co jesz, to za mało na dłużej. Omów to z dietetykiem.'],
-  bigDeficit: () => ['Deficyt jest duży: ponad ćwierć tego, co zużywasz. Łagodniejsze tempo łatwiej utrzymać i lepiej chroni mięśnie. Zapytaj dietetyka, czy nie jeść trochę więcej, zwłaszcza w dni z treningiem.'],
-  noGoal: ({ balance }) => [`Średni bilans to ${balance} dziennie. Wybierz cel w „Moich danych”, a porada będzie do niego dopasowana.`],
+  underweight: () => ['Jesz mniej, niż zużywasz, a waga jest za niska. Porozmawiaj z dietetykiem lub lekarzem.'],
+  tooLittle: () => ['Jesz mniej, niż organizm zużywa w spoczynku. To za mało na dłużej, omów to z dietetykiem.'],
+  bigDeficit: () => ['Deficyt jest duży, a łagodniejszy lepiej chroni mięśnie. Zapytaj dietetyka, czy nie jeść trochę więcej.'],
+  noGoal: ({ balance }) => [`Średni bilans to ${balance} dziennie. Wybierz cel w „Moich danych”.`],
   lossGood: ({ balance }) => [
-    `Średnio ${balance} dziennie. To umiarkowany deficyt, który pasuje do redukcji. Nie trzeba go zwiększać.`,
-    `Bilans ${balance} dziennie wspiera spokojne chudnięcie. Trzymaj ten rytm i nie pomijaj posiłków po treningu.`,
-    `Deficyt jest w rozsądnych granicach: ${balance} dziennie. Teraz liczy się regularność, a nie mniejsze porcje.`
+    `Średnio ${balance} dziennie. Dobry deficyt, nie trzeba go zwiększać.`,
+    `Bilans ${balance} dziennie wspiera spokojne chudnięcie. Trzymaj ten rytm!`,
+    `Rozsądny deficyt: ${balance} dziennie. Teraz liczy się regularność.`
   ],
   lossEven: () => [
-    'Jesz mniej więcej tyle, ile zużywasz, więc waga może stać w miejscu. Dodatkowy spacer kilka razy w tygodniu to łagodny sposób na zmianę.',
-    'Bilans jest blisko zera. Do redukcji potrzebny jest niewielki deficyt. Sprawdź porcje dodatków: oleju, orzechów, sosów.'
+    'Jesz tyle, ile zużywasz, więc waga może stać. Pomoże dodatkowy spacer kilka razy w tygodniu.',
+    'Bilans jest blisko zera. Sprawdź porcje dodatków: oleju, orzechów, sosów.'
   ],
   lossUp: ({ balance }) => [
-    `W tym tygodniu średnio ${balance} dziennie, czyli więcej, niż zużywasz. Jeden taki tydzień niczego nie przekreśla. Wróć do planu od najbliższego posiłku.`,
-    `Bilans jest na plusie: ${balance} dziennie. Zobacz niżej, które dni najbardziej go podniosły, i zacznij od jednej małej zmiany.`
+    `W tym tygodniu średnio ${balance} dziennie, czyli więcej, niż zużywasz. Wróć do planu od najbliższego posiłku.`,
+    `Bilans jest na plusie: ${balance} dziennie. Zacznij od jednej małej zmiany.`
   ],
   maintainGood: () => [
-    'Jesz mniej więcej tyle, ile zużywasz. Dokładnie tak wygląda utrzymanie wagi.',
+    'Jesz tyle, ile zużywasz. Tak wygląda utrzymanie wagi.',
     'Bilans jest blisko równowagi, zgodnie z celem. Nic nie trzeba zmieniać.'
   ],
-  maintainDown: ({ balance }) => [`Średnio ${balance} dziennie. Przy utrzymaniu wagi to trochę za mało. Dodaj małą przekąskę, najlepiej w dni z treningiem.`],
-  maintainUp: ({ balance }) => [`Średnio ${balance} dziennie. Jeśli potrwa to kilka tygodni, waga może zacząć rosnąć. Zerknij na porcje albo dodaj spacer.`],
-  gainGood: ({ balance }) => [`Średnio ${balance} dziennie. Umiarkowana nadwyżka pasuje do budowania masy, zwłaszcza razem z treningiem siłowym.`],
-  gainLow: () => ['Do budowania masy potrzebna jest niewielka nadwyżka, a na razie jej brakuje. Pomoże większa porcja albo dodatkowa przekąska po treningu.'],
-  gainHigh: ({ balance }) => [`Średnio ${balance} dziennie to spora nadwyżka. Mniejsza zwykle wystarcza, a przybywa wtedy mniej tkanki tłuszczowej.`]
+  maintainDown: ({ balance }) => [`Średnio ${balance} dziennie. To trochę za mało. Dodaj małą przekąskę.`],
+  maintainUp: ({ balance }) => [`Średnio ${balance} dziennie. To trochę za dużo. Zerknij na porcje albo dodaj spacer.`],
+  gainGood: ({ balance }) => [`Średnio ${balance} dziennie. Dobra nadwyżka do budowania masy.`],
+  gainLow: () => ['Do budowania masy brakuje nadwyżki. Pomoże większa porcja albo przekąska po treningu.'],
+  gainHigh: ({ balance }) => [`Średnio ${balance} dziennie to spora nadwyżka. Zwykle wystarcza mniejsza.`]
 };
 
 // Kolor wynika z tej samej oceny co porada, więc zawsze się zgadzają. Bez celu nie ma koloru, chyba że jedzenia jest za mało.
@@ -199,9 +199,9 @@ Object.assign(app, {
     const unknown = recent.reduce((sum, day) => sum + day.trainingUnknown, 0);
     document.getElementById('calorie-note').textContent = [
       // Tak samo ostrożnie jak porada: ponad ćwierć zużycia albo mniej niż w spoczynku to nie jest deficyt do trzymania bez rozmowy.
-      advised !== null && (advised / average(counted, 'burned') < -0.25 || profile.calories < average(counted, 'resting')) ? 'Zalecany deficyt wychodzi duży. Zapytaj dietetyka, czy nie jeść więcej, zwłaszcza w dni z treningiem.' : '',
-      weightAge > CALORIE_OLD_WEIGHT ? `Ostatnia waga jest sprzed ${weightAge} dni. Nowy pomiar poprawi dokładność.` : '',
-      hasStrava ? '' : 'Treningi: nie ma danych ze Stravy, liczą się tylko dodane ręcznie.',
+      advised !== null && (advised / average(counted, 'burned') < -0.25 || profile.calories < average(counted, 'resting')) ? 'Zalecany deficyt wychodzi duży. Zapytaj dietetyka, czy nie jeść więcej.' : '',
+      weightAge > CALORIE_OLD_WEIGHT ? `Ostatnia waga jest sprzed ${weightAge} dni.` : '',
+      hasStrava ? '' : 'Treningi: nie ma danych ze Stravy.',
       unknown ? `Treningi z tego tygodnia bez podanych kalorii: ${unknown}.` : ''
     ].filter(Boolean).join(' ');
 

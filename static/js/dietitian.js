@@ -262,7 +262,7 @@ let app = {
     const blocked = items.some(item => item.state === 'required');
     const missing = blocked || items.some(item => item.state === 'missing');
     const summary = document.getElementById('report-check-summary');
-    summary.textContent = isAllSent ? `Raport jest już przekazany (${this.formatDate(readProfile().sentDate)}), a nowego tygodnia jeszcze nie ma. W razie potrzeby możesz go przekazać jeszcze raz.` : blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „Bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo przekazać raport tak, jak jest.' : 'Raport jest kompletny, możesz go przekazać.';
+    summary.textContent = isAllSent ? `Raport jest już przekazany (${this.formatDate(readProfile().sentDate)}). Możesz go przekazać jeszcze raz.` : blocked ? 'Najpierw uzupełnij treningi, są obowiązkowe. Jeśli w którymś tygodniu ich nie było, zaznacz „Bez treningów”.' : missing ? 'Czegoś brakuje. Możesz to uzupełnić albo przekazać raport tak, jak jest.' : 'Raport jest kompletny, możesz go przekazać.';
     summary.classList.toggle('is-done', !missing);
     document.querySelectorAll('#report-preview .dialog-actions button:not(.report-back)').forEach(button => { button.disabled = blocked; });
     const sentHint = document.getElementById('report-check-sent');
@@ -308,7 +308,7 @@ let app = {
       : left.filter(({ text }) => text.length <= room).map(({ id, text }) => button(`addQuestion('${id}')`, text)).join('');
 
     const sections = section('Samopoczucie', wellbeing) + section('Informacje zdrowotne', health) + section('Pytania do dietetyka', questions);
-    document.getElementById('report-questions').innerHTML = sections ? `<p>Kliknij, co dodać do wiadomości. Potem możesz to zmienić albo usunąć.</p><ol>${sections}</ol>` : '';
+    document.getElementById('report-questions').innerHTML = sections ? `<p>Kliknij, co dodać do wiadomości.</p><ol>${sections}</ol>` : '';
   },
 
   addWellbeing(week) {
@@ -422,7 +422,7 @@ let app = {
     document.getElementById('report-week-name').textContent = weeks.length ? name(weeks[lastPage - this.reportPage]) : '';
     document.getElementById('dietitian-weeks').innerHTML = weeks.length
       ? form(weeks[lastPage - this.reportPage])
-      : '<p>Treningi wpiszesz od tygodnia 1, czyli od poniedziałku po starcie.</p>';
+      : '<p>Treningi wpiszesz od tygodnia 1.</p>';
     const isSent = Boolean(weeks.length) && isSentWeek(weeks[lastPage - this.reportPage]);
     document.getElementById('report-week-sent').hidden = !isSent;
     this.renderStravaHints();
@@ -449,7 +449,7 @@ let app = {
         });
         show(type, hint ? `<b>Strava: ${hint.count} ×, razem ${hint.minutes} min</b><ul>${hint.items.map(line).join('')}</ul>` : '');
       });
-      show('until', until ? `<p>Dane ze Stravy są do ${until.toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}, późniejszych treningów jeszcze tu nie ma.</p>` : '');
+      show('until', until ? `<p>Dane ze Stravy do ${until.toLocaleString('pl-PL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.</p>` : '');
     });
   },
 

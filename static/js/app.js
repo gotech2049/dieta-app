@@ -251,9 +251,9 @@ function renderRecipeDrawer() {
   }
 
   if (!allRows.length) {
-    list.innerHTML = '<li class="recipe-list-empty">Brak przepisów. Dodaj pierwszy w zakładce „Nowy przepis” albo wczytaj w zakładce „Dodaj z pliku”.</li>';
+    list.innerHTML = '<li>Brak przepisów. Dodaj pierwszy w zakładce „Nowy przepis” albo wczytaj w zakładce „Dodaj z pliku”.</li>';
   } else if (!recipeRows.length) {
-    list.innerHTML = '<li class="recipe-list-empty">Brak przepisów pasujących do wyszukiwania.</li>';
+    list.innerHTML = '<li>Brak przepisów pasujących do wyszukiwania.</li>';
   } else {
     list.innerHTML = recipeRows.map((row, index) => {
       const { recipe } = row;
@@ -261,7 +261,7 @@ function renderRecipeDrawer() {
       const previewIngredients = ingredients.slice(0, 3).map(item => item.name).join(', ');
       const extraCount = Math.max(0, ingredients.length - 3);
       return `
-        <li class="recipe-list-row">
+        <li>
           <button type="button" class="recipe-item" data-row="${index}">
             <strong>${escapeHtml(recipe.name)}${row.saved ? '' : '<span class="recipe-badge">tylko w przeglądarce</span>'}</strong>
             <small>${escapeHtml(recipeTypeLabel(recipe.type))} • ${Number(recipe.calories) || 0} kcal${hasMacros(recipe) ? ` • ${escapeHtml(formatMacros(recipe))}` : ''}</small>
@@ -718,7 +718,7 @@ function renderArchivedWeek(archive) {
     const message = document.createElement('p');
     message.className = 'past-week-empty';
     message.textContent = emptyDays.length === DAYS.length
-      ? 'Z tego tygodnia nie ma zapisanego planu. Aplikacja pokazuje tylko to, co zostało w niej zapisane.'
+      ? 'Z tego tygodnia nie ma zapisanego planu.'
       : `Bez zapisanych posiłków: ${emptyDays.join(', ')}.`;
     if (emptyDays.length === DAYS.length) content.prepend(message);
     else content.appendChild(message);
@@ -1213,7 +1213,7 @@ function renderDailyRecipeDetails(selectedByDay, portions = readPortions()) {
 
     if (recipe.unknownNutrition) {
       const note = document.createElement('p');
-      note.textContent = 'Nie znam wartości zamiennika, więc jego kalorie i makro są takie jak w oryginale.';
+      note.textContent = 'Nie znam wartości zamiennika. Kalorie i makro jak w oryginale.';
       content.appendChild(note);
     }
 
@@ -2092,7 +2092,7 @@ function renderMealSelectors(recipes) {
       setMealSkipped(button.dataset.day, button.dataset.meal, isSkipped);
       setActivePlannerDay(button.dataset.day);
       buildPlanAndShoppingList();
-      showPlannerMessage(isSkipped ? 'Zaznaczone ✕: tego posiłku nie było. Jeśli zamiast niego było coś innego, wybierz przy nim „+ Spoza bazy przepisów”.' : '');
+      showPlannerMessage(isSkipped ? 'Zaznaczone ✕. Było coś innego? Wybierz „+ Spoza bazy przepisów”.' : '');
     });
   });
 

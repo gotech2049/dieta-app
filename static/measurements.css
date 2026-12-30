@@ -1,31 +1,11 @@
 :root {
   --bg: #090d18;
   --bg-strong: #101827;
-  --panel: rgba(15, 23, 42, 0.82);
-  --panel-strong: #10192d;
-  --card-cream: #111827;
   --accent: #52e5d1;
-  --accent-deep: #5ab8ff;
-  --accent-soft: rgba(82, 229, 209, 0.10);
-  --accent-alt: #ff6edb;
-  --accent-alt-soft: rgba(255, 110, 219, 0.09);
-  --frame-green: #89f0ca;
-  --frame-blue: #8ecbff;
   --text: #edf7ff;
   --muted: #c3d5eb;
   --shadow: 0 18px 40px rgba(12, 15, 26, 0.56);
-  --border: rgba(142, 203, 255, 0.18);
-  --gap-xs: 4px;
-  --gap-sm: 8px;
-  --gap-md: 12px;
-  --gap-lg: 18px;
-  --gap-xl: 28px;
-  --transition: 0.15s ease;
-  --radius-sm: 6px;
   --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-  --radius-2xl: 26px;
 }
 
 * { box-sizing: border-box; }
@@ -103,7 +83,7 @@ body {
   padding-left: 18px;
 }
 
-.sync-question .water-dialog-actions {
+.sync-question .plan-dialog-actions {
   display: grid;
   gap: 8px;
 }
@@ -387,15 +367,6 @@ h1::after {
   box-shadow: 0 0 14px rgba(0, 245, 212, 0.5);
 }
 
-.header-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  position: relative;
-  z-index: 1;
-}
-
 button {
   position: relative;
   background: linear-gradient(135deg, rgba(9, 13, 24, 0.95), rgba(24, 12, 32, 0.95));
@@ -544,6 +515,10 @@ button.primary:hover {
   #circumference-metrics {
     grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
   }
+}
+
+.metric-sub a {
+  color: var(--accent);
 }
 
 /* Zmiana obwodu na kafelku */
@@ -1243,12 +1218,6 @@ textarea {
   body > * { display: none !important; }
   body > #dietitian-print { display: block !important; }
   #dietitian-print table { width: 100%; font: 6.5pt Calibri, Arial, sans-serif; }
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 15px;
 }
 
 .measurement-list {
@@ -2082,10 +2051,6 @@ input[type="date"] {
     height: 200px;
   }
 
-  .form-row {
-    grid-template-columns: 1fr;
-  }
-
   button {
     min-width: 100px;
     padding: 7px 12px;
@@ -2161,10 +2126,6 @@ input[type="date"] {
 
   .measurement-date {
     font-size: 0.74rem;
-  }
-
-  .form-row {
-    grid-template-columns: 1fr;
   }
 
   button {

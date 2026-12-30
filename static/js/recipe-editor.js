@@ -94,9 +94,9 @@ function renderEditorIngredients(ingredients) {
         <input class="pdf-ingredient-amount" value="${escapeHtml(item.amount)}" placeholder="np. 250 g" aria-label="Ilość składnika ${index + 1}" autocomplete="off" />
         <span class="pdf-ingredient-state" aria-hidden="true"></span>
         <button type="button" class="pdf-ingredient-remove" data-index="${index}" aria-label="Usuń składnik ${index + 1}" title="Usuń składnik">✕</button>
-        ${showOriginal ? `<small class="pdf-ingredient-original">Źródło: ${escapeHtml(item.original)}</small>` : ''}
+        ${showOriginal ? `<small>Źródło: ${escapeHtml(item.original)}</small>` : ''}
       </li>`;
-  }).join('') || '<li class="pdf-ingredient-empty">Brak składników - dodaj je przyciskiem poniżej albo wklej listę.</li>';
+  }).join('') || '<li>Brak składników - dodaj je przyciskiem poniżej albo wklej listę.</li>';
 }
 
 const EDITOR_LABELS = {

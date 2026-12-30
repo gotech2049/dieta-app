@@ -456,9 +456,9 @@ let syncLastInteraction = 0;
 function askSync(title, text, lines, answers) {
   return new Promise(resolve => {
     const dialog = document.createElement('dialog');
-    dialog.className = 'water-dialog sync-question';
+    dialog.className = 'plan-dialog sync-question';
     const content = document.createElement('div');
-    content.className = 'water-dialog-content';
+    content.className = 'plan-dialog-content';
     const heading = document.createElement('h3');
     heading.textContent = title;
     const paragraph = document.createElement('p');
@@ -470,7 +470,7 @@ function askSync(title, text, lines, answers) {
       list.append(item);
     });
     const actions = document.createElement('div');
-    actions.className = 'water-dialog-actions';
+    actions.className = 'plan-dialog-actions';
     Object.entries(answers).forEach(([value, label]) => {
       const button = document.createElement('button');
       button.type = 'button';
