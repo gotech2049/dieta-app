@@ -192,6 +192,16 @@ button:focus-visible {
   color: #fff;
 }
 
+.app-reminder.is-praise {
+  color: #89f0ca;
+}
+
+.app-reminder.is-praise::before {
+  content: "✓";
+  background: #89f0ca;
+  color: #06251c;
+}
+
 .backup-reminder {
   display: flex;
   flex-wrap: wrap;
@@ -389,7 +399,7 @@ button:focus-visible {
             <div class="app-title">Przepisy i plan</div>
             <div class="app-description">Baza przepisów, plan posiłków na tydzień i lista zakupów</div>
             <p id="food-warning-tile" class="app-reminder is-warning" hidden></p>
-            <p id="plan-reminder-tile" class="app-reminder" hidden></p>
+            <p id="food-praise-tile" class="app-reminder is-praise" hidden></p>
             <ul class="app-features">
               <li>✓ Baza przepisów, także z PDF</li>
               <li>✓ Plan i historia tygodni</li>

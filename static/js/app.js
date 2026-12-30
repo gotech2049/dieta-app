@@ -13,7 +13,7 @@ const SWAPS_KEY = 'planner_premium_swaps_v1';
 // Zamienniki dopisane przez użytkownika: { klucz składnika: [{ name, nutrition }] }.
 const CUSTOM_SUBSTITUTES_KEY = 'planner_premium_custom_substitutes_v1';
 const MEAL_EATEN_KEY = 'planner_premium_meal_eaten_v1';
-// Odstępstwa od planu w bieżącym tygodniu: { skipped: { dzień: { posiłek: true } }, extras: { dzień: { id: { name, calories, portion, meal, eaten } } } }, opis w core.js.
+// Odstępstwa od planu w bieżącym tygodniu: { skipped: { dzień: { posiłek: true } }, extras: { dzień: { id: { name, calories, protein, fat, carbs, portion, meal, eaten } } } }, opis w core.js.
 const DAY_CHANGES_KEY = 'planner_premium_day_changes_v1';
 const PORTIONS_KEY = 'planner_premium_portions_v1';
 const SHOPPING_CHECKED_KEY = 'planner_premium_shopping_checked_v1';
@@ -794,13 +794,17 @@ function renderWeekView() {
 function checkForWeekRollover() {
   const currentWeek = getCurrentWeekMetadata();
   if (localStorage.getItem(ACTIVE_WEEK_KEY) === currentWeek.id) {
-    if (summaryDate !== getLocalDateKey(new Date())) renderDayCalories(lastSelectedByDay); // minęła północ
+    if (summaryDate !== getLocalDateKey(new Date())) { // minęła północ
+      summaryDay = '';
+      renderDayCalories(lastSelectedByDay);
+    }
     return;
   }
 
   weeklyPlanReady = false;
   plannerWeek = 'current';
   pastWeek = null;
+  summaryDay = '';
   const draft = prepareCurrentWeek();
   showWeekPlan(draft);
   renderRecipeDrawer();
@@ -881,6 +885,7 @@ function renderWeekLabels() {
   document.getElementById('planner-week-prev').disabled = past ? past.weekId === weeks[weeks.length - 1].weekId : !next && !weeks.length;
   document.getElementById('planner-week-today').disabled = !past && !next;
   document.getElementById('planner-week-next').disabled = next;
+  document.querySelectorAll('#summary-week-nav button').forEach(button => { button.disabled = document.getElementById(`planner-week-${button.dataset.step}`).disabled; });
 }
 
 function renderIngredientSuggestions() {
@@ -1016,7 +1021,7 @@ function createCurrentWeekSnapshot(recipes = readRecipes()) {
 function weekPlanContent({ meals, portions, swaps, eaten, skipped, extras }) {
   return JSON.stringify(DAYS.map(day => [
     MEAL_TYPES.map(meal => [meals?.[day]?.[meal]?.name, portions?.[day]?.[meal], swaps?.[day]?.[meal], eaten?.[day]?.[meal], skipped?.[day]?.[meal]]),
-    Object.entries(extras?.[day] || {}).map(([id, { name, calories, portion, meal, eaten: isEaten }]) => [id, name, calories, portion, meal, isEaten]).sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    Object.entries(extras?.[day] || {}).map(([id, { name, calories, protein, fat, carbs, portion, meal, eaten: isEaten }]) => [id, name, calories, protein, fat, carbs, portion, meal, isEaten]).sort((a, b) => (a[0] < b[0] ? -1 : 1))
   ]));
 }
 
@@ -1087,7 +1092,7 @@ function openMealReplacementDialog(day, meal) {
           target.dispatchEvent(new Event('change', { bubbles: true }));
         }
         dialog.close();
-        showPlannerMessage(`${mealLabels[meal]} w dniu ${day}: wybrano „${recipe.name}”.`);
+        showPlannerMessage(''); // nowe danie widać w planie
       });
       list.appendChild(button);
     });
@@ -1384,7 +1389,8 @@ function syncMealEatenCheckboxes() {
 
 function describeExtra(extra) {
   const portion = normalizePortion(extra.portion ?? 1);
-  return `${extra.name}${portion !== 1 ? ` ×${formatPortion(portion)}` : ''} | ${Number.isFinite(extra.calories) ? `${Math.round(extraCalories(extra))} kcal` : 'kalorie nieznane'}`;
+  const macros = formatKnownMacros(extra, portion);
+  return `${extra.name}${portion !== 1 ? ` ×${formatPortion(portion)}` : ''} | ${Number.isFinite(extra.calories) ? `${Math.round(extraCalories(extra))} kcal` : 'kalorie nieznane'}${macros ? ` | ${macros}` : ''}`;
 }
 
 function portionOptionsHtml(portion) {
@@ -1406,8 +1412,9 @@ function extraRow(tag, day, id, extra) {
   row.className = `extra-entry meal-selection-row ${isExtraEaten(extra) ? 'is-eaten' : ''}`;
   const name = escapeHtml(extra.name);
   const kcal = Number.isFinite(extra.calories) ? `${Math.round(extra.calories)} kcal` : 'kalorie nieznane';
+  const macros = formatKnownMacros(extra);
   row.innerHTML = `
-    <span class="extra-name">${name} · ${kcal}</span>
+    <span class="extra-name">${name} · ${kcal}${macros ? `<small>${macros}</small>` : ''}</span>
     <div class="meal-mini-actions">
       <select class="meal-portion-select" data-extra="portion" title="Liczba porcji" aria-label="Porcje: ${name} (${day})">${portionOptionsHtml(normalizePortion(extra.portion ?? 1))}</select>
       <label class="meal-eaten-toggle" title="Odhacz posiłek"><input type="checkbox" data-extra="eaten" aria-label="Odhacz: ${name} (${day})" ${isExtraEaten(extra) ? 'checked' : ''} /></label>
@@ -1475,8 +1482,13 @@ function extraFormHtml(day) {
     <form class="extra-form" data-day="${day}" autocomplete="off">
       <input name="name" maxlength="90" placeholder="+ Spoza bazy przepisów, np. pizza" aria-label="Spoza bazy przepisów: co to było (${day})" />
       <div class="extra-details">
-        <label class="extra-meal">Który posiłek <select name="meal"><option value="">Dodatkowo, oprócz posiłków</option>${MEAL_TYPES.map(meal => `<option value="${meal}">${MEAL_LABELS[meal]}</option>`).join('')}</select></label>
-        <label>kcal <input name="calories" type="number" inputmode="numeric" min="0" max="9999" step="1" /></label>
+        <select name="meal" class="extra-meal" aria-label="Który posiłek"><option value="">Dodatkowo, oprócz posiłków</option>${MEAL_TYPES.map(meal => `<option value="${meal}">${MEAL_LABELS[meal]}</option>`).join('')}</select>
+        <div class="extra-numbers">
+          <label>kcal <input name="calories" type="number" inputmode="numeric" min="0" max="9999" step="1" /></label>
+          <label>B (g) <input name="protein" type="number" inputmode="decimal" min="0" max="999" step="0.1" aria-label="Białko (g)" /></label>
+          <label>T (g) <input name="fat" type="number" inputmode="decimal" min="0" max="999" step="0.1" aria-label="Tłuszcz (g)" /></label>
+          <label>W (g) <input name="carbs" type="number" inputmode="decimal" min="0" max="999" step="0.1" aria-label="Węglowodany (g)" /></label>
+        </div>
         <span class="extra-form-actions"><button type="button" class="extra-btn extra-cancel">Anuluj</button><button type="submit">Dodaj</button></span>
         <p class="extra-hint" aria-live="polite"></p>
       </div>
@@ -1484,17 +1496,19 @@ function extraFormHtml(day) {
 }
 
 // Kalorie z ostatniego wpisu o tej samej nazwie albo undefined. Tylko do podpowiedzi pod polem: ta sama kanapka może mieć raz 200, a raz 250 kcal.
-function lastExtraCalories(name) {
+function lastExtra(name) {
   const key = text => String(text || '').replace(/, \d+ g$/, '').trim().toLocaleLowerCase('pl-PL'); // do wersji 66 waga była w nazwie
   const weeks = [...readWeeklyArchives()].sort((a, b) => String(a?.startDate).localeCompare(String(b?.startDate)));
   return [...weeks, readJsonObject(DAY_CHANGES_KEY)].flatMap(week => DAYS.flatMap(day => Object.values(week?.extras?.[day] || {})))
-    .filter(extra => key(name) && key(extra?.name) === key(name) && Number.isFinite(extra.calories)).pop()?.calories;
+    .filter(extra => key(name) && key(extra?.name) === key(name) && Number.isFinite(extra.calories)).pop();
 }
 
 function updateExtraForm(form) {
-  const last = lastExtraCalories(form.elements.name.value);
-  form.querySelector('.extra-hint').textContent = last === undefined
-    ? 'Kalorie z etykiety albo menu. Bez nich dzień nie wejdzie do średniej w „Kaloriach”.' : `Ostatnio: ${last} kcal.`;
+  const last = lastExtra(form.elements.name.value);
+  const lastMacros = last && formatKnownMacros(last);
+  form.querySelector('.extra-hint').textContent = !last
+    ? 'Za Twoją porcję. Bez kcal dzień nie wejdzie do średniej, a B, T, W są nieobowiązkowe.'
+    : `Ostatnio: ${last.calories} kcal${lastMacros ? ` · ${lastMacros}` : ''}.`;
   form.classList.toggle('is-open', Boolean(form.elements.name.value.trim() || form.dataset.open));
   form.querySelector('[type="submit"]').textContent = form.dataset.editing ? 'Zapisz' : 'Dodaj';
 }
@@ -1510,6 +1524,7 @@ function submitExtra(form) {
   setDayChange('extras', day, id, {
     name: text,
     ...(calories.value === '' ? {} : { calories: Number(calories.value) }),
+    ...Object.fromEntries(MACRO_FIELDS.filter(field => form.elements[field].value !== '').map(field => [field, Number(form.elements[field].value)])),
     ...(old.portion ? { portion: old.portion } : {}),
     ...(meal.value ? { meal: meal.value } : {}),
     ...(old.eaten === false ? { eaten: false } : {})
@@ -1536,7 +1551,7 @@ function openExtraForm(day, { meal = '', id = '' }) {
   if (extra) {
     form.dataset.editing = id;
     form.elements.name.value = extra.name;
-    form.elements.calories.value = Number.isFinite(extra.calories) ? extra.calories : '';
+    ['calories', ...MACRO_FIELDS].forEach(field => { form.elements[field].value = Number.isFinite(extra[field]) ? extra[field] : ''; });
   }
   updateExtraForm(form);
   form.scrollIntoView({ block: 'center' });
@@ -1549,7 +1564,7 @@ function keepExtraForms() {
     day: form.dataset.day,
     editing: form.dataset.editing || '',
     open: form.dataset.open || '',
-    fields: ['name', 'meal', 'calories'].map(field => [field, form.elements[field].value]),
+    fields: ['name', 'meal', 'calories', ...MACRO_FIELDS].map(field => [field, form.elements[field].value]),
     focused: form.contains(document.activeElement) ? document.activeElement.name : ''
   }));
   return () => kept.forEach(({ day, fields, focused, editing, open }) => {
@@ -1576,17 +1591,19 @@ function setupExtraForms() {
   });
 }
 
-function summarizePastWeek({ meals, swaps, eaten, portions, skipped, extras }) {
-  const selected = Object.fromEntries(DAYS.map(day => [day, Object.fromEntries(Object.entries(meals?.[day] || {}).map(([meal, recipe]) => [meal, applySwaps(recipe, swaps?.[day]?.[meal])]))]));
-  return summarizeWeek(selected, eaten, portions, { skipped, extras });
+const mealsWithSwaps = ({ meals, swaps }) => Object.fromEntries(DAYS.map(day => [day, Object.fromEntries(Object.entries(meals?.[day] || {}).map(([meal, recipe]) => [meal, applySwaps(recipe, swaps?.[day]?.[meal])]))]));
+
+function summarizePastWeek(week) {
+  const { eaten, portions, skipped, extras } = week;
+  return summarizeWeek(mealsWithSwaps(week), eaten, portions, { skipped, extras });
 }
 
-// Podsumowanie tygodnia nad planem.
+// Podsumowanie tygodnia pod planem.
 function renderWeekSummary(selectedByDay, eaten, portions) {
   const past = shownPastWeek();
   const week = past ? summarizePastWeek(past) : summarizeWeek(selectedByDay, eaten, portions, readDayChanges());
   // Miniony tydzień bez planu: same zera nic nie mówią, wystarczy komunikat.
-  document.getElementById('week-summary').hidden = Boolean(past) && !week.plannedMeals && !week.eatenMeals;
+  document.getElementById('week-summary').classList.toggle('is-empty', Boolean(past) && !week.plannedMeals && !week.eatenMeals);
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
   const notes = [week.addedMeals && `w tym dodatkowe: ${week.addedMeals}`, week.skippedMeals && `✕: ${week.skippedMeals}`].filter(Boolean);
   setText('week-meals', isNextWeek() ? `${week.plannedMeals} z ${DAYS.length * MEAL_TYPES.length}` : `${week.eatenMeals} z ${week.plannedMeals}`);
@@ -1599,39 +1616,66 @@ function renderWeekSummary(selectedByDay, eaten, portions) {
 const getTodayName = () => DAYS[(new Date().getDay() + 6) % 7];
 let summaryDate = ''; // po północy trzeba przeliczyć na nowy dzień
 
-// Dzisiejszy dzień nad podsumowaniem tygodnia. Przy minionym i następnym tygodniu go nie ma.
-function renderDaySummary(selectedByDay, eaten, portions) {
-  const box = document.getElementById('day-summary');
+let summaryDay = ''; // oglądany miniony dzień (RRRR-MM-DD), pusty = dzisiaj
+
+const dayFromKey = key => new Date(`${key}T12:00:00`);
+const shiftDayKey = (key, days) => { const date = dayFromKey(key); date.setDate(date.getDate() + days); return getLocalDateKey(date); };
+
+// Najdalej do początku najstarszego zapisanego tygodnia.
+const firstSummaryDay = () => pastWeeks().pop()?.startDate || getCurrentWeekMetadata().startDate;
+
+function moveSummaryDay(step) {
+  checkForWeekRollover();
+  const today = getLocalDateKey(new Date());
+  const target = step === 'today' ? today : shiftDayKey(summaryDay || today, step === 'prev' ? -1 : 1);
+  summaryDay = target >= today || target < firstSummaryDay() ? '' : target;
+  renderDaySummary(lastSelectedByDay, readMealEaten(), readPortions());
+}
+
+// Dane oglądanego dnia: z planu na ekranie, a gdy jest na nim następny tydzień albo dzień jest starszy, z zapisanego tygodnia.
+function summaryWeek(key, selectedByDay, eaten, portions) {
+  const { id, startDate } = getCurrentWeekMetadata();
+  if (key >= startDate && !isNextWeek()) return { selected: selectedByDay, eaten, portions, ...readDayChanges() };
+  const draft = readWeeklyDraft(WEEKLY_DRAFT_KEY);
+  const week = key >= startDate ? draft?.weekId === id && draft : pastWeeks().find(item => key >= item.startDate && key < shiftDayKey(item.startDate, 7));
+  return week ? { selected: mealsWithSwaps(week), eaten: week.eaten || {}, portions: week.portions || {}, skipped: week.skipped || {}, extras: week.extras || {} }
+    : { selected: {}, eaten: {}, portions: {}, skipped: {}, extras: {} };
+}
+
+// Dzień nad planem: dzisiaj albo wybrany miniony. Nie zależy od tygodnia pokazanego w planie.
+function renderDaySummary(selectedByDay, eatenNow, portionsNow) {
   summaryDate = getLocalDateKey(new Date());
-  box.hidden = isNextWeek() || Boolean(shownPastWeek());
-  if (box.hidden) return;
-  const day = getTodayName();
-  const { skipped, extras } = readDayChanges();
+  const key = summaryDay || summaryDate;
+  const day = DAYS[(dayFromKey(key).getDay() + 6) % 7];
+  const { selected, eaten, portions, skipped, extras } = summaryWeek(key, selectedByDay, eatenNow, portionsNow);
   const one = data => ({ [day]: data[day] });
-  const meals = summarizeWeek(one(selectedByDay), one(eaten), one(portions), { skipped: one(skipped), extras: one(extras) });
-  const { planned, eaten: done } = summarizeDay(selectedByDay[day], eaten[day], portions[day], extras[day]);
+  const meals = summarizeWeek(one(selected), one(eaten), one(portions), { skipped: one(skipped), extras: one(extras) });
+  const { planned, eaten: done } = summarizeDay(selected[day], eaten[day], portions[day], extras[day]);
   const balance = done.calories - planned.calories;
   const setText = (id, text) => { document.getElementById(id).textContent = text; };
   const notes = [meals.addedMeals && `w tym dodatkowe: ${meals.addedMeals}`, meals.skippedMeals && `✕: ${meals.skippedMeals}`].filter(Boolean);
-  setText('day-summary-title', `Podsumowanie dnia: ${day.toLowerCase()}, ${getPlannerDayDate(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' })}`);
+  setText('day-summary-title', `Podsumowanie dnia: ${day.toLowerCase()}, ${dayFromKey(key).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' })}`);
   setText('day-meals-label', `Posiłki ✓${notes.length ? ` (${notes.join(', ')})` : ''}`);
   setText('day-meals', `${meals.eatenMeals} z ${meals.plannedMeals}`);
   setText('day-calories', `${done.calories} z ${planned.calories} kcal`);
   const note = document.getElementById('day-calories-note');
-  note.textContent = !planned.calories ? 'brak planu na dziś'
-    : balance < 0 ? `zostało ${-balance} kcal`
+  note.textContent = !planned.calories ? `brak planu na ${summaryDay ? 'ten dzień' : 'dziś'}`
+    : balance < 0 ? (summaryDay ? `o ${-balance} kcal mniej, niż było w planie` : `zostało ${-balance} kcal`)
       : balance > 0 ? `o ${balance} kcal więcej, niż było w planie` : 'zgodnie z planem';
   [note, document.getElementById('day-calories')].forEach(element => {
     element.classList.toggle('is-good', planned.calories > 0 && balance === 0);
-    element.classList.toggle('is-watch', planned.calories > 0 && balance > 0);
+    element.classList.toggle('is-watch', planned.calories > 0 && (balance > 0 || (Boolean(summaryDay) && balance < 0)));
   });
-  const hasMacros = MACRO_FIELDS.some(field => planned[field] > 0);
+  const buttons = document.getElementById('summary-day-nav').children;
+  buttons[0].disabled = key <= firstSummaryDay();
+  buttons[1].disabled = buttons[2].disabled = !summaryDay;
+  const hasMacros = MACRO_FIELDS.some(field => planned[field] > 0 || done[field] > 0);
   document.getElementById('day-macros').replaceChildren(...(hasMacros ? MACRO_FIELDS.map(field => {
     const item = document.createElement('span');
     item.textContent = `${MACRO_LABELS[field]} ${done[field]} z ${planned[field]} g`;
     return item;
   }) : ['–']));
-  setText('day-macros-note', hasMacros && Object.values(extras[day] || {}).some(isExtraEaten) ? 'bez dań spoza bazy, mają tylko kalorie' : '');
+  setText('day-macros-note', hasMacros && sumExtras(extras[day]).withoutMacros ? 'niepełne: przy czymś spoza bazy brakuje makro' : '');
 }
 
 function renderDayCalories(selectedByDay, portions = readPortions()) {
@@ -2268,6 +2312,17 @@ function setupForm() {
   document.getElementById('planner-week-nav').addEventListener('click', event => {
     const button = event.target.closest('button[data-step]');
     if (button) movePlannerWeek(button.dataset.step);
+  });
+  document.getElementById('summary-day-nav').addEventListener('click', event => {
+    const button = event.target.closest('button[data-step]');
+    if (button) moveSummaryDay(button.dataset.step);
+  });
+  document.getElementById('summary-week-nav').addEventListener('click', event => {
+    const button = event.target.closest('button[data-step]');
+    if (!button) return;
+    const top = button.getBoundingClientRect().top;
+    movePlannerWeek(button.dataset.step);
+    window.scrollBy({ top: button.getBoundingClientRect().top - top, behavior: 'instant' }); // plan nad przyciskami zmienia wysokość
   });
 
   document.getElementById('ingredient-swap-form').addEventListener('submit', submitCustomSubstitute);

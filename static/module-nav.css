@@ -265,6 +265,13 @@ html {
   white-space: pre-line;
 }
 
+/* Pochwała: zielona, gdy niepokojący trend się zatrzymuje */
+.module-reminder.is-praise {
+  border-left-color: #89f0ca;
+  background: rgba(137, 240, 202, 0.08);
+  color: #b9f7df;
+}
+
 .module-reminder[hidden] {
   display: none;
 }

@@ -1,4 +1,4 @@
-// Przypomnienia: o planie posiłków, dzisiejszym ruchu, pomiarze co tydzień, treningach z zakończonych tygodni i wysłaniu pomiarów co dwa tygodnie.
+// Przypomnienia: o dzisiejszym ruchu, pomiarze co tydzień, treningach z zakończonych tygodni i wysłaniu pomiarów co dwa tygodnie.
 // Każde ma jedno miejsce: na stronie głównej i na górze swojego modułu.
 // Czyta dane prosto z pamięci przeglądarki, żeby strona główna nie musiała wczytywać całych Pomiarów.
 
@@ -83,20 +83,6 @@ function trainingReminder(now = new Date()) {
   return `Uzupełnij treningi dla dietetyka: ${missing.length === 1 ? last : `brakuje tygodni: ${missing.length}, ostatni to ${last}`}.`;
 }
 
-// Tekst o planie posiłków albo pusty. Od poniedziałku do piątku o bieżącym tygodniu, w weekend o następnym.
-// Gdy planera na tym urządzeniu nigdy nie otwarto, nie ma o czym przypominać.
-function planReminder(now = new Date()) {
-  if (!localStorage.getItem('planner_premium_active_week_v1')) return '';
-  const isWeekend = [0, 6].includes(now.getDay());
-  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getDay() + 6) % 7 + (isWeekend ? 7 : 0));
-  const start = [monday.getFullYear(), String(monday.getMonth() + 1).padStart(2, '0'), String(monday.getDate()).padStart(2, '0')].join('-');
-  // Oba szkice: przygotowany następny tydzień staje się bieżącym dopiero po otwarciu planera.
-  const isPlanned = ['planner_premium_weekly_draft_v1', 'planner_premium_next_draft_v1'].map(reminderData)
-    .some(draft => draft?.startDate === start && Object.values(draft.meals || {}).some(day => Object.values(day || {}).some(meal => meal?.name)));
-  if (isPlanned) return '';
-  return isWeekend ? `Zaplanuj następny tydzień (${weekDates(start)}).` : `Plan na ten tydzień (${weekDates(start)}) jest pusty.`;
-}
-
 // Krótki tekst o dniu treningu na stronę główną, od popołudnia. W „Treningach” jest pełny: activityAlert.
 function activityReminder(now = new Date()) {
   if (now.getHours() < ACTIVITY_FROM_HOUR) return '';
@@ -117,8 +103,6 @@ const tileText = (reminder, ...texts) => () => {
 
 // Kafelki strony głównej i paski na górze modułów. Każda strona ma tylko swoje. Ostrzeżenia dopisuje health.js.
 const REMINDERS = {
-  'plan-reminder-tile': tileText(planReminder, ['Zaplanuj', 'Zaplanuj następny tydzień'], ['', 'Plan tygodnia jest pusty']),
-  'plan-reminder': planReminder,
   'activity-reminder-tile': tileText(activityReminder, ['', 'Dziś pora na trening']),
   'measure-reminder-tile': tileText(measureReminder, ['Jutro', 'Jutro zrób pomiary'], ['Dokończ', 'Dokończ pomiary'], ['', 'Zrób pomiary']),
   'measure-reminder': measureReminder,

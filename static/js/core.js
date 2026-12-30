@@ -396,6 +396,8 @@ function sumExtras(extras) {
     count: list.length,
     eaten: eaten.length,
     calories: Math.round(eaten.reduce((sum, item) => sum + extraCalories(item), 0)),
+    macros: Object.fromEntries(MACRO_FIELDS.map(field => [field, eaten.reduce((sum, item) => sum + (Number(item[field]) || 0) * normalizePortion(item.portion ?? 1), 0)])),
+    withoutMacros: eaten.filter(item => !MACRO_FIELDS.every(field => Number.isFinite(item[field]))).length,
     unknown: eaten.filter(item => !Number.isFinite(item.calories)).length
   };
 }
@@ -412,7 +414,9 @@ function summarizeDay(meals, eatenMeals = {}, portions = {}, extras = {}) {
       if (eatenMeals?.[meal] && !isMealReplaced(extras, meal)) eaten[field] += nutrition[field];
     });
   });
-  eaten.calories += sumExtras(extras).calories;
+  const added = sumExtras(extras);
+  eaten.calories += added.calories;
+  MACRO_FIELDS.forEach(field => { eaten[field] += added.macros[field]; });
   Object.keys(planned).forEach(field => {
     planned[field] = Math.round(planned[field]);
     eaten[field] = Math.round(eaten[field]);
@@ -443,6 +447,12 @@ function summarizeWeek(selectedByDay, eaten = {}, portions = {}, { skipped = {},
 
 function formatMacros(nutrition) {
   return MACRO_FIELDS.map(field => `${MACRO_LABELS[field]} ${Math.round(Number(nutrition?.[field]) || 0)} g`).join(' · ');
+}
+
+// Tylko te składniki, które ktoś wpisał przy jedzeniu spoza bazy, np. „B 3,5 g · W 20 g”.
+function formatKnownMacros(extra, factor = 1) {
+  return MACRO_FIELDS.filter(field => Number.isFinite(extra[field]))
+    .map(field => `${MACRO_LABELS[field]} ${(extra[field] * factor).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} g`).join(' · ');
 }
 
 // ---------- Kopiowanie planu ----------

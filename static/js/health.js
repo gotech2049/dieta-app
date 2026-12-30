@@ -130,6 +130,10 @@ const SHORT_WORKOUT = 15; // minuty; krótszy ruch, np. dojazd rowerem, nie licz
 const MORNING_HOUR = 10; // trening przed tą godziną wypada jeszcze w czasie możliwej porannej senności
 const SLOW_CHANGE = 0.02; // zmiana wagi wbrew celowi w ciągu 2–6 tygodni
 const LOW_BMI = 18.5; // poniżej waga jest uznawana za zbyt niską
+const TREND_MIN = 2; // w tylu dniach tygodnia kalorie muszą odbiegać od planu; ten i trzy następne progi to założenia aplikacji
+const TREND_OUTSIDE = 3; // tyle dni z dodatkowym jedzeniem albo tyle podmienionych posiłków w tygodniu
+const TREND_OVER = 1.1; // tyle razy więcej kalorii niż w planie
+const TREND_UNDER = 0.75; // tyle razy mniej kalorii
 const THYROID_CHANGE = 0.02;
 const THYROID_DAYS = 10; // tyle pełnych dni trzeba, żeby bilans coś mówił
 
@@ -233,6 +237,7 @@ const mondayKey = date => {
 };
 
 // Posiłki jednego dnia: { skipped, full, eaten (kcal), protein (g w planie) }. protein: null, gdy plan jest krótki albo brakuje w nim makro.
+// planned (kcal w planie): null, gdy brakuje danych.
 function healthFood(weeks, date) {
   const week = weeks.get(mondayKey(date));
   const day = DAYS[(parseDay(date).getDay() + 6) % 7];
@@ -249,6 +254,7 @@ function healthFood(weeks, date) {
     skipped,
     eaten: sum.eaten.calories,
     full: own.length + added.count >= 3 && eatenOwn.length + skipped === own.length && added.eaten === added.count && known && sum.eaten.calories > 0,
+    planned: planned.length >= 3 && planned.every(([, recipe]) => Number(recipe.calories) > 0) ? sum.planned.calories : null,
     protein: planned.length >= 3 && planned.every(([, recipe]) => hasMacros(recipe)) ? sum.planned.protein : null
   };
 }
@@ -269,9 +275,9 @@ function riskyFood(weeks, today) {
 
 // Alkohol zapisany w danym dniu jako jedzenie spoza bazy. Wino w składnikach dania się nie liczy.
 const ALCOHOL = /(^|[^\p{L}])(piw[oa]|win[oa]|prosecco|szampan|wódk[ai]|whisky|whiskey|gin|rum|likier|nalewka|aperol|drinki?)(?!\p{L})/iu;
+const dayExtras = (weeks, date) => Object.values(weeks.get(mondayKey(date))?.extras?.[DAYS[(parseDay(date).getDay() + 6) % 7]] || {});
 function hasAlcohol(weeks, date) {
-  const extras = weeks.get(mondayKey(date))?.extras?.[DAYS[(parseDay(date).getDay() + 6) % 7]];
-  return Object.values(extras || {}).some(extra => isExtraEaten(extra) && ALCOHOL.test(extra.name) && !/bezalkohol|0 ?%|ocet/i.test(extra.name));
+  return dayExtras(weeks, date).some(extra => isExtraEaten(extra) && ALCOHOL.test(extra.name) && !/bezalkohol|0 ?%|ocet/i.test(extra.name));
 }
 
 // ---------- Ostrzeżenia ----------
@@ -432,10 +438,72 @@ function trainingWarnings(now = new Date(), health = readHealth()) {
   return list;
 }
 
+// Teksty mają zachęcać, a nie zawstydzać.
+const TREND_NAME = 'niepokojący trend żywieniowy';
+const TREND_BACK = [
+  'Nie czekaj do poniedziałku, wróć do planu już dziś!',
+  'Jeden dobry posiłek i wracasz na właściwą drogę!',
+  'Potknięcie to nie porażka. Wróć do planu!'
+];
+const TREND_PRAISE = [
+  'Najtrudniejszy krok już za Tobą. Zrób następny!',
+  'Wracasz na właściwą drogę. Tak trzymaj!',
+  'Dobre nawyki wracają i to Twoja zasługa!'
+];
+// Nawyk z bieżącego tygodnia, od poniedziałku do dziś: { stopped, text } albo null.
+// stopped: ostatni dzień jest cały zgodny z planem, więc zamiast ostrzeżenia jest pochwała.
+function foodTrend(weeks, now) {
+  const profile = reminderData('measurements_profile_v1') || {};
+  const weights = healthWeights();
+  const weight = weights[weights.length - 1]?.value;
+  const isThin = weight && profile.height > 0 && weight / (profile.height / 100) ** 2 < LOW_BMI;
+  const canGrow = profile.goal === 'gain' || isThin; // więcej jedzenia nie jest wtedy powodem do ostrzeżenia
+  // Od dzisiaj wstecz do poniedziałku. Za mało można zjeść dopiero w dniu, w którym wszystko ma ✓ albo ✕, a za dużo także wcześniej.
+  const days = Array.from({ length: (now.getDay() + 6) % 7 + 1 }, (_, back) => {
+    const date = daysAgo(now, back);
+    const food = healthFood(weeks, date);
+    const outside = dayExtras(weeks, date).filter(isExtraEaten);
+    const day = {
+      under: food.full && food.planned !== null && food.eaten < TREND_UNDER * food.planned,
+      over: !canGrow && food.planned !== null && food.eaten > TREND_OVER * food.planned,
+      added: !canGrow && outside.some(({ meal }) => !meal),
+      replaced: new Set(outside.map(({ meal }) => meal).filter(Boolean)).size
+    };
+    const isOff = Boolean(day.under || day.over || day.added || day.replaced);
+    return { ...day, isOff, isGood: food.full && !food.skipped && !isOff };
+  });
+  const count = key => days.filter(day => day[key]).length;
+  const [under, over, added] = ['under', 'over', 'added'].map(count);
+  const replaced = days.reduce((sum, day) => sum + day.replaced, 0);
+  const isUnder = under >= TREND_MIN;
+  const reasons = [
+    added >= TREND_OUTSIDE && `dodatki (${added}\u00a0dni)`,
+    replaced >= TREND_OUTSIDE && `podmianki (${replaced})`,
+    over >= TREND_MIN && `za dużo kcal (${over}\u00a0dni)`
+  ].filter(Boolean);
+  if (!isUnder && !reasons.length) return null;
+
+  // Dzisiejszy dzień jeszcze trwa: nie przerywa dobrej serii, dopóki nic nie odbiega od planu.
+  const from = days[0].isGood || days[0].isOff ? 0 : 1;
+  const end = days.slice(from).findIndex(day => !day.isGood);
+  const streak = end < 0 ? days.length - from : end;
+  if (streak) {
+    const when = streak > 1 ? `Już ${streak} dni z rzędu zgodnie` : `${from ? 'Wczorajszy' : 'Dzisiejszy'} dzień był cały zgodny`;
+    return { stopped: true, text: `Brawo, niepokojący trend się zatrzymuje! ${when} z planem. ${TREND_PRAISE[Math.min(streak, TREND_PRAISE.length) - 1]}` };
+  }
+  if (isUnder) return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: za mało jedzenia (${under}\u00a0dni). Grozi to osłabieniem i utratą mięśni. Zadbaj o siebie, zjedz cały następny posiłek! Za duże porcje? Powiedz dietetykowi.`) };
+  const risk = canGrow ? 'Trudniej będzie osiągnąć cel' : `Waga może ${profile.goal === 'loss' ? 'przestać spadać' : 'zacząć rosnąć'}`;
+  const lost = profile.goal === 'loss' && weights.length ? weights[0].value - weight : 0;
+  const back = lost >= 1 ? `Masz już ${oneDecimal(lost)} kg mniej, nie oddawaj tego!`
+    : TREND_BACK[Math.round(parseDay(mondayKey(daysAgo(now, 0))) / (7 * 86400000)) % TREND_BACK.length]; // co tydzień inny
+  return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: ${reasons.join(', ')}. ${risk}. ${back}`) };
+}
+
 function foodWarnings(now = new Date(), health = readHealth()) {
-  if (!health) return [];
-  const list = [];
   const weeks = plannerWeeks();
+  const trend = foodTrend(weeks, now);
+  const list = trend && !trend.stopped ? [trend.text] : [];
+  if (!health) return list;
   const today = daysAgo(now, 0);
   if (isWatched(health, 'kidney')) {
     const monday = parseDay(mondayKey(today));
@@ -465,12 +533,17 @@ const WARNING_AREAS = {
   weight: { label: 'waga', page: 'app-measurements.html', warnings: weightWarnings },
   limb: { label: 'obwody', page: 'app-measurements.html', warnings: limbWarnings },
   training: { label: 'treningi', page: 'app-trainings.html', warnings: trainingWarnings },
-  food: { label: 'jedzenie', page: 'app-recipes.html', warnings: foodWarnings }
+  food: { label: 'posiłki', page: 'app-recipes.html', warnings: foodWarnings,
+    tile: () => foodWarnings().length === 1 && foodTrend(plannerWeeks(), new Date())?.stopped === false && 'Niepokojący trend żywieniowy' } // sam nawyk mówi więcej niż „Ostrzeżenie: posiłki”
 };
-Object.entries(WARNING_AREAS).forEach(([area, { label, warnings }]) => {
+Object.entries(WARNING_AREAS).forEach(([area, { label, warnings, tile }]) => {
   REMINDERS[`${area}-warning`] = () => warnings().join('\n');
-  REMINDERS[`${area}-warning-tile`] = () => warnings().length ? `Ostrzeżenie: ${label}` : '';
+  REMINDERS[`${area}-warning-tile`] = () => warnings().length ? tile?.() || `Ostrzeżenie: ${label}` : '';
 });
+
+const foodPraise = () => { const trend = foodTrend(plannerWeeks(), new Date()); return trend?.stopped ? trend.text : ''; };
+REMINDERS['food-praise'] = foodPraise;
+REMINDERS['food-praise-tile'] = () => foodPraise() && 'Brawo, trend się zatrzymuje!';
 
 // Górny pasek każdego modułu, obok celu. Każde słowo prowadzi do swojego ostrzeżenia.
 function renderNavWarnings() {

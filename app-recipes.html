@@ -214,8 +214,18 @@ body {
   margin: 0 0 18px;
 }
 
-.metrics-row[hidden] {
+.metrics-row[hidden],
+.metrics-row.is-empty .metric-tile {
   display: none;
+}
+
+.metrics-row .period-nav {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.right-column .metrics-row {
+  margin: 0;
 }
 
 .metric-note {
@@ -1545,6 +1555,33 @@ button:hover {
   grid-column: 1 / -1;
 }
 
+.extra-numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.extra-details .extra-numbers label {
+  grid-column: auto;
+  white-space: nowrap;
+}
+
+.extra-details .extra-numbers input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 2px;
+  padding: 7px 8px;
+  appearance: textfield;
+}
+
+.extra-name small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 400;
+}
+
 .extra-form-actions {
   display: flex;
   gap: 8px;
@@ -1566,7 +1603,7 @@ button:hover {
 }
 
 @media (max-width: 600px) {
-  .extra-details label,
+  .extra-numbers,
   .extra-form-actions {
     grid-column: 1 / -1;
   }
@@ -2412,10 +2449,15 @@ button:hover {
 
       <p id="food-warning" class="module-reminder is-warning" role="status" hidden></p>
 
-      <p id="plan-reminder" class="module-reminder" role="status" hidden></p>
+      <p id="food-praise" class="module-reminder is-praise" role="status" hidden></p>
 
       <section id="day-summary" class="metrics-row" aria-labelledby="day-summary-title">
         <h2 id="day-summary-title" class="metrics-title">Podsumowanie dnia</h2>
+        <div id="summary-day-nav" class="period-nav">
+          <button type="button" class="arrow-btn is-prev" data-step="prev" aria-label="Poprzedni dzień">Poprzedni</button>
+          <button type="button" class="arrow-btn is-today" data-step="today" aria-label="Dzisiejszy dzień">Dziś</button>
+          <button type="button" class="arrow-btn is-next" data-step="next" aria-label="Następny dzień">Następny</button>
+        </div>
         <div class="metric-tile">
           <span id="day-meals-label" class="metric-label">Posiłki ✓</span>
           <span class="metric-value" id="day-meals">0 z 0</span>
@@ -2429,22 +2471,6 @@ button:hover {
           <span class="metric-label">Białko, tłuszcz, węglowodany ✓</span>
           <span class="metric-value metric-macros" id="day-macros"></span>
           <span id="day-macros-note" class="metric-note"></span>
-        </div>
-      </section>
-
-      <section id="week-summary" class="metrics-row" aria-label="Podsumowanie tygodnia">
-        <h2 id="week-summary-title" class="metrics-title">Podsumowanie tygodnia</h2>
-        <div class="metric-tile">
-          <span id="week-meals-label" class="metric-label">Posiłki ✓</span>
-          <span class="metric-value" id="week-meals">0 z 0</span>
-        </div>
-        <div class="metric-tile">
-          <span id="week-calories-label" class="metric-label">Kalorie ✓</span>
-          <span class="metric-value" id="week-calories">0 z 0 kcal</span>
-        </div>
-        <div class="metric-tile" title="Średnia z planu, z dni, które mają posiłki">
-          <span class="metric-label">Plan: średnio na dzień</span>
-          <span class="metric-value" id="week-average">–</span>
         </div>
       </section>
 
@@ -2724,6 +2750,26 @@ button:hover {
         </div>
 
         <div class="right-column">
+          <section id="week-summary" class="metrics-row" aria-label="Podsumowanie tygodnia">
+            <h2 id="week-summary-title" class="metrics-title">Podsumowanie tygodnia</h2>
+            <div id="summary-week-nav" class="period-nav">
+              <button type="button" class="arrow-btn is-prev" data-step="prev" aria-label="Poprzedni tydzień">Poprzedni</button>
+              <button type="button" class="arrow-btn is-today" data-step="today" aria-label="Bieżący tydzień">Bieżący</button>
+              <button type="button" class="arrow-btn is-next" data-step="next" aria-label="Następny tydzień">Następny</button>
+            </div>
+            <div class="metric-tile">
+              <span id="week-meals-label" class="metric-label">Posiłki ✓</span>
+              <span class="metric-value" id="week-meals">0 z 0</span>
+            </div>
+            <div class="metric-tile">
+              <span id="week-calories-label" class="metric-label">Kalorie ✓</span>
+              <span class="metric-value" id="week-calories">0 z 0 kcal</span>
+            </div>
+            <div class="metric-tile" title="Średnia z planu, z dni, które mają posiłki">
+              <span class="metric-label">Plan: średnio na dzień</span>
+              <span class="metric-value" id="week-average">–</span>
+            </div>
+          </section>
           <section class="card daily-recipe-card" aria-labelledby="daily-recipe-title">
             <div class="daily-recipe-header">
               <h2 id="daily-recipe-title">Przepisy dnia</h2>

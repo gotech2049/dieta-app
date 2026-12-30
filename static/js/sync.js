@@ -127,7 +127,7 @@ function mergeRecipeMaps(base, local, remote, conflicts, choice) {
   });
 }
 
-// Plan: { weeks: { id: { savedAt, days: { dzień: { posiłek: { name, portion, eaten, skipped, swaps } } }, bought, extras: { dzień: { id: { name, calories, portion, meal, eaten } } } } }, substitutes }.
+// Plan: { weeks: { id: { savedAt, days: { dzień: { posiłek: { name, portion, eaten, skipped, swaps } } }, bought, extras: { dzień: { id: { name, calories, protein, fat, carbs, portion, meal, eaten } } } } }, substitutes }.
 function cleanSyncPlan(plan) {
   const nutrition = value => (Array.isArray(value) && value.length === 4 && value.every(item => Number.isFinite(item) && item >= 0) ? value : null);
   const entries = value => (isMap(value) ? Object.entries(value).filter(([key]) => !UNSAFE_KEYS.has(key)) : []);
@@ -157,7 +157,7 @@ function cleanSyncPlan(plan) {
         const portion = normalizePortion(extra.portion ?? 1);
         return [key, {
           name: extra.name.trim().slice(0, 100),
-          ...(Number.isFinite(extra.calories) && extra.calories >= 0 ? { calories: extra.calories } : {}),
+          ...Object.fromEntries(['calories', ...MACRO_FIELDS].filter(field => Number.isFinite(extra[field]) && extra[field] >= 0).map(field => [field, extra[field]])),
           ...(portion !== 1 ? { portion } : {}),
           ...(MEAL_TYPES.includes(extra.meal) ? { meal: extra.meal } : {}),
           ...(extra.eaten === false ? { eaten: false } : {})
