@@ -24,62 +24,62 @@ const HEALTH_NAME_LENGTH = 80;
 // title: nazwa wiersza inna niż zwykle, urgent: kiedy szukać pilnej pomocy.
 const HEALTH_INFO = {
   heart: {
-    weight: { text: 'Dodatkowe kilogramy obciążają serce i podnoszą ciśnienie. Nagły przyrost może oznaczać zatrzymanie wody.', warn: 'przyrost ponad 2 kg w 7 dni' },
-    training: { text: 'Regularny, umiarkowany ruch pomaga obniżyć ciśnienie. Bardzo intensywny wysiłek ustal najpierw z lekarzem.', warn: 'intensywny trening. Aplikacja ocenia to z kalorii, czasu i wagi, a przy wpisie ręcznym bez kalorii według wybranego wysiłku' },
-    food: { text: 'Mniej soli pomaga obniżyć ciśnienie. Soli aplikacja nie liczy.' },
+    weight: { text: 'Dodatkowe kilogramy obciążają serce i podnoszą ciśnienie. Nagły przyrost może oznaczać zatrzymanie wody.', warn: 'nagły przyrost wagi' },
+    training: { text: 'Regularny, umiarkowany ruch pomaga obniżyć ciśnienie. Bardzo intensywny wysiłek ustal najpierw z lekarzem.', warn: 'intensywny trening' },
+    food: { text: 'Mniej soli pomaga obniżyć ciśnienie.' },
     source: 'NHS, British Heart Foundation, Heart Failure Matters'
   },
   diabetes: {
     weight: { text: 'Przy nadwadze już utrata około 5% wagi poprawia poziom cukru.' },
-    training: { text: 'Ruch pomaga utrzymać cukier w normie. Przy insulinie i niektórych tabletkach może go jednak obniżyć za bardzo.', warn: 'ruch w dniu z posiłkiem oznaczonym ✕' },
+    training: { text: 'Ruch pomaga utrzymać cukier w normie. Przy insulinie i niektórych tabletkach może go jednak obniżyć za bardzo.', warn: 'ruch w dniu z pominiętym posiłkiem' },
     food: { text: 'Nie pomijaj posiłków. Bardzo restrykcyjną dietę uzgodnij z lekarzem. Alkohol może obniżyć cukier.' },
     source: 'NHS, NICE'
   },
   thyroid: {
-    weight: { text: 'Przy niedoborze hormonów waga może rosnąć, a przy nadmiarze spadać, niezależnie od jedzenia.', warn: 'zmiana o 2% wbrew kaloriom z odhaczonych posiłków (potrzeba 10 pełnych dni, wieku i wzrostu) albo o 2% wbrew celowi w 2–6 tygodni' },
+    weight: { text: 'Przy niedoborze hormonów waga może rosnąć, a przy nadmiarze spadać, niezależnie od jedzenia.', warn: 'zmiana wagi wbrew kaloriom albo celowi' },
     training: { text: 'Duże zmęczenie może być znakiem, że trzeba sprawdzić hormony, a nie że trening był za krótki.' },
     food: { text: 'Lewotyroksynę bierze się na czczo, 30–60 minut przed śniadaniem i kawą. Między nią a wapniem lub żelazem zachowaj około 4 godzin. Soję jedz w stałej ilości.' },
     source: 'Patient.info'
   },
   joints: {
     weight: { text: 'Niższa waga zmniejsza obciążenie kolan i ból.' },
-    training: { text: 'Spacer, rower i pływanie obciążają stawy mniej niż bieganie. Pomagają też ćwiczenia wzmacniające.', warn: 'bieganie, trening od 60 minut albo 4 dni treningów z rzędu' },
+    training: { text: 'Spacer, rower i pływanie obciążają stawy mniej niż bieganie. Pomagają też ćwiczenia wzmacniające.', warn: 'bieganie, długi trening albo wiele dni z rzędu' },
     source: 'badanie IDEA (dieta i ruch przy chorobie kolan) i przeglądy badań'
   },
   gallstones: {
-    weight: { text: 'Szybkie chudnięcie i powtarzające się chudnięcie i tycie zwiększają ryzyko kamieni. Lepszy jest spokojny spadek, na początek 5–10% wagi w około 6 miesięcy.', warn: 'spadek ponad 2 kg w 7 dni, a jak u każdego także zmiana szybsza niż 1% na tydzień' },
+    weight: { text: 'Szybkie chudnięcie i powtarzające się chudnięcie i tycie zwiększają ryzyko kamieni. Lepszy jest spokojny spadek, na początek 5–10% wagi w około 6 miesięcy.', warn: 'zbyt szybki spadek wagi' },
     training: { text: 'Zalecane jest co najmniej 150 minut umiarkowanego ruchu w tygodniu, np. szybki spacer, i 2 dni ćwiczeń wzmacniających.' },
-    food: { text: 'Nie rób długich przerw w jedzeniu. Wybieraj warzywa, owoce, strączki i pełne ziarna, a mniej smażonego i słodyczy. Ilość tłuszczu, także oliwy, ustal z lekarzem lub dietetykiem.', warn: '2 posiłki w jednym dniu oznaczone ✕' },
+    food: { text: 'Nie rób długich przerw w jedzeniu. Wybieraj warzywa, owoce, strączki i pełne ziarna, a mniej smażonego i słodyczy. Ilość tłuszczu, także oliwy, ustal z lekarzem lub dietetykiem.', warn: 'dwa pominięte posiłki w jednym dniu' },
     urgent: 'nagły, silny ból brzucha, ból promieniujący do pleców z wymiotami, gorączka z dreszczami, zażółcenie skóry lub oczu. Ból brzucha dłuższy niż 30 minut też wymaga szybkiego kontaktu z lekarzem.',
     source: 'NIDDK, NHS'
   },
   lymph: {
-    weight: { title: 'Waga i obwody', text: 'Prawidłowa waga pomaga ograniczyć obrzęk. Mierz obwody zawsze w tym samym miejscu, bo waga nie pokaże, że puchnie ręka lub noga.', warn: 'obwód ramienia, uda lub łydki większy o co najmniej 2 cm niż w ciągu ostatnich 6 tygodni (próg aplikacji)' },
-    training: { text: 'Ruch pomaga odprowadzać limfę: dobre są pływanie, rower i spacery. Zwiększaj wysiłek powoli. Jeśli masz zalecony rękaw lub pończochę uciskową, noś je przy ćwiczeniach. Gorące kąpiele i sauna mogą nasilać obrzęk.', warn: 'trening intensywny albo od 60 minut' },
+    weight: { title: 'Waga i obwody', text: 'Prawidłowa waga pomaga ograniczyć obrzęk. Mierz obwody zawsze w tym samym miejscu, bo waga nie pokaże, że puchnie ręka lub noga.', warn: 'wyraźnie większy obwód ramienia, uda lub łydki' },
+    training: { text: 'Ruch pomaga odprowadzać limfę: dobre są pływanie, rower i spacery. Zwiększaj wysiłek powoli. Jeśli masz zalecony rękaw lub pończochę uciskową, noś je przy ćwiczeniach. Gorące kąpiele i sauna mogą nasilać obrzęk.', warn: 'intensywny lub długi trening' },
     food: { text: 'Pomaga zdrowa, zróżnicowana dieta. Tabletek odwadniających nie bierz na własną rękę.' },
     urgent: 'zaczerwieniona, gorąca skóra, narastający ból i obrzęk, gorączka lub dreszcze. To może być zakażenie skóry.',
     source: 'NHS, Lymphoedema Support Network'
   },
   kidney: {
     training: { text: 'Ruch jest zalecany. Rodzaj i ilość ustal z lekarzem.' },
-    food: { text: 'Niewskazana jest dieta z dużą ilością białka i soli. Dokładny limit ustala lekarz lub dietetyk, bywa niższy niż w aplikacji.', warn: 'w planie tygodnia średnio ponad 1,3 g białka na kg wagi dziennie' },
+    food: { text: 'Niewskazana jest dieta z dużą ilością białka i soli. Dokładny limit ustala lekarz lub dietetyk.', warn: 'dużo białka w planie tygodnia' },
     source: 'KDIGO 2024'
   },
   antidepressants: {
-    weight: { text: 'Niektóre leki zmieniają apetyt i wagę.', warn: 'zmiana o co najmniej 2% wbrew celowi w 2–6 tygodni' },
-    training: { text: 'Niektóre utrudniają ochładzanie się w upał.', warn: 'od czerwca do sierpnia: trening intensywny albo od 60 minut' },
+    weight: { text: 'Niektóre leki zmieniają apetyt i wagę.', warn: 'zmiana wagi wbrew celowi' },
+    training: { text: 'Niektóre utrudniają ochładzanie się w upał.', warn: 'latem intensywny lub długi trening' },
     food: { text: 'Dziurawca nie łączy się z tymi lekami, grejpfrut zmienia działanie części z nich, a alkohol nasila senność.', warn: 'w planie jest grejpfrut lub dziurawiec albo zapisany jest alkohol' },
     source: 'NHS, Rethink Mental Illness'
   },
   sleeping: {
-    training: { text: 'Senność może trwać jeszcze rano. Po niektórych tabletkach NHS odradza rower i prowadzenie auta przez 12 godzin.', warn: 'trening ze Stravy zaczął się przed 10:00' },
+    training: { text: 'Senność może trwać jeszcze rano. Po niektórych tabletkach NHS odradza rower i prowadzenie auta przez 12 godzin.', warn: 'trening wcześnie rano' },
     food: { text: 'Alkohol nasila działanie leku i może być groźny.', warn: 'zapisany jest alkohol' },
     source: 'NHS'
   },
   other: {
-    weight: { text: 'Zaznacz „Waga” powyżej, a aplikacja będzie jej pilnować.', warn: 'zmiana o ponad 2 kg w 7 dni albo o 2% wbrew celowi w 2–6 tygodni' },
-    training: { text: 'Zaznacz „Treningi” powyżej, a aplikacja będzie ich pilnować.', warn: 'trening intensywny albo od 60 minut' },
-    food: { text: 'Zaznacz „Jedzenie” powyżej, a aplikacja będzie go pilnować.', warn: '2 posiłki w jednym dniu oznaczone ✕' }
+    weight: { text: 'Zaznacz „Waga” powyżej, żeby dostawać ostrzeżenia.', warn: 'nagła zmiana wagi albo zmiana wbrew celowi' },
+    training: { text: 'Zaznacz „Treningi” powyżej, żeby dostawać ostrzeżenia.', warn: 'intensywny lub długi trening' },
+    food: { text: 'Zaznacz „Jedzenie” powyżej, żeby dostawać ostrzeżenia.', warn: 'dwa pominięte posiłki w jednym dniu' }
   }
 };
 

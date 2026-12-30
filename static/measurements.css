@@ -540,38 +540,6 @@ button.primary:hover {
   }
 }
 
-/* Wyjaśnienie kafelka: po najechaniu, dotknięciu albo klawiszem Tab */
-.metric-tile.has-hint {
-  overflow: visible;
-  cursor: help;
-}
-
-.metric-tile.has-hint::before {
-  inset: 0 12px auto;
-  width: auto;
-}
-
-.metric-hint {
-  position: absolute;
-  z-index: 5;
-  top: calc(100% + 6px);
-  right: 0;
-  left: 0;
-  visibility: hidden;
-  padding: 10px 12px;
-  border: 1px solid rgba(142, 203, 255, 0.45);
-  border-radius: 10px;
-  background: #0d1420;
-  color: var(--text);
-  font-size: 0.76rem;
-  line-height: 1.45;
-}
-
-.metric-tile.has-hint:hover .metric-hint,
-.metric-tile.has-hint:focus .metric-hint {
-  visibility: visible;
-}
-
 @media (min-width: 761px) {
   #circumference-metrics {
     grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
@@ -996,45 +964,6 @@ textarea {
 
 .settings-page .section .health-area .health-own {
   color: #c9fff6;
-}
-
-/* Dłuższe objaśnienie, zwinięte do jednej linijki */
-.more-info {
-  margin: 4px 0 14px;
-  color: var(--muted);
-  font-size: 0.8rem;
-}
-
-.more-info summary {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  color: #89f0ca;
-  list-style: none;
-  cursor: pointer;
-}
-
-.more-info summary::-webkit-details-marker {
-  display: none;
-}
-
-.more-info summary::before {
-  content: "▸";
-  margin-right: 6px;
-}
-
-.more-info[open] summary::before {
-  content: "▾";
-}
-
-.more-info ul {
-  margin: 0;
-  padding-left: 18px;
-  line-height: 1.5;
-}
-
-.more-info a {
-  color: var(--accent);
 }
 
 .strava-hint b {

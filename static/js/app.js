@@ -1507,7 +1507,7 @@ function updateExtraForm(form) {
   const last = lastExtra(form.elements.name.value);
   const lastMacros = last && formatKnownMacros(last);
   form.querySelector('.extra-hint').textContent = !last
-    ? 'Za Twoją porcję. Bez kcal dzień nie wejdzie do średniej, a B, T, W są nieobowiązkowe.'
+    ? 'Za Twoją porcję. B, T, W są nieobowiązkowe.'
     : `Ostatnio: ${last.calories} kcal${lastMacros ? ` · ${lastMacros}` : ''}.`;
   form.classList.toggle('is-open', Boolean(form.elements.name.value.trim() || form.dataset.open));
   form.querySelector('[type="submit"]').textContent = form.dataset.editing ? 'Zapisz' : 'Dodaj';

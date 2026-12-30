@@ -109,7 +109,7 @@
           <div class="input-group">
             <label for="training-calories">Spalone kalorie (nieobowiązkowo)</label>
             <input id="training-calories" type="number" inputmode="numeric" min="1" max="3000" step="1" placeholder="np. z zegarka albo z bieżni" aria-describedby="training-calories-hint" />
-            <p id="training-calories-hint" class="field-hint">Doliczą się do bilansu w Pomiarach. Treningu, który jest w Stravie, nie dodawaj drugi raz.</p>
+            <p id="training-calories-hint" class="field-hint">Treningu ze Stravy nie dodawaj drugi raz.</p>
           </div>
           <div class="input-group">
             <label for="training-description">Opis *</label>
@@ -117,13 +117,12 @@
           </div>
           <div class="input-group">
             <label for="training-intensity">Wysiłek (nieobowiązkowo)</label>
-            <select id="training-intensity" aria-describedby="training-intensity-hint">
+            <select id="training-intensity">
               <option value="">Nie podano</option>
               <option value="low">Lekki</option>
               <option value="medium">Umiarkowany</option>
               <option value="high">Intensywny</option>
             </select>
-            <p id="training-intensity-hint" class="field-hint">Gdy podasz kalorie, wysiłek policzy się z nich, z czasu i z Twojej wagi.</p>
           </div>
           <div class="dialog-actions">
             <button type="button" data-click="app.closeDialog('training-dialog')">Anuluj</button>

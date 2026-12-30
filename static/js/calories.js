@@ -9,10 +9,6 @@ const CALORIE_DAYS = 7;
 const CALORIE_MAX_WEEKS = 26;
 const CALORIE_OLD_WEIGHT = 21; // dni
 const CALORIE_EVEN = 50;
-const BURNED_HINT = 'Zwykły dzień (z wieku, wzrostu i wagi) plus treningi: ze Stravy i ręczne.';
-
-const ADVISED_HINT = 'Kalorie od dietetyka minus szacunkowe zużycie. W dni z treningiem deficyt jest większy.';
-
 const addDays = (day, count) => {
   const date = parseDay(day);
   date.setDate(date.getDate() + count);
@@ -167,13 +163,11 @@ Object.assign(app, {
     const full = recent.filter(day => day.full);
     const enough = full.length >= CALORIE_MIN_DAYS;
     const hasBurned = days[0].burned !== null;
-    // hint: krótkie wyjaśnienie po najechaniu, dotknięciu albo przejściu klawiszem Tab.
-    const tile = (label, value, text, hint, id) => `
-      <div class="metric-tile ${hint ? 'has-hint' : ''}" ${hint ? `tabindex="0" role="group" aria-describedby="${id}"` : ''}>
+    const tile = (label, value, text) => `
+      <div class="metric-tile">
         <span class="metric-label">${label}</span>
         <span class="metric-value">${value}</span>
         <span class="metric-sub">${text}</span>
-        ${hint ? `<span id="${id}" class="metric-hint" role="tooltip">${hint}</span>` : ''}
       </div>`;
     const running = !full.length && !this.calorieWeek && recent[0].eaten > 0; // na początku tygodnia: na razie sam dzisiejszy dzień
     const counted = running ? [recent[0]] : full;
@@ -184,10 +178,10 @@ Object.assign(app, {
     const advised = known && profile?.calories ? average(counted, 'advised') : null;
     const advisedLabel = advised === null ? 'zalecany deficyt' : describeAdvised(advised);
     document.getElementById('calorie-metrics').innerHTML = tile('Kalorie z posiłków', counted.length ? formatKcal(average(counted, 'eaten')) : '--', when)
-      + tile('Szacunkowe zużycie', known ? formatKcal(average(counted, 'burned')) : '--', known ? `na co dzień ${formatKcal(average(counted, 'base'))} + treningi ${formatKcal(average(counted, 'training'))}` : when, BURNED_HINT, 'burned-hint')
+      + tile('Szacunkowe zużycie', known ? formatKcal(average(counted, 'burned')) : '--', known ? `na co dzień ${formatKcal(average(counted, 'base'))} + treningi ${formatKcal(average(counted, 'training'))}` : when)
       + tile('Bilans', balance === null ? '--' : enough ? this.balanceText(full, formatBalance(balance)) : formatBalance(balance), balance === null || running ? when : `${describeBalance(balance)}, ${when}`)
-      + tile(capital(advisedLabel), advised === null ? '--' : formatBalance(advised), profile?.calories ? `przy ${formatKcal(profile.calories)} od dietetyka` : '<a href="app-settings.html#profile">wpisz kalorie od dietetyka</a>', ...(advised === null ? [] : [ADVISED_HINT, 'advised-hint']))
-      + tile('Pełne dni', `${full.length} z ${CALORIE_DAYS}`, 'z nich liczone są średnie');
+      + tile(capital(advisedLabel), advised === null ? '--' : formatBalance(advised), profile?.calories ? `przy ${formatKcal(profile.calories)} od dietetyka` : '<a href="app-settings.html#profile">wpisz kalorie od dietetyka</a>')
+      + tile('Pełne dni', `${full.length} z ${CALORIE_DAYS}`, 'z odhaczonymi posiłkami');
     this.renderCalorieNav(lastWeek);
 
     const missing = [!profile?.birthDate && 'data urodzenia', !profile?.height && 'wzrost', !this.weights.length && 'pomiar wagi'].filter(Boolean);
@@ -196,7 +190,7 @@ Object.assign(app, {
     const advice = document.getElementById('calorie-advice');
     advice.hidden = enough && (!hasBurned || this.calorieWeek > 1); // porada dotyczy bieżącego i ostatniego zakończonego tygodnia, nigdy dawnego ani jednego dnia
     advice.textContent = !enough
-      ? this.calorieWeek ? `W tym tygodniu są mniej niż ${CALORIE_MIN_DAYS} pełne dni, więc nie ma porady.` : `Porada pojawi się, gdy w tym tygodniu będą co najmniej ${CALORIE_MIN_DAYS} pełne dni, czyli takie, w których każdy posiłek jest odhaczony albo pominięty.`
+      ? this.calorieWeek ? `W tym tygodniu są mniej niż ${CALORIE_MIN_DAYS} pełne dni, więc nie ma porady.` : `Porada pojawi się, gdy odhaczysz w tym tygodniu co najmniej ${CALORIE_MIN_DAYS} pełne dni.`
       : hasBurned ? calorieAdvice({ days: full, profile, weight: byDate(this.weights).pop().value }).text : '';
     const tone = enough && hasBurned ? this.balanceTone(full) : '';
     advice.className = `week-status ${{ good: 'is-done', watch: '' }[tone] ?? 'is-neutral'}`;
