@@ -450,6 +450,19 @@ const TREND_PRAISE = [
   'Wracasz na właściwą drogę. Tak trzymaj!',
   'Dobre nawyki wracają i to Twoja zasługa!'
 ];
+// Zdanie o wadze tylko z zapisanych pomiarów: ostatni (do 2 tygodni temu) i najnowszy starszy od niego o co najmniej 6 dni.
+function weightNow(weights, now, goal) {
+  const last = weights[weights.length - 1];
+  const before = last && weights.findLast(item => daysApart(item.date, last.date) >= 6);
+  const isFresh = before && daysApart(last.date, daysAgo(now, 0)) <= 14 && daysApart(before.date, last.date) <= 31;
+  if (!isFresh || goal === 'gain') return 'Odchodzisz od diety.';
+  const change = last.value - before.value;
+  const since = `od ${Number(before.date.slice(8))}.${before.date.slice(5, 7)}`;
+  if (change >= 0.3) return `Waga rośnie: +${oneDecimal(change)}\u00a0kg ${since}.`;
+  if (goal !== 'loss') return 'Odchodzisz od diety.';
+  return change <= -0.3 ? 'Waga spada.' : `Waga stoi w miejscu ${since}.`;
+}
+
 // Nawyk z bieżącego tygodnia, od poniedziałku do dziś: { stopped, text } albo null.
 // stopped: ostatni dzień jest cały zgodny z planem, więc zamiast ostrzeżenia jest pochwała.
 function foodTrend(weeks, now) {
@@ -492,11 +505,10 @@ function foodTrend(weeks, now) {
     return { stopped: true, text: `Brawo, niepokojący trend się zatrzymuje! ${when} z planem. ${TREND_PRAISE[Math.min(streak, TREND_PRAISE.length) - 1]}` };
   }
   if (isUnder) return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: za mało jedzenia (${under}\u00a0dni). Grozi to osłabieniem i utratą mięśni. Zadbaj o siebie, zjedz cały następny posiłek! Za duże porcje? Powiedz dietetykowi.`) };
-  const risk = canGrow ? 'Trudniej będzie osiągnąć cel' : `Waga może ${profile.goal === 'loss' ? 'przestać spadać' : 'zacząć rosnąć'}`;
   const lost = profile.goal === 'loss' && weights.length ? weights[0].value - weight : 0;
   const back = lost >= 1 ? `Masz już ${oneDecimal(lost)} kg mniej, nie oddawaj tego!`
     : TREND_BACK[Math.round(parseDay(mondayKey(daysAgo(now, 0))) / (7 * 86400000)) % TREND_BACK.length]; // co tydzień inny
-  return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: ${reasons.join(', ')}. ${risk}. ${back}`) };
+  return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: ${reasons.join(', ')}. ${weightNow(weights, now, canGrow ? 'gain' : profile.goal)} ${back}`) };
 }
 
 function foodWarnings(now = new Date(), health = readHealth()) {

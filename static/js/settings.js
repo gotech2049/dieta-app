@@ -74,21 +74,19 @@ let app = {
       medInput(group).value = health?.meds?.[group]?.name || '';
     });
     const checked = element => [...element.querySelectorAll('input:checked')].map(input => input.value);
-    // Każdy zaznaczony problem ma swoją kartę: na co wpływa i kiedy aplikacja ostrzeże. Karta otwiera się raz, zaraz po zaznaczeniu.
-    const showChosen = added => {
+    // Każdy zaznaczony problem ma swoją kartę: na co wpływa i kiedy aplikacja ostrzeże. Pełny opis rozwija się dopiero po kliknięciu.
+    const showChosen = () => {
       const chosen = checked(problems);
       document.getElementById('health-other').hidden = !chosen.includes('other');
       Object.keys(MEDICINES).forEach(group => { document.getElementById(`med-${group}`).hidden = !chosen.includes(group); });
       const current = cleanHealth({ watch: chosen, meds: readMeds() }) || {};
       const cards = document.getElementById('health-cards');
       const open = [...cards.querySelectorAll('[open]')].map(card => card.dataset.problem);
-      cards.innerHTML = chosen.map(problem => this.healthCard(problem, checked(look), problem === added || open.includes(problem), current)).join('');
+      cards.innerHTML = chosen.map(problem => this.healthCard(problem, checked(look), open.includes(problem), current)).join('');
     };
     showChosen();
-    document.getElementById('health-form').addEventListener('change', event => {
-      // Po wpisaniu składnika też otwiera kartę, bo pojawia się w niej nowy opis.
-      const medicine = Object.keys(MEDICINES).find(group => event.target === medInput(group) && event.target.value.trim());
-      showChosen(medicine || (problems.contains(event.target) && event.target.checked ? event.target.value : ''));
+    document.getElementById('health-form').addEventListener('change', () => {
+      showChosen();
       saveHealth({ watch: checked(problems), meds: readMeds(), name: name.value, look: checked(look) });
       renderReminders();
       document.getElementById('health-saved').textContent = '✓ Zapisano na tym urządzeniu.';
