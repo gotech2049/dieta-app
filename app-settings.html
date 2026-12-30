@@ -159,6 +159,28 @@
         <p id="folder-message" aria-live="polite"></p>
       </details>
 
+      <details id="meal-push" class="section settings-section" hidden>
+        <summary><h2>Przypomnienia o posiłkach</h2></summary>
+        <p>Powiadomienie przyjdzie tylko wtedy, gdy do tej godziny posiłek nie ma ✓ ani ✕.</p>
+        <p id="meal-push-state"></p>
+        <form id="meal-push-form" autocomplete="off">
+          <div class="meal-push-times">
+            <label>Śniadanie <input type="time" min="08:00" max="21:30" required /></label>
+            <label>II śniadanie <input type="time" min="08:00" max="21:30" required /></label>
+            <label>Obiad <input type="time" min="08:00" max="21:30" required /></label>
+            <label>Kolacja <input type="time" min="08:00" max="21:30" required /></label>
+          </div>
+          <div class="settings-actions">
+            <button type="submit" value="on" class="primary">Włącz powiadomienia</button>
+            <button type="submit" value="save" class="primary" data-when="on">Zapisz godziny</button>
+            <button type="submit" value="test" class="secondary" data-when="on" formnovalidate>Wyślij próbne</button>
+            <button type="submit" value="off" class="secondary" data-when="on" formnovalidate>Wyłącz</button>
+          </div>
+        </form>
+        <p id="meal-push-message" aria-live="polite"></p>
+        <p class="field-hint">Klikaj ✓ zaraz po jedzeniu, z internetem. Powiadomienie może się trochę spóźnić.</p>
+      </details>
+
       <details id="synchronizacja" class="section settings-section">
         <summary><h2>Synchronizacja</h2></summary>
         <div class="settings-row">
@@ -190,5 +212,6 @@
     <script src="static/js/send-reminder.js"></script>
     <script src="static/js/health.js"></script>
     <script src="static/js/settings.js"></script>
+    <script src="static/js/meal-push.js"></script>
   </body>
 </html>

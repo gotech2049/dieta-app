@@ -1,5 +1,5 @@
 // Service worker: najpierw sieć (świeże przepisy i kod), a bez połączenia - kopia z pamięci podręcznej.
-const CACHE_NAME = 'planner-v70';
+const CACHE_NAME = 'planner-v71';
 const APP_SHELL = [
   'index.html',
   'app-settings.html',
@@ -19,6 +19,7 @@ const APP_SHELL = [
   'static/js/measurements-data.js',
   'static/js/measurements.js',
   'static/js/settings.js',
+  'static/js/meal-push.js',
   'static/js/trainings.js',
   'static/js/dietitian-excel.js',
   'static/js/dietitian.js',
@@ -53,6 +54,23 @@ self.addEventListener('activate', event => {
       .then(keys => Promise.all(keys.filter(key => key.startsWith('planner-') && key !== CACHE_NAME).map(key => caches.delete(key))))
       .then(() => self.clients.claim())
   );
+});
+
+// Przypomnienie o posiłku (automat z tools/przypomnienia). Nowe zastępuje poprzednie.
+self.addEventListener('push', event => {
+  let message = {};
+  try { message = event.data?.json() || {}; } catch { /* pusta albo obca treść: zostaje ogólny tekst */ }
+  event.waitUntil(self.registration.showNotification(String(message.title || 'Hej, czas na posiłek!'), {
+    body: String(message.body || ''), icon: 'static/icon-180.png', tag: 'posilek', lang: 'pl'
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(([page]) => {
+    if (!page) return self.clients.openWindow('app-recipes.html');
+    return page.focus().then(focused => /app-recipes\.html/.test(page.url) ? focused : focused.navigate('app-recipes.html'));
+  }));
 });
 
 self.addEventListener('fetch', event => {

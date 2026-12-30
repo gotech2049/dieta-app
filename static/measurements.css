@@ -311,12 +311,12 @@ h1 {
   color: #ffd28a;
 }
 
-.settings-page .section :is(#backup-message, #sync-message, #folder-message):not(:empty) {
+.settings-page .section :is(#backup-message, #sync-message, #folder-message, #meal-push-message):not(:empty) {
   margin-top: 12px;
   overflow-wrap: anywhere;
 }
 
-.settings-page .section :is(#backup-message, #sync-message).is-error {
+.settings-page .section :is(#backup-message, #sync-message, #meal-push-message).is-error {
   color: #ff9d9d;
 }
 
@@ -330,6 +330,35 @@ h1 {
 
 .sync-form input {
   margin-top: 4px;
+}
+
+.meal-push-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.meal-push-times label {
+  margin: 0;
+}
+
+.meal-push-times input {
+  min-width: 0;
+  margin-top: 4px;
+}
+
+#meal-push-form .settings-actions {
+  flex-wrap: wrap;
+}
+
+#meal-push-form .settings-actions button {
+  flex: 1 1 40%;
+  width: auto;
+}
+
+#meal-push-form .settings-actions .primary {
+  flex-basis: 100%;
 }
 
 @media (max-width: 700px) {
