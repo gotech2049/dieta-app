@@ -87,10 +87,10 @@ async function saveFile(blob, name) {
 
 function renderSaveFolder() {
   document.getElementById('folder-info').textContent = !canChooseFolder
-    ? 'Ta przeglądarka zapisuje pliki w Pobranych. Folder można wybrać w Edge lub Chrome.'
+    ? 'Pliki trafiają do Pobranych. Folder wybierzesz w Edge lub Chrome.'
     : saveFolder
-      ? `Kopie, Excel i przepisy zapisują się w folderze „${saveFolder.name}”.`
-      : 'Kopie, Excel i przepisy zapisują się w Pobranych. Możesz wybrać folder projektu, np. app\\data\\kopie.';
+      ? `Pliki trafiają do folderu „${saveFolder.name}”.`
+      : 'Pliki trafiają do Pobranych.';
   document.getElementById('folder-choose').hidden = !canChooseFolder;
   document.getElementById('folder-choose').textContent = saveFolder ? 'Zmień folder' : 'Wybierz folder';
   document.getElementById('folder-forget').hidden = !saveFolder;

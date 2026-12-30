@@ -75,11 +75,14 @@ async function disableMealPush(times) {
   await (await pushManager.getSubscription())?.unsubscribe();
 }
 
-// Zmiana godzin albo próbne powiadomienie. Gdy pliku już nie ma, trzeba włączyć od nowa.
-const updateMealPush = changes => changeMealPushFile(content => {
-  if (!content?.enabled) throw new SyncError('Powiadomienia są wyłączone. Włącz je ponownie.');
-  return { ...content, ...changes };
-});
+// Gdy pliku już nie ma, trzeba włączyć od nowa.
+async function updateMealTimes(times) {
+  await changeMealPushFile(content => {
+    if (!content?.enabled) throw new SyncError('Powiadomienia są wyłączone. Włącz je ponownie.');
+    return { ...content, times };
+  });
+  saveMealPush({ on: true, times });
+}
 
 function setupMealPush() {
   const section = document.getElementById('meal-push');
@@ -87,45 +90,64 @@ function setupMealPush() {
   section.hidden = false;
   const form = document.getElementById('meal-push-form');
   const inputs = [...form.querySelectorAll('input[type="time"]')];
+  const button = form.querySelector('button');
   const message = document.getElementById('meal-push-message');
   const say = (text, isError = false) => {
     message.textContent = text;
     message.classList.toggle('is-error', isError);
   };
-  const missing = !readSyncConfig() ? 'Najpierw połącz to urządzenie niżej, w „Synchronizacji”.'
-    : navigator.standalone === false ? 'Otwórz Dietę ikoną z ekranu początkowego. W Safari powiadomienia nie działają.'
-    : !('PushManager' in window && 'Notification' in window) ? 'Ten iPhone nie obsługuje powiadomień z aplikacji. Potrzebny jest iOS 16.4 lub nowszy.' : '';
+  const missing = !readSyncConfig() ? 'Najpierw połącz iPhone’a w „Synchronizacji”.'
+    : navigator.standalone === false ? 'Otwórz Dietę ikoną z ekranu początkowego.'
+    : !('PushManager' in window && 'Notification' in window) ? 'Potrzebny jest iOS 16.4 lub nowszy.' : '';
   const render = () => {
     const { on, times } = readMealPush();
     inputs.forEach((input, i) => { input.value = times[i]; });
     document.getElementById('meal-push-state').textContent = missing || (on ? '✓ Włączone na tym iPhonie.' : 'Wyłączone.');
     form.hidden = Boolean(missing);
-    form.querySelector('[value="on"]').hidden = on;
-    form.querySelectorAll('[data-when="on"]').forEach(button => { button.hidden = !on; });
+    button.textContent = on ? 'Wyłącz' : 'Włącz powiadomienia';
+    button.className = on ? 'secondary' : 'primary';
   };
-  const actions = {
-    on: async times => { await enableMealPush(times); return 'Włączone. Za chwilę przyjdzie próbne powiadomienie.'; },
-    save: async times => { await updateMealPush({ times }); saveMealPush({ on: true, times }); return '✓ Zapisano godziny.'; },
-    test: async () => { await updateMealPush({ test: new Date().toISOString() }); return 'Wysłano prośbę. Powiadomienie powinno przyjść za chwilę.'; },
-    off: async times => { await disableMealPush(times); return 'Wyłączone.'; }
+  const typedTimes = () => {
+    const times = inputs.map(input => input.value);
+    if (!areMealTimes(times)) throw new SyncError(`Godziny muszą iść po kolei, od ${MEAL_PUSH_FROM} do ${MEAL_PUSH_TO}.`);
+    return times;
   };
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
-    const action = event.submitter?.value || (readMealPush().on ? 'save' : 'on');
-    const typed = inputs.map(input => input.value);
-    if (['on', 'save'].includes(action) && !areMealTimes(typed)) return say(`Godziny muszą iść po kolei, od ${MEAL_PUSH_FROM} do ${MEAL_PUSH_TO}.`, true);
-    const buttons = form.querySelectorAll('button');
-    buttons.forEach(button => { button.disabled = true; });
-    say('Chwileczkę…');
+  const attempt = async action => {
     try {
-      const done = await actions[action](['on', 'save'].includes(action) ? typed : readMealPush().times);
-      render();
-      say(done);
+      await action();
     } catch (error) {
       say(error instanceof SyncError ? error.message : 'Nie udało się. Spróbuj ponownie za chwilę.', true);
-    } finally {
-      buttons.forEach(button => { button.disabled = false; });
     }
+  };
+  // Jedno po drugim: dotknięcie „Wyłącz” tuż po zmianie godziny czeka na jej zapis.
+  let queue = Promise.resolve();
+  const enqueue = action => { queue = queue.then(() => attempt(action)); return queue; };
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const turnOff = readMealPush().on;
+    button.disabled = true;
+    const work = async () => {
+      const times = turnOff ? readMealPush().times : typedTimes();
+      say('Chwileczkę…');
+      await (turnOff ? disableMealPush(times) : enableMealPush(times));
+      render();
+      say(turnOff ? '' : 'Za chwilę przyjdzie próbne powiadomienie.');
+    };
+    // Włączanie bez kolejki: iPhone pyta o zgodę tylko zaraz po dotknięciu.
+    await (turnOff ? enqueue(work) : attempt(work));
+    button.disabled = false;
+  });
+  // Godziny zapisują się same po wyjściu z pól. Zdarzenie „change” na iPhonie odzywa się już przy kręceniu kółkiem.
+  form.addEventListener('focusout', event => {
+    if (inputs.includes(event.relatedTarget) || !readMealPush().on) return;
+    enqueue(async () => {
+      const { on, times: saved } = readMealPush();
+      if (!on || inputs.map(input => input.value).join() === saved.join()) return;
+      const times = typedTimes();
+      say('Chwileczkę…');
+      await updateMealTimes(times);
+      say('✓ Zapisano godziny.');
+    });
   });
   render();
   // iPhone potrafi sam skasować adres do powiadomień, np. po ponownym dodaniu ikony.

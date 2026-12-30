@@ -67,23 +67,23 @@
             <div class="input-group">
               <label for="profile-calories">Kalorie od dietetyka (dziennie)</label>
               <input id="profile-calories" type="number" step="1" min="800" max="6000" inputmode="numeric" aria-describedby="calories-hint" />
-              <p id="calories-hint" class="field-hint">Z planu żywieniowego. Z tego liczy się zalecany deficyt w Pomiarach.</p>
+              <p id="calories-hint" class="field-hint">Do zalecanego deficytu w Pomiarach.</p>
             </div>
             <div class="input-group">
               <label for="profile-start">Start pomiarów (tydzień 0)</label>
               <input id="profile-start" type="date" aria-describedby="start-hint" />
-              <p id="start-hint" class="field-hint">Puste: liczy się od najstarszego pomiaru.</p>
+              <p id="start-hint" class="field-hint">Puste = od najstarszego pomiaru.</p>
             </div>
             <div class="input-group wide-field">
               <label for="profile-email">E-mail dietetyka</label>
               <input id="profile-email" type="email" maxlength="120" autocomplete="off" autocapitalize="none" spellcheck="false" />
             </div>
           </div>
-          <p class="field-hint">Imię i nazwisko zostają tylko na tym urządzeniu, do raportu. E-mail dietetyka zapisuje się z resztą danych: jest na wszystkich Twoich urządzeniach, w prywatnym repozytorium i w kopii danych.</p>
+          <p class="field-hint">Imię i nazwisko zostają tylko na tym urządzeniu.</p>
         </form>
 
         <h3 class="settings-subtitle">Na co uważać</h3>
-        <p class="field-hint">Zaznacz znane problemy zdrowotne i leki. Zobaczysz, na co wpływają i kiedy aplikacja ostrzeże. Zapisuje się od razu.</p>
+        <p class="field-hint">Problemy zdrowotne i leki. Zostają tylko na tym urządzeniu.</p>
         <form id="health-form">
           <div id="health-problems" class="note-tags" role="group" aria-label="Znane problemy zdrowotne i leki"></div>
           <div id="med-antidepressants" class="health-med" hidden>
@@ -117,10 +117,10 @@
         </form>
         <p id="health-saved" class="field-hint" role="status"></p>
         <div id="health-cards" class="health-cards"></div>
-        <p class="field-hint"><strong>Zostaje tylko na tym urządzeniu.</strong> Nie trafia na GitHub ani do kopii danych, a do dietetyka tylko wtedy, gdy przy wysyłaniu raportu klikniesz „Tak, dodaj do wiadomości”. Na innym urządzeniu zaznacz to osobno.</p>
         <details id="health-rules" class="more-info">
-          <summary>Co dotyczy każdego i czego aplikacja nie wie?</summary>
+          <summary>Więcej informacji</summary>
           <ul>
+            <li>„Na co uważać” nie trafia na GitHub ani do kopii danych, a do dietetyka tylko wtedy, gdy przy wysyłaniu raportu klikniesz „Tak, dodaj do wiadomości”. Na innym urządzeniu zaznacz to osobno.</li>
             <li>Każdego aplikacja ostrzega, gdy waga zmienia się szybciej niż 1% na tydzień przez co najmniej 2 tygodnie albo jest zbyt niska do wzrostu (BMI poniżej 18,5), a cel to redukcja.</li>
             <li>Każdego ostrzega też przed przeciążeniem: 6 dni treningów z rzędu albo intensywne treningi dzień po dniu. Wysiłek liczy się z kalorii, czasu i wagi, w kcal na kilogram na godzinę: poniżej 3 lekki, od 3 umiarkowany, od 6 intensywny (np. 280 kcal w 40 minut przy 70 kg). Kalorie bywają szacunkowe. Bez nich albo bez wagi liczy się to, co wybierzesz przy ręcznym wpisie, a treningu ze Stravy aplikacja nie ocenia. Spacery, rozciąganie i ruch krótszy niż 15 minut się nie liczą. To założenia aplikacji oparte na zaleceniu, żeby odpoczywać co najmniej 1 dzień w tygodniu.</li>
             <li>Aplikacja nie zna ciśnienia, cukru ani tętna. Po głównym składniku leku dopasowuje tylko opis. Dawki nie zmieniaj i leków nie odstawiaj bez rozmowy z lekarzem.</li>
@@ -133,7 +133,7 @@
         <summary><h2>Kopia danych</h2></summary>
         <div class="settings-row">
           <div>
-            <p>Wszystkie dane w jednym pliku. Trzymaj go też np. na pendrivie.</p>
+            <p>Wszystkie dane w jednym pliku.</p>
             <p id="backup-status"></p>
           </div>
           <div class="settings-actions">
@@ -161,9 +161,8 @@
 
       <details id="meal-push" class="section settings-section" hidden>
         <summary><h2>Przypomnienia o posiłkach</h2></summary>
-        <p>Powiadomienie przyjdzie tylko wtedy, gdy do tej godziny posiłek nie ma ✓ ani ✕.</p>
         <p id="meal-push-state"></p>
-        <form id="meal-push-form" autocomplete="off">
+        <form id="meal-push-form" autocomplete="off" novalidate>
           <div class="meal-push-times">
             <label>Śniadanie <input type="time" min="08:00" max="21:30" required /></label>
             <label>II śniadanie <input type="time" min="08:00" max="21:30" required /></label>
@@ -171,14 +170,11 @@
             <label>Kolacja <input type="time" min="08:00" max="21:30" required /></label>
           </div>
           <div class="settings-actions">
-            <button type="submit" value="on" class="primary">Włącz powiadomienia</button>
-            <button type="submit" value="save" class="primary" data-when="on">Zapisz godziny</button>
-            <button type="submit" value="test" class="secondary" data-when="on" formnovalidate>Wyślij próbne</button>
-            <button type="submit" value="off" class="secondary" data-when="on" formnovalidate>Wyłącz</button>
+            <button type="submit" class="primary">Włącz powiadomienia</button>
           </div>
         </form>
         <p id="meal-push-message" aria-live="polite"></p>
-        <p class="field-hint">Klikaj ✓ zaraz po jedzeniu, z internetem. Powiadomienie może się trochę spóźnić.</p>
+        <p class="field-hint">Klikaj ✓ zaraz po jedzeniu, z WiFi. Powiadomienie może się trochę spóźnić.</p>
       </details>
 
       <details id="synchronizacja" class="section settings-section">
