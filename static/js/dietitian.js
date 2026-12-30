@@ -351,7 +351,7 @@ let app = {
   // Najnowszy tydzień do uzupełnienia, także ten, którego akurat nie widać.
   fixTrainings() {
     this.closePreview();
-    const weeks = this.reportWeeks().reverse();
+    const weeks = this.formWeeks().reverse();
     const index = [week => this.isTrainingMissing(week), week => this.isPartial(week)].map(test => weeks.findIndex(test)).find(i => i >= 0);
     this.reportPage = index || 0;
     this.renderReportWeeks();
@@ -387,23 +387,25 @@ let app = {
   },
 
   // Tygodnie z tabeli dietetyka (jej pierwszy tydzień to ten po pomiarze początkowym), po kolei.
-  // Od poniedziałku do środy bieżący tydzień dopiero się zaczął, więc go pomijamy.
-  reportWeeks(today = dayKey(new Date())) {
-    const from = this.reportStart();
-    const first = dietAddDays(weekOf(from).start, 7);
-    const current = weekOf(today).start;
-    const early = today <= dietAddDays(current, 2) && current > first;
-    const last = early ? dietAddDays(current, -7) : current;
+  // Ostatni to zawsze bieżący tydzień.
+  formWeeks(today = dayKey(new Date())) {
     const weeks = [];
-    for (let week = first; week <= last; week = dietAddDays(week, 7)) weeks.push(week);
+    for (let week = dietAddDays(weekOf(this.reportStart()).start, 7); week <= today; week = dietAddDays(week, 7)) weeks.push(week);
     return weeks;
+  },
+
+  // Tygodnie sprawdzane przed wysyłką. Od poniedziałku do środy bez bieżącego, bo dopiero się zaczął.
+  reportWeeks(today = dayKey(new Date())) {
+    const weeks = this.formWeeks(today);
+    const early = weeks.length > 1 && today <= dietAddDays(weeks.at(-1), 2);
+    return early ? weeks.slice(0, -1) : weeks;
   },
 
   renderReportWeeks() {
     const short = day => parseDay(day).toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit' });
     const kindInput = (type, value) => `<input type="text" maxlength="${REPORT_KIND_LENGTH}" autocomplete="off" data-type="${type}" data-field="kind" value="${this.escapeHtml(value).replace(/"/g, '&quot;')}" placeholder="${KIND_EXAMPLES[type]}" aria-label="${TRAINING_LABELS[type]}, co to było" />`;
     const input = (type, field, value, label) => `<input type="number" inputmode="numeric" min="0" max="${REPORT_LIMITS[field]}" step="1" data-type="${type}" data-field="${field}" value="${value || ''}" aria-label="${TRAINING_LABELS[type]}, ${label}" />`;
-    const weeks = this.reportWeeks();
+    const weeks = this.formWeeks();
     const name = week => `Tydzień ${weeks.indexOf(week) + 1} (${short(week)}\u2060–\u2060${short(dietAddDays(week, 6))})`; // daty nie łamią się na telefonie
     const form = week => `
       <div class="report-week ${this.isTrainingMissing(week) ? 'is-missing' : ''} ${this.isPartial(week) ? 'is-partial' : ''}" data-week="${week}" role="group" aria-label="${name(week)}">
@@ -455,7 +457,7 @@ let app = {
   },
 
   renderTrainingReminder() {
-    const weeks = this.reportWeeks();
+    const weeks = this.formWeeks();
     const missing = weeks.map((week, i) => this.isTrainingMissing(week) ? i + 1 : 0).filter(Boolean);
     const reminder = document.getElementById('training-reminder');
     reminder.hidden = !missing.length;
