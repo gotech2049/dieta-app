@@ -32,10 +32,11 @@ function overviewMeals(now = new Date()) {
   });
   const added = Object.values(extras || {}).filter(({ meal }) => !meal);
   if (!rows.length && !added.length) return '';
-  const { eaten, planned } = healthFood(new Map([[mondayKey(today), week]]), today);
+  const { eaten, planned, totals } = healthFood(new Map([[mondayKey(today), week]]), today);
   return rows.map(({ html }) => html).join('')
     + (added.length ? overviewRow('Dodatki', escapeHtml(added.map(({ name }) => name).join(', '))) : '')
-    + overviewRow('Kalorie', planned === null ? `${eaten} kcal` : `${eaten} z ${planned} kcal`);
+    + overviewRow('Kalorie', planned === null ? `${eaten} kcal` : `${eaten} z ${planned} kcal`)
+    + (hasMacros(totals.planned) ? overviewRow('Makro', MACRO_FIELDS.map(field => formatEatenMacro(field, totals.eaten, totals.planned)).join(' · ')) : '');
 }
 
 function overviewTrainings(now = new Date()) {

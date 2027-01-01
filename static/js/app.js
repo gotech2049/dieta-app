@@ -1579,6 +1579,16 @@ function summarizePastWeek(week) {
   return summarizeWeek(mealsWithSwaps(week), eaten, portions, { skipped, extras });
 }
 
+// „B 45 z 90 g” itd., pomarańczowe to, co odbiega od planu. W następnym tygodniu sam plan.
+function renderMacros(element, { planned, eaten }, differences, isPlanOnly = isNextWeek()) {
+  element.replaceChildren(...(hasMacros(planned) || hasMacros(eaten) ? differences.map(({ field, over, under }) => {
+    const item = document.createElement('span');
+    item.textContent = isPlanOnly ? `${MACRO_LABELS[field]} ${planned[field]} g` : formatEatenMacro(field, eaten, planned);
+    item.classList.toggle('is-watch', !isPlanOnly && (over || under));
+    return item;
+  }) : ['–']));
+}
+
 // Podsumowanie tygodnia pod planem.
 function renderWeekSummary(selectedByDay, eaten, portions) {
   const past = shownPastWeek();
@@ -1591,6 +1601,10 @@ function renderWeekSummary(selectedByDay, eaten, portions) {
   if (!isNextWeek()) setText('week-meals-label', `Posiłki ✓${notes.length ? ` (${notes.join(', ')})` : ''}`);
   setText('week-calories', isNextWeek() ? `${week.plannedCalories} kcal` : `${week.eatenCalories} z ${week.plannedCalories} kcal`);
   setText('week-average', week.averageCalories ? `${week.averageCalories} kcal` : '–');
+  const macros = past ? summarizeWeekMacros(mealsWithSwaps(past), past.eaten, past.portions, past.extras) : summarizeWeekMacros(selectedByDay, eaten, portions, readDayChanges().extras);
+  setText('week-macros-label', `Białko, tłuszcz, węglowodany${isNextWeek() ? ' w planie' : ' ✓'}`);
+  renderMacros(document.getElementById('week-macros'), macros, compareMacros(macros.planned, macros.eaten, false));
+  setText('week-average-macros', hasMacros(macros.average) ? formatMacros(macros.average) : '');
   renderDaySummary(selectedByDay, eaten, portions);
 }
 
@@ -1650,13 +1664,19 @@ function renderDaySummary(selectedByDay, eatenNow, portionsNow) {
   const buttons = document.getElementById('summary-day-nav').children;
   buttons[0].disabled = key <= firstSummaryDay();
   buttons[1].disabled = buttons[2].disabled = !summaryDay;
-  const hasMacros = MACRO_FIELDS.some(field => planned[field] > 0 || done[field] > 0);
-  document.getElementById('day-macros').replaceChildren(...(hasMacros ? MACRO_FIELDS.map(field => {
-    const item = document.createElement('span');
-    item.textContent = `${MACRO_LABELS[field]} ${done[field]} z ${planned[field]} g`;
-    return item;
-  }) : ['–']));
-  setText('day-macros-note', hasMacros && sumExtras(extras[day]).withoutMacros ? 'niepełne: przy czymś spoza bazy brakuje makro' : '');
+  // Za mało może być dopiero w minionym dniu, a za dużo także dzisiaj.
+  const isKnown = areMacrosKnown(selected[day], eaten[day], extras[day]);
+  const macros = compareMacros(planned, done, isKnown && Boolean(summaryDay));
+  renderMacros(document.getElementById('day-macros'), { planned, eaten: done }, macros, false);
+  const difference = macroDifference(macros);
+  const isMatching = !difference && isKnown && hasMacros(planned) && (Boolean(summaryDay) || balance === 0);
+  const macrosNote = document.getElementById('day-macros-note');
+  macrosNote.textContent = [
+    difference ? `${difference}, niż było w planie` : isMatching ? 'zgodnie z planem' : '',
+    sumExtras(extras[day]).withoutMacros && (hasMacros(planned) || hasMacros(done)) ? 'niepełne: przy czymś spoza bazy brakuje makro' : ''
+  ].filter(Boolean).join(' · ');
+  macrosNote.classList.toggle('is-watch', Boolean(difference));
+  macrosNote.classList.toggle('is-good', isMatching);
 }
 
 function renderDayCalories(selectedByDay, portions = readPortions()) {
@@ -1680,17 +1700,19 @@ function renderDayCalories(selectedByDay, portions = readPortions()) {
     output.classList.toggle('is-watch', isOver || (!isNextWeek() && isPast && balance < 0));
     output.classList.toggle('is-good', !isNextWeek() && totalCalories > 0 && balance === 0);
 
-    // Pomarańczowy komunikat, gdy odhaczone i dodatkowe jedzenie ma więcej kalorii niż plan dnia.
+    const macros = compareMacros(planned, eatenTotals, isPast && areMacrosKnown(selectedByDay[day], eaten[day], extras[day]));
+    const tooMuch = [...(isOver ? [`${balance} kcal`] : []), ...(isNextWeek() ? [] : macroGrams(macros.filter(item => item.over)))];
+
+    // Pomarańczowy komunikat, gdy odhaczone i dodatkowe jedzenie ma więcej kalorii albo makro niż plan dnia.
     const over = document.querySelector(`.day-over[data-day="${day}"]`);
-    over.hidden = !isOver || day === getTodayName(); // dzisiaj mówi o tym podsumowanie dnia
-    over.textContent = over.hidden ? '' : `O ${balance} kcal więcej, niż było w planie na ten dzień.`;
+    over.hidden = !tooMuch.length || day === getTodayName(); // dzisiaj mówi o tym podsumowanie dnia
+    over.textContent = over.hidden ? '' : `O ${joinWords(tooMuch)} więcej, niż było w planie na ten dzień.`;
 
     const macrosOutput = document.querySelector(`.day-macros[data-day="${day}"]`);
     if (macrosOutput) {
-      const showMacros = MACRO_FIELDS.some(field => planned[field] > 0);
-      macrosOutput.hidden = !showMacros;
-      macrosOutput.textContent = showMacros ? `Makro (plan): ${formatMacros(planned)}` : '';
-      macrosOutput.title = showMacros ? `Odhaczone ✓: ${formatMacros(eatenTotals)}` : '';
+      macrosOutput.hidden = !hasMacros(planned);
+      renderMacros(macrosOutput, { planned, eaten: eatenTotals }, macros);
+      [...macrosOutput.children].slice(1).forEach(item => item.before(' · '));
     }
   });
 }

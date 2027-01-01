@@ -464,6 +464,46 @@ function summarizeWeek(selectedByDay, eaten = {}, portions = {}, { skipped = {},
   return week;
 }
 
+// Porównanie z planem, te same granice dla kalorii i makro. Ostatnia pomija drobne różnice w gramach.
+const PLAN_OVER = 1.1; // tyle razy więcej niż w planie
+const PLAN_UNDER = 0.75; // tyle razy mniej
+const MACRO_MIN_GRAMS = 10;
+const MACRO_OF = { protein: 'białka', fat: 'tłuszczu', carbs: 'węglowodanów' };
+
+// Czy wszystko, co zjedzone, ma podane makro. Bez tego wiadomo najwyżej, że czegoś było za dużo.
+const areMacrosKnown = (meals, eatenMeals, extras) => !sumExtras(extras).withoutMacros
+  && Object.entries(meals || {}).every(([meal, recipe]) => !recipe || !eatenMeals?.[meal] || isMealReplaced(extras, meal) || hasMacros(recipe));
+
+// [{ field, grams, over, under }] dla białka, tłuszczu i węglowodanów.
+function compareMacros(planned, eaten, isKnown = true) {
+  return MACRO_FIELDS.map(field => {
+    const grams = Math.round(eaten[field] - planned[field]);
+    const isBig = planned[field] > 0 && Math.abs(grams) >= MACRO_MIN_GRAMS;
+    return { field, grams, over: isBig && eaten[field] > PLAN_OVER * planned[field], under: isBig && isKnown && eaten[field] < PLAN_UNDER * planned[field] };
+  });
+}
+
+// Np. „12 g białka i 20 g tłuszczu”.
+const joinWords = list => list.length > 1 ? `${list.slice(0, -1).join(', ')} i ${list.at(-1)}` : list.join('');
+const macroGrams = list => list.map(({ field, grams }) => `${Math.abs(grams)}\u00a0g ${MACRO_OF[field]}`);
+// Np. „o 20 g tłuszczu więcej i o 30 g białka mniej”.
+const macroDifference = list => [['over', 'więcej'], ['under', 'mniej']]
+  .map(([key, word]) => [macroGrams(list.filter(item => item[key])), word]).filter(([grams]) => grams.length)
+  .map(([grams, word]) => `o ${joinWords(grams)} ${word}`).join(', ');
+const formatEatenMacro = (field, eaten, planned) => `${MACRO_LABELS[field]} ${eaten[field]} z ${planned[field]} g`;
+
+// Makro całego tygodnia i średnia z planu na dzień, liczona jak przy kaloriach z dni, które mają posiłki.
+function summarizeWeekMacros(selectedByDay, eaten = {}, portions = {}, extras = {}) {
+  const total = { planned: emptyNutrition(), eaten: emptyNutrition(), average: emptyNutrition() };
+  const days = DAYS.filter(day => Object.values(selectedByDay?.[day] || {}).some(Boolean)).length;
+  DAYS.forEach(day => {
+    const sum = summarizeDay(selectedByDay?.[day], eaten?.[day], portions?.[day], extras?.[day]);
+    MACRO_FIELDS.forEach(field => { total.planned[field] += sum.planned[field]; total.eaten[field] += sum.eaten[field]; });
+  });
+  if (days) MACRO_FIELDS.forEach(field => { total.average[field] = Math.round(total.planned[field] / days); });
+  return total;
+}
+
 function formatMacros(nutrition) {
   return MACRO_FIELDS.map(field => `${MACRO_LABELS[field]} ${Math.round(Number(nutrition?.[field]) || 0)} g`).join(' · ');
 }

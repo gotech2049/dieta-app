@@ -224,7 +224,9 @@ body {
   margin: 0;
 }
 
+/* Cztery kafelki tygodnia: 2 × 2 */
 .right-column .metrics-row {
+  grid-template-columns: repeat(2, 1fr);
   margin: 0;
 }
 
@@ -437,7 +439,7 @@ body {
     gap: 10px;
   }
 
-  .metric-tile:last-child {
+  #day-summary .metric-tile:last-child {
     grid-column: 1 / -1;
   }
 
@@ -941,6 +943,10 @@ button:hover {
 
 .day-box.is-hidden {
   padding: 6px 16px;
+}
+
+.day-macros .is-watch {
+  color: #ffb74d;
 }
 
 .day-box.is-hidden .day-macros {
@@ -2761,9 +2767,14 @@ button:hover {
               <span id="week-calories-label" class="metric-label">Kalorie ✓</span>
               <span class="metric-value" id="week-calories">0 z 0 kcal</span>
             </div>
+            <div class="metric-tile">
+              <span id="week-macros-label" class="metric-label">Białko, tłuszcz, węglowodany ✓</span>
+              <span class="metric-value metric-macros" id="week-macros"></span>
+            </div>
             <div class="metric-tile" title="Średnia z planu, z dni, które mają posiłki">
               <span class="metric-label">Plan: średnio na dzień</span>
               <span class="metric-value" id="week-average">–</span>
+              <span id="week-average-macros" class="metric-note"></span>
             </div>
           </section>
           <section class="card daily-recipe-card" aria-labelledby="daily-recipe-title">

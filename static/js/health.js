@@ -32,7 +32,7 @@ const HEALTH_INFO = {
   diabetes: {
     weight: { text: 'Przy nadwadze już utrata około 5% wagi poprawia poziom cukru.' },
     training: { text: 'Ruch pomaga utrzymać cukier w normie. Przy insulinie i niektórych tabletkach może go jednak obniżyć za bardzo.', warn: 'ruch w dniu z pominiętym posiłkiem' },
-    food: { text: 'Nie pomijaj posiłków. Bardzo restrykcyjną dietę uzgodnij z lekarzem. Alkohol może obniżyć cukier.' },
+    food: { text: 'Trzymaj się ilości węglowodanów z planu i nie pomijaj posiłków. Bardzo restrykcyjną dietę uzgodnij z lekarzem. Alkohol może obniżyć cukier.', warn: 'węglowodany wyraźnie inne niż w planie' },
     source: 'NHS, NICE'
   },
   thyroid: {
@@ -49,7 +49,7 @@ const HEALTH_INFO = {
   gallstones: {
     weight: { text: 'Szybkie chudnięcie zwiększa ryzyko kamieni. Lepszy jest spokojny spadek.', warn: 'zbyt szybki spadek wagi' },
     training: { text: 'Zalecane jest 150 minut umiarkowanego ruchu w tygodniu, np. szybki spacer.' },
-    food: { text: 'Nie rób długich przerw w jedzeniu. Mniej smażonego i słodyczy. Ilość tłuszczu, także oliwy, ustal z lekarzem lub dietetykiem.', warn: 'dwa pominięte posiłki w jednym dniu' },
+    food: { text: 'Nie rób długich przerw w jedzeniu. Mniej smażonego i słodyczy. Ilość tłuszczu, także oliwy, ustal z lekarzem lub dietetykiem.', warn: 'dwa pominięte posiłki w jednym dniu albo tłuszcz wyraźnie inny niż w planie' },
     urgent: 'nagły, silny ból brzucha, ból promieniujący do pleców z wymiotami, gorączka z dreszczami, zażółcenie skóry lub oczu. Ból brzucha dłuższy niż 30 minut też wymaga szybkiego kontaktu z lekarzem.',
     source: 'NIDDK, NHS'
   },
@@ -62,7 +62,7 @@ const HEALTH_INFO = {
   },
   kidney: {
     training: { text: 'Ruch jest zalecany. Rodzaj i ilość ustal z lekarzem.' },
-    food: { text: 'Niewskazana jest dieta z dużą ilością białka i soli. Dokładny limit ustala lekarz lub dietetyk.', warn: 'dużo białka w planie tygodnia' },
+    food: { text: 'Niewskazana jest dieta z dużą ilością białka i soli. Dokładny limit ustala lekarz lub dietetyk.', warn: 'dużo białka w planie tygodnia albo wyraźnie więcej, niż było w planie' },
     source: 'KDIGO 2024'
   },
   antidepressants: {
@@ -79,7 +79,7 @@ const HEALTH_INFO = {
   other: {
     weight: { text: 'Zaznacz „Waga” powyżej, żeby dostawać ostrzeżenia.', warn: 'nagła zmiana wagi albo zmiana wbrew celowi' },
     training: { text: 'Zaznacz „Treningi” powyżej, żeby dostawać ostrzeżenia.', warn: 'intensywny lub długi trening' },
-    food: { text: 'Zaznacz „Jedzenie” powyżej, żeby dostawać ostrzeżenia.', warn: 'dwa pominięte posiłki w jednym dniu' }
+    food: { text: 'Zaznacz „Jedzenie” powyżej, żeby dostawać ostrzeżenia.', warn: 'dwa pominięte posiłki w jednym dniu albo makro wyraźnie inne niż w planie' }
   }
 };
 
@@ -130,10 +130,8 @@ const SHORT_WORKOUT = 15; // minuty; krótszy ruch, np. dojazd rowerem, nie licz
 const MORNING_HOUR = 10; // trening przed tą godziną wypada jeszcze w czasie możliwej porannej senności
 const SLOW_CHANGE = 0.02; // zmiana wagi wbrew celowi w ciągu 2–6 tygodni
 const LOW_BMI = 18.5; // poniżej waga jest uznawana za zbyt niską
-const TREND_MIN = 2; // w tylu dniach tygodnia kalorie muszą odbiegać od planu; ten i trzy następne progi to założenia aplikacji
+const TREND_MIN = 2; // w tylu dniach tygodnia kalorie albo makro muszą odbiegać od planu (PLAN_OVER i PLAN_UNDER w core.js); ten i następny próg to założenia aplikacji
 const TREND_OUTSIDE = 3; // tyle dni z dodatkowym jedzeniem albo tyle podmienionych posiłków w tygodniu
-const TREND_OVER = 1.1; // tyle razy więcej kalorii niż w planie
-const TREND_UNDER = 0.75; // tyle razy mniej kalorii
 const THYROID_CHANGE = 0.02;
 const THYROID_DAYS = 10; // tyle pełnych dni trzeba, żeby bilans coś mówił
 
@@ -237,7 +235,7 @@ const mondayKey = date => {
 };
 
 // Posiłki jednego dnia: { skipped, full, eaten (kcal), protein (g w planie) }. protein: null, gdy plan jest krótki albo brakuje w nim makro.
-// planned (kcal w planie): null, gdy brakuje danych.
+// planned (kcal w planie): null, gdy brakuje danych. macros: porównanie z planem (compareMacros), za mało dopiero w pełnym dniu.
 function healthFood(weeks, date) {
   const week = weeks.get(mondayKey(date));
   const day = DAYS[(parseDay(date).getDay() + 6) % 7];
@@ -250,12 +248,14 @@ function healthFood(weeks, date) {
   const added = sumExtras(extras);
   const sum = summarizeDay(Object.fromEntries(planned), week?.eaten?.[day], week?.portions?.[day], extras);
   const known = eatenOwn.every(([, recipe]) => Number(recipe.calories) > 0) && !added.unknown;
+  const full = own.length + added.count >= 3 && eatenOwn.length + skipped === own.length && added.eaten === added.count && known && sum.eaten.calories > 0;
+  const hasPlan = planned.length >= 3 && planned.every(([, recipe]) => hasMacros(recipe));
   return {
-    skipped,
+    skipped, full, totals: sum,
     eaten: sum.eaten.calories,
-    full: own.length + added.count >= 3 && eatenOwn.length + skipped === own.length && added.eaten === added.count && known && sum.eaten.calories > 0,
+    macros: hasPlan ? compareMacros(sum.planned, sum.eaten, full && areMacrosKnown(Object.fromEntries(planned), week?.eaten?.[day], extras)) : [],
     planned: planned.length >= 3 && planned.every(([, recipe]) => Number(recipe.calories) > 0) ? sum.planned.calories : null,
-    protein: planned.length >= 3 && planned.every(([, recipe]) => hasMacros(recipe)) ? sum.planned.protein : null
+    protein: hasPlan ? sum.planned.protein : null
   };
 }
 
@@ -464,22 +464,28 @@ function foodTrend(weeks, now) {
     const food = healthFood(weeks, date);
     const outside = dayExtras(weeks, date).filter(isExtraEaten);
     const day = {
-      under: food.full && food.planned !== null && food.eaten < TREND_UNDER * food.planned,
-      over: !canGrow && food.planned !== null && food.eaten > TREND_OVER * food.planned,
+      under: food.full && food.planned !== null && food.eaten < PLAN_UNDER * food.planned,
+      over: !canGrow && food.planned !== null && food.eaten > PLAN_OVER * food.planned,
       added: !canGrow && outside.some(({ meal }) => !meal),
-      replaced: new Set(outside.map(({ meal }) => meal).filter(Boolean)).size
+      replaced: new Set(outside.map(({ meal }) => meal).filter(Boolean)).size,
+      macros: food.macros.map(({ field, over, under }) => ({ field, under, over: over && !canGrow }))
     };
-    const isOff = Boolean(day.under || day.over || day.added || day.replaced);
+    const isOff = Boolean(day.under || day.over || day.added || day.replaced || day.macros.some(item => item.over || item.under));
     return { ...day, isOff, isGood: food.full && !food.skipped && !isOff };
   });
   const count = key => days.filter(day => day[key]).length;
   const [under, over, added] = ['under', 'over', 'added'].map(count);
   const replaced = days.reduce((sum, day) => sum + day.replaced, 0);
   const isUnder = under >= TREND_MIN;
+  // Np. „tłuszczu (2 dni)”. Kalorie i makro z tym samym kłopotem są w jednym powodzie.
+  const macrosOff = key => MACRO_FIELDS.map(field => [MACRO_OF[field], days.filter(day => day.macros.some(item => item.field === field && item[key])).length]);
+  const often = list => list.filter(([, number]) => number >= TREND_MIN).map(([name, number]) => `${name} (${number}\u00a0dni)`).join(', ');
+  const [tooMuch, tooLittle] = [often([['kcal', over], ...macrosOff('over')]), often(macrosOff('under'))];
   const reasons = [
     added >= TREND_OUTSIDE && `dodatki (${added}\u00a0dni)`,
     replaced >= TREND_OUTSIDE && `podmianki (${replaced})`,
-    over >= TREND_MIN && `za dużo kcal (${over}\u00a0dni)`
+    tooMuch && `za dużo ${tooMuch}`,
+    tooLittle && `za mało ${tooLittle}`
   ].filter(Boolean);
   if (!isUnder && !reasons.length) return null;
 
@@ -494,6 +500,26 @@ function foodTrend(weeks, now) {
   if (isUnder) return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: za mało jedzenia (${under}\u00a0dni). Grozi to osłabieniem i utratą mięśni. Zadbaj o siebie, zjedz cały następny posiłek! Za duże porcje? Powiedz dietetykowi.`) };
   const back = TREND_BACK[Math.round(parseDay(mondayKey(daysAgo(now, 0))) / (7 * 86400000)) % TREND_BACK.length]; // co tydzień inny
   return { stopped: false, text: warning(`${TREND_NAME}. Ten tydzień: ${reasons.join(', ')}. ${back}`) };
+}
+
+// Które makro ma znaczenie przy zaznaczonym problemie. Przy „Inne” z „Jedzenie” każde.
+const MACRO_WATCH = { kidney: { protein: ['over'] }, diabetes: { carbs: ['over', 'under'] }, gallstones: { fat: ['over', 'under'] } };
+
+// Dziś albo wczoraj makro wyraźnie inne niż w planie. Przy dwóch ✕ o za małej ilości mówi już osobne ostrzeżenie.
+function macroWarning(weeks, now, health) {
+  const isImportant = (field, key) => isLookedAt(health, 'food')
+    || Object.entries(MACRO_WATCH).some(([problem, fields]) => isWatched(health, problem) && fields[field]?.includes(key));
+  const hasGapWarning = isWatched(health, 'gallstones') || isLookedAt(health, 'food');
+  const [found] = [['dziś', 0], ['wczoraj', 1]].map(([word, back]) => {
+    const food = healthFood(weeks, daysAgo(now, back));
+    const list = food.macros.map(item => ({
+      ...item,
+      over: item.over && isImportant(item.field, 'over'),
+      under: item.under && isImportant(item.field, 'under') && !(hasGapWarning && food.skipped >= 2)
+    }));
+    return { word, text: macroDifference(list) };
+  }).filter(({ text }) => text);
+  return found ? warning(`${found.word} było ${found.text} niż w planie. W Twojej sytuacji ma to znaczenie, więc wróć do planu. Jeśli się powtarza albo źle się czujesz, powiedz o tym lekarzowi lub dietetykowi.`) : '';
 }
 
 function foodWarnings(now = new Date(), health = readHealth()) {
@@ -511,6 +537,8 @@ function foodWarnings(now = new Date(), health = readHealth()) {
       list.push(warning(`w planie na ten tydzień jest dużo białka: średnio ${Math.round(average)} g dziennie, czyli ${oneDecimal(average / weight)} g na kg wagi. ${reminderData('measurements_profile_v1')?.goal === 'gain' ? 'Przy budowaniu masy łatwo o nadmiar. ' : ''}Omów to z lekarzem lub dietetykiem.`));
     }
   }
+  const macros = macroWarning(weeks, now, health);
+  if (macros) list.push(macros);
   const risky = isWatched(health, 'antidepressants') && riskyFood(weeks, today);
   if (risky) list.push(warning(`w planie jest ${risky.food} (${risky.day.toLowerCase()}: ${risky.name}). Zanim to zjesz, zapytaj lekarza lub farmaceutę, czy możesz.`));
   if (isWatched(health, 'antidepressants') || isWatched(health, 'sleeping')) {
